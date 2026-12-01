@@ -66,7 +66,7 @@ class JobProcess:
             TOKENIZERS_PARALLELISM="false",
         )
         platform_kwargs: dict[str, Any] = {}
-        if os.name == "nt":
+        if sys.platform == "win32":
             # Keep Ctrl+C in the console from killing the job; the parent cancels instead.
             platform_kwargs["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP
         else:
