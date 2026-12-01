@@ -7,6 +7,12 @@ import pytest
 
 FIXTURES = Path(__file__).parent / "fixtures"
 INSTRUCTIONS_JSONL = FIXTURES / "datasets" / "instructions.jsonl"
+CHAT_JSONL = FIXTURES / "datasets" / "chat.jsonl"
+
+CHAT_TEMPLATE = (
+    "{% for m in messages %}<|{{ m['role'] }}|>\n{{ m['content'] }}<|endoftext|>\n{% endfor %}"
+    "{% if add_generation_prompt %}<|assistant|>\n{% endif %}"
+)
 
 
 def build_tiny_model(target: Path) -> Path:
@@ -29,6 +35,7 @@ def build_tiny_model(target: Path) -> Path:
         eos_token="<|endoftext|>",
         unk_token="<|endoftext|>",
     )
+    tokenizer.chat_template = CHAT_TEMPLATE
     eos_id = tokenizer.convert_tokens_to_ids("<|endoftext|>")
     assert isinstance(eos_id, int)
     config = GPT2Config(
@@ -55,3 +62,8 @@ def tiny_model_dir(tmp_path_factory: pytest.TempPathFactory) -> Path:
 @pytest.fixture
 def instructions_jsonl() -> Path:
     return INSTRUCTIONS_JSONL
+
+
+@pytest.fixture
+def chat_jsonl() -> Path:
+    return CHAT_JSONL

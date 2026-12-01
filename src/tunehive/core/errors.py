@@ -15,7 +15,21 @@ MESSAGES: Mapping[str, str] = {
     "dataset.row_not_object": "Line {line} of the dataset is not a JSON object.",
     "dataset.missing_column": "The '{column}' column is missing or empty in {count} rows.",
     "dataset.wrong_type": "The '{column}' column must be text, but it is not in {count} rows.",
+    "dataset.messages_invalid": (
+        "The 'messages' column must be a list of messages with a role (system, user or "
+        "assistant) and text content, but it is not in {count} rows."
+    ),
+    "dataset.no_assistant_reply": (
+        "{count} conversations have no assistant reply after a user message."
+    ),
+    "dataset.chat_needs_template": (
+        "This model has no chat template, so it cannot be trained on chat data. Use a chat "
+        "model or the instruction format."
+    ),
     "model.not_found": "The base model could not be found.",
+    "model.shape_unavailable": (
+        "The size of this model could not be read, so its memory use cannot be estimated."
+    ),
     "training.qlora_needs_cuda": "QLoRA needs an NVIDIA GPU with CUDA.",
     "training.device_unavailable": "The selected device '{device}' is not available.",
     "training.out_of_memory": (

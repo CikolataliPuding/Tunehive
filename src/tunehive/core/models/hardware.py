@@ -33,6 +33,23 @@ def detect_hardware() -> HardwareInfo:
     return HardwareInfo(device="cpu")
 
 
+def reset_peak_memory() -> None:
+    """Start measuring peak device memory from now (CUDA only)."""
+    import torch
+
+    if torch.cuda.is_available():
+        torch.cuda.reset_peak_memory_stats()
+
+
+def peak_memory_bytes() -> int | None:
+    """Peak memory reserved by PyTorch since the last reset, or None if not on CUDA."""
+    import torch
+
+    if not torch.cuda.is_available():
+        return None
+    return int(torch.cuda.max_memory_reserved())
+
+
 def is_out_of_memory(exc: BaseException) -> bool:
     """True if ``exc`` is a CUDA or MPS out-of-memory error."""
     import torch

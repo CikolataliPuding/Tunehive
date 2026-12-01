@@ -27,6 +27,7 @@ class DatasetRecord(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     name: str
+    format: str
     version_id: str
     template_id: str
     num_rows: int
@@ -53,6 +54,8 @@ class RunRecord(BaseModel):
     total_steps: int
     completed_steps: int
     final_loss: float | None
+    peak_memory_bytes: int | None
+    """Peak GPU memory reserved by PyTorch (CUDA only)."""
     started_at: AwareDatetime
     ended_at: AwareDatetime
     library_versions: dict[str, str]

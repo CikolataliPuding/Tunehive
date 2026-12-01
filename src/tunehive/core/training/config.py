@@ -35,6 +35,7 @@ class TrainingConfig(BaseModel):
 
     model: ModelRef
     dataset_path: Path
+    dataset_format: Literal["auto", "instruction", "chat"] = "auto"
     output_dir: Path
 
     method: Literal["lora", "qlora"] = "lora"
@@ -49,6 +50,8 @@ class TrainingConfig(BaseModel):
     gradient_accumulation_steps: int = Field(default=1, ge=1)
     max_length: int = Field(default=512, ge=8)
     seed: int = 42
+    gradient_checkpointing: bool = True
+    """Recompute activations in the backward pass: much less memory, ~30% slower."""
 
     progress_interval_seconds: float = Field(default=5.0, ge=0)
     """Minimum time between ``training.progress`` events."""
@@ -74,6 +77,7 @@ class TrainingConfig(BaseModel):
             "gradient_accumulation_steps": self.gradient_accumulation_steps,
             "max_length": self.max_length,
             "seed": self.seed,
+            "gradient_checkpointing": self.gradient_checkpointing,
         }
         if self.max_steps is not None:
             values["max_steps"] = self.max_steps

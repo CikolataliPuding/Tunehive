@@ -1,5 +1,7 @@
 """Runs real (tiny) LoRA training in-process on the CPU."""
 
+import json
+import shutil
 from collections.abc import Callable
 from pathlib import Path
 
@@ -61,6 +63,41 @@ def test_tiny_lora_run_emits_events_and_writes_outputs(
     assert record.dataset.version_id == loaded.payload.dataset_version_id
     assert {"torch", "transformers", "peft", "trl"} <= record.library_versions.keys()
     assert record.config == config
+
+
+def test_chat_dataset_trains_with_the_model_chat_template(
+    make_config: MakeConfig, chat_jsonl: Path
+) -> None:
+    events: list[Event] = []
+    config = make_config(dataset_path=chat_jsonl)
+
+    outcome = run_training(config, events.append)
+
+    loaded = events[0]
+    assert isinstance(loaded, DatasetLoaded)
+    assert (loaded.payload.format, loaded.payload.num_rows) == ("chat", 8)
+    assert outcome.status == "finished"
+    assert outcome.final_loss is not None
+    record = read_run_record(config.output_dir)
+    assert (record.dataset.format, record.dataset.template_id) == ("chat", "chat-v1")
+    assert record.peak_memory_bytes is None  # CPU run
+
+
+def test_chat_needs_a_model_with_a_chat_template(
+    make_config: MakeConfig, tiny_model_dir: Path, chat_jsonl: Path, tmp_path: Path
+) -> None:
+    plain = tmp_path / "no-template"
+    shutil.copytree(tiny_model_dir, plain)
+    (plain / "chat_template.jinja").unlink(missing_ok=True)
+    tokenizer_config = plain / "tokenizer_config.json"
+    settings = json.loads(tokenizer_config.read_text(encoding="utf-8"))
+    settings.pop("chat_template", None)
+    tokenizer_config.write_text(json.dumps(settings), encoding="utf-8")
+
+    config = make_config(dataset_path=chat_jsonl, model=ModelRef(source="local", ref=str(plain)))
+    with pytest.raises(TunehiveError) as info:
+        run_training(config, lambda e: None)
+    assert info.value.key == "dataset.chat_needs_template"
 
 
 def test_cancel_stops_early_without_saving_adapter(make_config: MakeConfig) -> None:

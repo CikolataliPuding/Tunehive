@@ -1,0 +1,8 @@
+{"messages": [{"role": "system", "content": "You are a maintenance assistant for air compressors."}, {"role": "user", "content": "What does the red warning light mean?"}, {"role": "assistant", "content": "The oil pressure is too low. Stop the compressor and check the oil level."}]}
+{"messages": [{"role": "user", "content": "How often should the air filter be replaced?"}, {"role": "assistant", "content": "Every 500 operating hours."}]}
+{"messages": [{"role": "user", "content": "Kompresör neden aşırı ısınır?"}, {"role": "assistant", "content": "Genellikle soğutma fanı arızalıdır ya da hava filtresi tıkanmıştır."}]}
+{"messages": [{"role": "user", "content": "What is the maximum pressure?"}, {"role": "assistant", "content": "10 bar."}, {"role": "user", "content": "And the minimum?"}, {"role": "assistant", "content": "The minimum operating pressure is 6 bar."}]}
+{"messages": [{"role": "user", "content": "How do I reset the overload relay?"}, {"role": "assistant", "content": "Wait five minutes, then press the blue reset button on the relay."}]}
+{"messages": [{"role": "system", "content": ""}, {"role": "user", "content": "Which oil grade should be used?"}, {"role": "assistant", "content": "Use ISO VG 46 compressor oil."}]}
+{"messages": [{"role": "user", "content": "Bakım kaydı nereye yazılır?"}, {"role": "assistant", "content": "Makinenin yanındaki bakım defterine."}]}
+{"messages": [{"role": "user", "content": "Who approves a spare part order?"}, {"role": "assistant", "content": "The shift supervisor approves spare part orders."}]}

@@ -10,10 +10,17 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
-from tunehive.core.datasets.formatting import PreparedDataset, prepare_instruction_dataset
+from tunehive.core.datasets.formatting import PreparedDataset, prepare_dataset
 from tunehive.core.datasets.loading import dataset_name_from_path, read_jsonl
 from tunehive.core.errors import TunehiveError
-from tunehive.core.models.hardware import Device, HardwareInfo, detect_hardware, is_out_of_memory
+from tunehive.core.models.hardware import (
+    Device,
+    HardwareInfo,
+    detect_hardware,
+    is_out_of_memory,
+    peak_memory_bytes,
+    reset_peak_memory,
+)
 from tunehive.core.models.sources import ResolvedModel, resolve_model
 from tunehive.core.training.callback import (
     Clock,
@@ -74,8 +81,10 @@ def run_training(
     hardware = detect_hardware()
     device = _choose_device(config, hardware)
 
-    dataset = prepare_instruction_dataset(
-        read_jsonl(config.dataset_path), name=dataset_name_from_path(config.dataset_path)
+    dataset = prepare_dataset(
+        read_jsonl(config.dataset_path),
+        name=dataset_name_from_path(config.dataset_path),
+        dataset_format=config.dataset_format,
     )
     sink(
         DatasetLoaded(
@@ -85,7 +94,7 @@ def run_training(
                 dataset_version_id=dataset.version_id,
                 dataset_name=dataset.name,
                 num_rows=dataset.num_rows,
-                format="instruction",
+                format=dataset.format,
             ),
         )
     )
@@ -93,8 +102,11 @@ def run_training(
     resolved = resolve_model(config.model)
     total_steps = config.total_steps(dataset.num_rows)
 
+    reset_peak_memory()
     try:
         model, tokenizer = _load_model(resolved, config, device, hardware)
+        if dataset.format == "chat" and not getattr(tokenizer, "chat_template", None):
+            raise TunehiveError("dataset.chat_needs_template")
         callback = EventCallback(
             context,
             sink,
@@ -149,6 +161,7 @@ def run_training(
             config=config,
             dataset=DatasetRecord(
                 name=dataset.name,
+                format=dataset.format,
                 version_id=dataset.version_id,
                 template_id=dataset.template_id,
                 num_rows=dataset.num_rows,
@@ -163,6 +176,7 @@ def run_training(
             total_steps=total_steps,
             completed_steps=outcome.completed_steps,
             final_loss=outcome.final_loss,
+            peak_memory_bytes=peak_memory_bytes() if device == "cuda" else None,
             started_at=started_at,
             ended_at=utc_now(),
             library_versions=library_versions(),
@@ -244,6 +258,18 @@ def _load_model(
     return model, tokenizer
 
 
+def _checkpointing_args(config_class: Any, enabled: bool) -> dict[str, Any]:
+    """transformers 5.x renamed gradient_checkpointing to activation_checkpointing."""
+    import dataclasses
+
+    names = {field.name for field in dataclasses.fields(config_class)}
+    prefix = "activation" if "activation_checkpointing" in names else "gradient"
+    return {
+        f"{prefix}_checkpointing": enabled,
+        f"{prefix}_checkpointing_kwargs": {"use_reentrant": False},
+    }
+
+
 def _build_trainer(
     model: "PreTrainedModel",
     tokenizer: "PreTrainedTokenizerBase",
@@ -267,8 +293,9 @@ def _build_trainer(
         learning_rate=config.learning_rate,
         seed=config.seed,
         max_length=config.max_length,
-        dataset_text_field="text",
         packing=False,
+        completion_only_loss=True,
+        **_checkpointing_args(SFTConfig, config.gradient_checkpointing),
         logging_steps=1,
         save_strategy="no",
         report_to="none",
@@ -289,7 +316,7 @@ def _build_trainer(
     return SFTTrainer(
         model=model,
         args=args,
-        train_dataset=Dataset.from_dict({"text": dataset.texts}),
+        train_dataset=Dataset.from_list(dataset.examples),
         processing_class=tokenizer,
         peft_config=peft_config,
     )
