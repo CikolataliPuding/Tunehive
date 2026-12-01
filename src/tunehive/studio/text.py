@@ -1,0 +1,131 @@
+"""Translatable, locale-aware text for Studio: events, times, numbers and sizes.
+
+Every user-facing string goes through Qt's translation layer, and numbers through
+``QLocale``, so a Turkish UI shows "1,18" where an English one shows "1.18".
+"""
+
+from collections.abc import Mapping
+from datetime import UTC, datetime
+
+from PySide6.QtCore import QCoreApplication, QLocale
+
+from tunehive.core.errors import MESSAGES, render_message
+from tunehive.protocol.events import (
+    AssistantCreated,
+    DatasetLoaded,
+    EvaluationDone,
+    Event,
+    TrainingCancelled,
+    TrainingFailed,
+    TrainingFinished,
+    TrainingStarted,
+    UserOffline,
+    UserOnline,
+    VersionCreated,
+)
+
+# lupdate only extracts translate() calls with a literal context, so every call site
+# spells out "StudioText" instead of going through a helper.
+translate = QCoreApplication.translate
+
+
+def short_run(run_id: str) -> str:
+    """Run IDs are 12 hex digits; 6 are plenty to tell runs apart on screen."""
+    return f"#{run_id[:6]}"
+
+
+def number(value: float, decimals: int = 2) -> str:
+    return QLocale().toString(float(value), "f", decimals)
+
+
+def integer(value: int) -> str:
+    return QLocale().toString(int(value))
+
+
+def gigabytes(size_bytes: int) -> str:
+    return translate("StudioText", "%1 GB").replace("%1", number(size_bytes / 1024**3, 1))
+
+
+def relative_time(when: datetime, now: datetime | None = None) -> str:
+    now = now or datetime.now(UTC)
+    seconds = max(0, int((now - when).total_seconds()))
+    if seconds < 60:
+        return translate("StudioText", "just now")
+    if seconds < 3600:
+        return translate("StudioText", "%1 min ago").replace("%1", integer(seconds // 60))
+    if seconds < 86400:
+        return translate("StudioText", "%1 h ago").replace("%1", integer(seconds // 3600))
+    return translate("StudioText", "%1 d ago").replace("%1", integer(seconds // 86400))
+
+
+def run_status(status: str) -> str:
+    labels = {
+        "running": translate("StudioText", "Running"),
+        "finished": translate("StudioText", "Finished"),
+        "failed": translate("StudioText", "Failed"),
+        "cancelled": translate("StudioText", "Cancelled"),
+    }
+    return labels.get(status, translate("StudioText", "Unknown"))
+
+
+def error_message(key: str) -> str:
+    """Plain-language error text. Core messages are English until they get translations."""
+    return translate("StudioText", MESSAGES[key]) if key in MESSAGES else render_message(key)
+
+
+def describe_event(event: Event, names: Mapping[str, str]) -> str:
+    """One line for the activity feed. ``names`` maps assistant IDs to display names."""
+    assistant = names.get(event.assistant_id or "", event.assistant_id or "")
+    run = short_run(event.run_id) if event.run_id else ""
+    match event:
+        case AssistantCreated(payload=p):
+            return translate("StudioText", "Created assistant %1").replace("%1", p.name)
+        case DatasetLoaded(payload=p):
+            return (
+                translate("StudioText", "Loaded dataset %1 (%2 rows)")
+                .replace("%1", p.dataset_name or translate("StudioText", "unnamed"))
+                .replace("%2", integer(p.num_rows))
+            )
+        case TrainingStarted():
+            return (
+                translate("StudioText", "Started training %1 for %2")
+                .replace("%1", run)
+                .replace("%2", assistant)
+            )
+        case TrainingFinished(payload=p):
+            if p.final_loss is None:
+                return translate("StudioText", "Finished training %1").replace("%1", run)
+            return (
+                translate("StudioText", "Finished training %1 · loss %2")
+                .replace("%1", run)
+                .replace("%2", number(p.final_loss))
+            )
+        case TrainingFailed():
+            return translate("StudioText", "Training %1 failed").replace("%1", run)
+        case TrainingCancelled():
+            return translate("StudioText", "Cancelled training %1").replace("%1", run)
+        case EvaluationDone(payload=p) if "val_loss" in p.metrics:
+            return (
+                translate("StudioText", "Validated %1 · val loss %2")
+                .replace("%1", run)
+                .replace("%2", number(p.metrics["val_loss"]))
+            )
+        case EvaluationDone(payload=p):
+            return (
+                translate("StudioText", "Evaluated %1: %2 improved, %3 regressed")
+                .replace("%1", run)
+                .replace("%2", integer(int(p.metrics.get("improved", 0))))
+                .replace("%3", integer(int(p.metrics.get("regressed", 0))))
+            )
+        case VersionCreated():
+            return (
+                translate("StudioText", "Created version %1 of %2")
+                .replace("%1", event.version_id or "")
+                .replace("%2", assistant)
+            )
+        case UserOnline():
+            return translate("StudioText", "Came online")
+        case UserOffline():
+            return translate("StudioText", "Went offline")
+        case _:
+            return event.type

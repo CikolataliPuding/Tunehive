@@ -574,9 +574,10 @@ def format_event(event: Event) -> str:
             return f"Training cancelled at step {p.step}"
         case EvaluationDone(payload=p):
             if "val_loss" in p.metrics:
+                at_step = f" at step {p.metrics['step']:.0f}" if "step" in p.metrics else ""
                 return (
                     f"Validation loss {p.metrics['val_loss']:.4f} "
-                    f"(perplexity {p.metrics.get('perplexity', float('nan')):.2f})"
+                    f"(perplexity {p.metrics.get('perplexity', float('nan')):.2f}){at_step}"
                 )
             return (
                 f"Evaluation done: {p.metrics.get('improved', 0):.0f} improved, "

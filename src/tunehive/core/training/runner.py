@@ -4,7 +4,6 @@ This runs inside the training subprocess (see ``worker.py``), but it is plain Py
 so tests and scripts can also call it directly.
 """
 
-import math
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -36,7 +35,6 @@ from tunehive.core.training.callback import (
     EventSink,
     ProgressThrottle,
     RunContext,
-    finite_or_none,
 )
 from tunehive.core.training.config import TrainingConfig
 from tunehive.core.training.record import (
@@ -50,8 +48,6 @@ from tunehive.core.training.record import (
 from tunehive.protocol.events import (
     DatasetLoaded,
     DatasetLoadedPayload,
-    EvaluationDone,
-    EvaluationDonePayload,
     TrainingCancelled,
     TrainingCancelledPayload,
     TrainingFinished,
@@ -64,7 +60,6 @@ if TYPE_CHECKING:
     from transformers import PreTrainedModel, PreTrainedTokenizerBase
 
 ADAPTER_DIR = "adapter"
-_MAX_PERPLEXITY = 1e12
 
 
 @dataclass(frozen=True)
@@ -134,7 +129,16 @@ def run_training(
             cancel_requested,
             clock,
         )
-        trainer = _build_trainer(model, tokenizer, split, config, device, hardware, total_steps)
+        trainer = _build_trainer(
+            model,
+            tokenizer,
+            split,
+            config,
+            device,
+            hardware,
+            total_steps,
+            _eval_steps(config, split, total_steps),
+        )
         trainer.add_callback(callback)
 
         sink(
@@ -157,8 +161,9 @@ def run_training(
             trainer.train()
         callback.flush()
         cancelled = callback.cancelled or (cancel_requested() and callback.step < total_steps)
-        if not cancelled and split.validation:
-            validation_metrics = _validation_metrics(trainer.evaluate())
+        if not cancelled and split.validation and callback.last_validation_step != callback.step:
+            trainer.evaluate()  # the callback emits evaluation.done for it
+        validation_metrics = callback.last_validation if not cancelled else {}
     except Exception as exc:
         if is_out_of_memory(exc):
             raise TunehiveError("training.out_of_memory") from exc
@@ -215,12 +220,6 @@ def run_training(
             )
         )
         return outcome
-    if validation_metrics:
-        sink(
-            EvaluationDone(
-                **context.ids(), payload=EvaluationDonePayload(metrics=validation_metrics)
-            )
-        )
     sink(
         TrainingFinished(
             **context.ids(),
@@ -248,11 +247,12 @@ def _split(config: TrainingConfig, dataset: PreparedDataset) -> SplitResult:
     return split_examples(dataset.examples, settings.split)
 
 
-def _validation_metrics(metrics: dict[str, Any]) -> dict[str, float]:
-    loss = finite_or_none(metrics.get("eval_loss"))
-    if loss is None:
-        return {}
-    return {"val_loss": loss, "perplexity": min(math.exp(min(loss, 700)), _MAX_PERPLEXITY)}
+def _eval_steps(config: TrainingConfig, split: SplitResult, total_steps: int) -> int | None:
+    """Steps between validation passes, or None to validate only at the end."""
+    passes = config.validation.passes
+    if not split.validation or passes <= 1 or total_steps < 2:
+        return None
+    return max(1, total_steps // passes)
 
 
 def _log_warning(key: str, params: dict[str, int | str]) -> None:
@@ -344,6 +344,7 @@ def _build_trainer(
     device: Device,
     hardware: HardwareInfo,
     total_steps: int,
+    eval_steps: int | None,
 ) -> Any:
     from datasets import Dataset
     from peft import LoraConfig
@@ -356,6 +357,8 @@ def _build_trainer(
         max_steps=total_steps,
         per_device_train_batch_size=config.batch_size,
         per_device_eval_batch_size=config.batch_size,
+        eval_strategy="steps" if eval_steps else "no",
+        eval_steps=eval_steps,
         gradient_accumulation_steps=config.gradient_accumulation_steps,
         learning_rate=config.learning_rate,
         seed=config.seed,

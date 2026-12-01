@@ -18,6 +18,7 @@ dependencies = [
 
 [project.scripts]
 tunehive = "tunehive.cli:main"
+tunehive-studio = "tunehive.studio.app:main"
 
 # CUDA builds of torch on Windows and Linux; macOS uses the default PyPI wheels (MPS/CPU).
 [[tool.uv.index]]
