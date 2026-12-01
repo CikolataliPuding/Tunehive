@@ -2,7 +2,7 @@
 
 Tunehive is a platform for building private AI assistants that specialize in an organization's own data, for places where data must not leave the premises: industrial sites, security teams, university labs. Training and inference run on your own hardware. Tunehive covers the full loop around the training engine: data → fine-tuning → evaluation → versioning → export, with an audit trail of every step.
 
-> **Status: Phase 1, work in progress.** The command line covers the whole loop and has been tested end to end on a 4 GB laptop GPU. The desktop app (Studio) covers training and evaluation: pick a dataset and a base model, train with live curves, evaluate question by question and create versions, in English or Turkish. The team server (Hub) does not exist yet.
+> **Status: Phase 1, work in progress.** The command line covers the whole loop and has been tested end to end on a 4 GB laptop GPU. The desktop app (Studio) covers the same loop: pick a dataset and a base model, train with live curves, evaluate question by question, create versions and export them, in English or Turkish. The team server (Hub) does not exist yet.
 
 ## Contents
 
@@ -29,7 +29,7 @@ Tunehive is a platform for building private AI assistants that specialize in an 
 | Versions | An evaluated run becomes an immutable version (`v1`, `v2`, ...) that pins the adapter and the eval report by SHA-256. |
 | Export | A version as a merged standalone model or a LoRA adapter, with a model card and file hashes. |
 | Events | Every action is a typed event (`training.progress`, `version.created`, ...), stored in a local log that will later sync to the team server. |
-| Studio | Desktop app: new-run wizard with data preview and memory check, live training view with loss and validation curves, evaluation screen with answers side by side and version creation, a team panel (local activity for now), English and Turkish UI. |
+| Studio | Desktop app: new-run wizard with data preview and memory check, live training view with loss and validation curves, evaluation screen with answers side by side and version creation, export as a merged model or an adapter, a team panel (local activity for now), English and Turkish UI. |
 
 ## Quick start
 
@@ -77,7 +77,7 @@ uv run tunehive-studio                 # UI language follows the system
 TUNEHIVE_LANG=tr uv run tunehive-studio  # force Turkish (PowerShell: $env:TUNEHIVE_LANG="tr")
 ```
 
-Studio opens the last project or offers to create one. The sidebar follows the workflow: dataset → model → training → evaluation. Training and evaluation run in subprocesses, so a crash or out-of-memory error never takes Studio down; closing Studio while a job runs asks first and cancels it cleanly. Runs started from the CLI show up in Studio too. Export still uses the CLI (`tunehive export`).
+Studio opens the last project or offers to create one. The sidebar follows the workflow: dataset → model → training → evaluation → export. Training, evaluation and export run in subprocesses, so a crash or out-of-memory error never takes Studio down; closing Studio while a job runs asks first and cancels it cleanly. Runs started from the CLI show up in Studio too. Exports go to `exports/` in the project unless you pick another folder.
 
 ## Concepts
 
@@ -180,7 +180,7 @@ uv run pytest                     # everything (2–4 minutes on a laptop)
 uv run pytest -m "not slow"       # skip the subprocess tests (about 1 minute)
 ```
 
-There are **219 tests**, and they run on the CPU without downloading anything. A tiny two-layer GPT-2 model with its own small tokenizer is built locally for each test session. Qt tests run offscreen, so no display is needed. Nine tests are marked `slow` because they start real subprocesses (three of them drive Studio through a full training run or evaluation).
+There are **224 tests**, and they run on the CPU without downloading anything. A tiny two-layer GPT-2 model with its own small tokenizer is built locally for each test session. Qt tests run offscreen, so no display is needed. Eleven tests are marked `slow` because they start real subprocesses (four of them drive Studio through a full training run, evaluation or export).
 
 | Area | Tests | What they cover |
 |---|---|---|
@@ -190,9 +190,9 @@ There are **219 tests**, and they run on the CPU without downloading anything. A
 | Assistants and versions | 22 | Projects, assistant IDs from Turkish names, recipes, run listing; train → evaluate → v1 → v2 end to end; read-only version files; stale reports refused. |
 | Training | 25 | Real (tiny) LoRA training in process: event order, no path leaks, run records, cancel, chat data, periodic validation; the progress throttle; rebuilding a run's curves from its events; dataset preview and model inspection for the wizard. |
 | Model sources and memory | 20 | Local and Hugging Face model IDs, license from model cards, parameter counts from safetensors headers, memory estimate rules. |
-| Studio | 34 | Theme, background tasks reporting on the UI thread, Turkish UI text and number format, **every UI string and core error message translated** (re-extracted with `lupdate` in the test), overview, wizard steps, training view, evaluation page; end to end from the main window: a run trained and reopened, closing Studio cancels a run, a run evaluated in a subprocess and turned into v1. |
+| Studio | 37 | Theme, background tasks reporting on the UI thread, Turkish UI text and number format, **every UI string and core error message translated** (re-extracted with `lupdate` in the test), overview, wizard steps, training view, evaluation page; end to end from the main window: a run trained and reopened, closing Studio cancels a run, a run evaluated in a subprocess and turned into v1, a version exported as a merged model. |
 | CLI | 10 | Commands, plain-language errors, output formatting. |
-| Jobs and export | 10 | Evaluation in a real subprocess, cancelling it, a crashing worker reported as a failure; **batched generation gives the same answers as one by one**; the merged export gives the same output as base model + adapter. |
+| Jobs and export | 12 | Evaluation and export in real subprocesses, cancelling them, a crashing worker reported as a failure; **batched generation gives the same answers as one by one**; the merged export gives the same output as base model + adapter; a cancelled export leaves no folder behind. |
 | Event log | 3 | Idempotent appends, ordering, the unsynced queue for the Hub. |
 
 The subprocess tests guard the problems we actually ran into: the Windows stdin deadlock, cancelling via the cancel file, and a killed child still producing a `training.failed` event.
@@ -252,7 +252,6 @@ scripts/         update_translations.py
 
 **Phase 1, still to do:**
 
-- Studio M4: export dialog and polish.
 - Minimal Hub: team panel, users with tokens, append-only activity log.
 
 **Known limitations:**
@@ -261,8 +260,8 @@ scripts/         update_translations.py
 - The memory estimate assumes every example is `max_length` long and was calibrated on one model and one GPU.
 - Training cannot be paused, only cancelled (pausing needs checkpoints).
 - Studio has a light theme only.
-- Studio runs one job at a time (training or evaluation): both load a model, and on a small GPU they would not fit side by side.
-- Evaluation shows elapsed time but no per-question progress yet.
+- Studio runs one job at a time (training, evaluation or export): each loads a model, and on a small GPU or laptop they would not fit side by side.
+- Evaluation and export show elapsed time but no progress percentage yet.
 
 **Later phases:** model registry, users and roles, local serving behind an OpenAI-compatible API, a chat app with answer feedback (Phase 2); document ingestion, local RAG, presets for non-experts (Phase 3); air-gapped installer, signed artifacts, SSO (Phase 4).
 

@@ -89,6 +89,11 @@ QPushButton#StepButton:checked {{
 }}
 QPushButton#StepButton:disabled {{ color: {c["text_muted"]}; }}
 QLabel#RecentRun {{ color: {c["text_secondary"]}; padding: 2px 10px; }}
+QPushButton#RecentRun {{
+    text-align: left; padding: 3px 10px; border: none; border-radius: 6px;
+    background: transparent; color: {c["text_secondary"]};
+}}
+QPushButton#RecentRun:hover {{ background: #EFEDE8; color: {c["text"]}; }}
 
 QFrame#Card {{ background: {c["card"]}; border: 1px solid {c["border"]}; border-radius: 10px; }}
 QLabel#PageTitle {{ font-size: 18pt; font-weight: 600; }}

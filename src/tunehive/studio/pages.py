@@ -64,6 +64,14 @@ def make_table(headers: list[str], stretch: int) -> QTableWidget:
     return table
 
 
+def section_layout(widget: QWidget) -> QVBoxLayout:
+    """A plain vertical layout without margins, for sections inside a page."""
+    layout = QVBoxLayout(widget)
+    layout.setContentsMargins(0, 0, 0, 0)
+    layout.setSpacing(16)
+    return layout
+
+
 def page_header(title: str, subtitle: str) -> tuple[QHBoxLayout, QLabel]:
     """A page title row; returns the row (for buttons) and the subtitle label."""
     row = QHBoxLayout()
@@ -171,6 +179,8 @@ class WelcomePage(QWidget):
 class OverviewPage(QWidget):
     new_run_requested = Signal()
     run_opened = Signal(str)
+    version_opened = Signal(str)
+    """A version's run ID: its evaluation is shown."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -217,6 +227,11 @@ class OverviewPage(QWidget):
         self.versions_empty = EmptyState(
             self.tr("No versions yet"),
             self.tr("Train a run, evaluate it, then turn it into a version."),
+        )
+        self.versions.setToolTip(self.tr("Double-click a version to see its evaluation"))
+        self._version_runs: list[str] = []
+        self.versions.cellDoubleClicked.connect(
+            lambda row, _column: self.version_opened.emit(self._version_runs[row])
         )
         self.versions_card.body.addWidget(self.versions)
         self.versions_card.body.addWidget(self.versions_empty)
@@ -278,6 +293,7 @@ class OverviewPage(QWidget):
             self.tr("%1 finished").replace("%1", text.integer(finished)),
         )
 
+        self._version_runs = [version.run_id for version in snapshot.versions]
         self.versions.setRowCount(len(snapshot.versions))
         for row, version in enumerate(snapshot.versions):
             val = version.validation_metrics.get("val_loss")
@@ -327,25 +343,6 @@ class OverviewPage(QWidget):
         fit_height(self.runs)
         self.runs.setVisible(bool(snapshot.runs))
         self.runs_empty.setVisible(not snapshot.runs)
-
-
-class StepPage(QWidget):
-    """A workflow step that Studio does not cover yet; points to the CLI meanwhile."""
-
-    def __init__(self, title: str, body: str, command: str, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
-        layout = page_layout(self)
-        layout.addWidget(label(title, "PageTitle"))
-        card = Card()
-        card.body.setSpacing(8)
-        card.body.addWidget(label(body, "Secondary", word_wrap=True))
-        card.body.addWidget(label(self.tr("Until then, use the command line:"), "Muted"))
-        command_label = label(command)
-        command_label.setStyleSheet("font-family: Consolas, monospace;")
-        command_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        card.body.addWidget(command_label)
-        layout.addWidget(card)
-        layout.addStretch(1)
 
 
 class NewAssistantDialog(QDialog):

@@ -150,3 +150,46 @@ def test_changed_adapter_is_refused(versioned: Project, tmp_path: Path) -> None:
         assert not (tmp_path / "x").exists()
     finally:
         weights.write_bytes(original)
+
+
+def test_cancelled_export_leaves_nothing_behind(versioned: Project, tmp_path: Path) -> None:
+    from tunehive.core.jobs.child import JobCancelledError
+
+    out = tmp_path / "cancelled"
+    with pytest.raises(JobCancelledError):
+        export_version(
+            versioned,
+            "support",
+            "v1",
+            out,
+            export_format="adapter",
+            actor=ACTOR,
+            cancel_requested=lambda: True,
+        )
+    assert not out.exists()
+
+
+@pytest.mark.slow
+def test_export_in_a_subprocess(versioned: Project, tmp_path: Path) -> None:
+    from tunehive.core.export.process import ExportJob, ExportProcess
+
+    logs: list[str] = []
+    out = tmp_path / "sub"
+    job = ExportJob(
+        project_root=versioned.root,
+        assistant_id="support",
+        version_id="v1",
+        out_dir=out,
+        export_format="adapter",
+        actor=ACTOR,
+    )
+    process = ExportProcess(job, on_log=logs.append)
+    process.start()
+    assert process.wait(timeout=300).status == "finished", "\n".join(logs)
+    assert (out / EXPORT_RECORD).is_file()
+    assert process.job_dir.parent == versioned.root / ".tunehive" / "jobs"
+
+    again = ExportProcess(job, on_log=logs.append)
+    again.start()
+    result = again.wait(timeout=300)
+    assert (result.status, result.error_code) == ("failed", "export.target_not_empty")

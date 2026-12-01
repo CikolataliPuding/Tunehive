@@ -18,7 +18,6 @@ from PySide6.QtWidgets import (
     QProgressBar,
     QPushButton,
     QTableWidgetItem,
-    QVBoxLayout,
     QWidget,
 )
 
@@ -34,6 +33,7 @@ from tunehive.studio.pages import (
     make_table,
     page_header,
     page_layout,
+    section_layout,
     set_badge,
 )
 from tunehive.studio.tasks import run_in_background
@@ -610,11 +610,3 @@ class EvaluationPage(QWidget):
     def reference_name(self, report: EvalReport) -> str:
         """What the run was compared with: a version ID or 'the base model'."""
         return report.previous_version_id or self.tr("the base model")
-
-
-def section_layout(widget: QWidget) -> QVBoxLayout:
-    """A plain vertical layout without margins, for sections inside a page."""
-    layout = QVBoxLayout(widget)
-    layout.setContentsMargins(0, 0, 0, 0)
-    layout.setSpacing(16)
-    return layout

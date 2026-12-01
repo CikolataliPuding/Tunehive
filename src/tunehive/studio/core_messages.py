@@ -70,6 +70,13 @@ CORE_MESSAGES = (
     QT_TRANSLATE_NOOP(
         "StudioText", "The export folder is not empty. Choose a new or empty folder."
     ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "The computer ran out of memory while merging the model. Export the adapter instead, or close other programs and try again.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText", "Export failed because of an unexpected error. See the log file for details."
+    ),
     QT_TRANSLATE_NOOP("StudioText", "The base model could not be found."),
     QT_TRANSLATE_NOOP(
         "StudioText",

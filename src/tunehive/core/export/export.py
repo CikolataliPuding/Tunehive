@@ -13,6 +13,7 @@ questions) and ``tunehive_export.json`` with SHA-256 hashes of all files.
 
 import hashlib
 import shutil
+from collections.abc import Callable
 from datetime import UTC, datetime
 from importlib import metadata
 from pathlib import Path
@@ -67,7 +68,19 @@ def export_version(
     export_format: ExportFormat = "merged",
     dtype: ExportDtype = "bfloat16",
     actor: str,
+    cancel_requested: Callable[[], bool] = lambda: False,
 ) -> ExportRecord:
+    """Export a version into ``out_dir`` (new or empty).
+
+    Checks ``cancel_requested`` between steps and raises ``JobCancelledError``; a
+    cancelled or failed export leaves no partial folder behind.
+    """
+    from tunehive.core.jobs.child import JobCancelledError
+
+    def check_cancel() -> None:
+        if cancel_requested():
+            raise JobCancelledError
+
     assistant = project.get_assistant(assistant_id)
     version = get_version(project, assistant_id, version_id)
     adapter_dir = version_adapter_dir(project, version)
@@ -78,10 +91,12 @@ def export_version(
     out_dir.mkdir(parents=True, exist_ok=True)
 
     try:
+        check_cancel()
         if export_format == "adapter":
             _copy_adapter(adapter_dir, out_dir)
         else:
-            _merge(project, version, adapter_dir, out_dir, dtype)
+            _merge(project, version, adapter_dir, out_dir, dtype, check_cancel)
+        check_cancel()
         card = render_model_card(
             assistant, version, export_format, dtype if export_format == "merged" else None
         )
@@ -123,6 +138,7 @@ def _merge(
     adapter_dir: Path,
     out_dir: Path,
     dtype: ExportDtype,
+    check_cancel: Callable[[], None],
 ) -> None:
     import torch
     from peft import PeftModel
@@ -146,7 +162,9 @@ def _merge(
         device_map={"": "cpu"},
         use_safetensors=True,
     )
+    check_cancel()
     merged = PeftModel.from_pretrained(model, str(adapter_dir)).merge_and_unload()
+    check_cancel()
     merged.save_pretrained(out_dir, safe_serialization=True, max_shard_size="2GB")
     AutoTokenizer.from_pretrained(adapter_dir).save_pretrained(out_dir)
     del merged, model

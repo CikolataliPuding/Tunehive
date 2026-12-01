@@ -63,6 +63,13 @@ MESSAGES: Mapping[str, str] = {
         "so it cannot be exported."
     ),
     "export.target_not_empty": "The export folder is not empty. Choose a new or empty folder.",
+    "export.out_of_memory": (
+        "The computer ran out of memory while merging the model. Export the adapter "
+        "instead, or close other programs and try again."
+    ),
+    "export.unexpected_error": (
+        "Export failed because of an unexpected error. See the log file for details."
+    ),
     "model.not_found": "The base model could not be found.",
     "model.no_safetensors": (
         "This model has no safetensors weights. Tunehive does not load pickle-based "

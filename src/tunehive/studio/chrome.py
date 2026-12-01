@@ -127,6 +127,7 @@ STEPS: tuple[str, ...] = ("overview", "dataset", "model", "training", "evaluatio
 
 class Sidebar(QWidget):
     step_selected = Signal(str)
+    run_opened = Signal(str)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -186,8 +187,11 @@ class Sidebar(QWidget):
             detail = text.run_status(run.status)
             if run.status == "finished" and run.final_loss is not None:
                 detail = self.tr("loss %1").replace("%1", text.number(run.final_loss))
-            entry = label(f"{text.short_run(run.run_id)} · {detail}", "RecentRun")
-            entry.setToolTip(run.run_id)
+            entry = QPushButton(f"{text.short_run(run.run_id)} · {detail}")
+            entry.setObjectName("RecentRun")
+            entry.setCursor(Qt.CursorShape.PointingHandCursor)
+            entry.setToolTip(self.tr("Open run %1").replace("%1", run.run_id))
+            entry.clicked.connect(lambda _=False, r=run.run_id: self.run_opened.emit(r))
             self._recent.addWidget(entry)
 
 

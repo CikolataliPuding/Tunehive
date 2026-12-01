@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QCoreApplication, QSettings
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QPushButton
 from pytestqt.qtbot import QtBot
 
 from tunehive.core.assistants.project import Project, RunSummary
@@ -154,6 +154,19 @@ def test_overview_shows_runs(english: None, qtbot: QtBot, project: Project) -> N
     assert page.run_count.value.text() == "1"
     assert page.versions_empty.isVisibleTo(page)
     assert not page.runs_empty.isVisibleTo(page)
+
+    with qtbot.waitSignal(page.run_opened) as opened:
+        page.runs.cellDoubleClicked.emit(0, 0)
+    assert opened.args == ["a1b2c3"]
+
+    sidebar = Sidebar()
+    qtbot.addWidget(sidebar)
+    sidebar.set_recent_runs([run])
+    entry = sidebar.findChild(QPushButton, "RecentRun")
+    assert entry is not None and entry.text() == "#a1b2c3 · loss 0.12"
+    with qtbot.waitSignal(sidebar.run_opened) as clicked:
+        entry.click()
+    assert clicked.args == ["a1b2c3"]
 
 
 def test_new_assistant_dialog(english: None, qtbot: QtBot, project: Project) -> None:

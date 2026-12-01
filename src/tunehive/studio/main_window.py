@@ -24,6 +24,8 @@ from tunehive.core.errors import TunehiveError
 from tunehive.core.evaluation.process import LOG_FILE as EVAL_LOG
 from tunehive.core.evaluation.process import EvaluationJob, EvaluationProcess
 from tunehive.core.eventlog.store import EventLog
+from tunehive.core.export.export import EXPORT_RECORD, ExportRecord
+from tunehive.core.export.process import ExportJob, ExportProcess
 from tunehive.core.identity import LocalIdentity
 from tunehive.core.jobs.child import JobResult
 from tunehive.core.models.hardware import HardwareInfo
@@ -45,8 +47,9 @@ from tunehive.studio.data import (
 )
 from tunehive.studio.draft import RunDraft
 from tunehive.studio.evaluation import EvaluationPage
+from tunehive.studio.export import ExportPage
 from tunehive.studio.jobs import JobBridge
-from tunehive.studio.pages import NewAssistantDialog, OverviewPage, StepPage, WelcomePage
+from tunehive.studio.pages import NewAssistantDialog, OverviewPage, WelcomePage
 from tunehive.studio.tasks import run_in_background
 from tunehive.studio.wizard import DatasetStep, ModelStep, TrainingStep
 
@@ -89,6 +92,18 @@ class ActiveEvaluation:
         self.log_file.close()
 
 
+class ActiveExport:
+    """An export started from this window."""
+
+    def __init__(self, process: ExportProcess, bridge: JobBridge, log_file: TextIO) -> None:
+        self.process = process
+        self.bridge = bridge
+        self.log_file = log_file
+
+    def close(self) -> None:
+        self.log_file.close()
+
+
 class MainWindow(QMainWindow):
     def __init__(
         self, identity: LocalIdentity, settings: QSettings, detect_hardware: bool = True
@@ -104,6 +119,7 @@ class MainWindow(QMainWindow):
         self.draft = RunDraft()
         self.active: ActiveRun | None = None
         self.evaluation: ActiveEvaluation | None = None
+        self.exporting: ActiveExport | None = None
         self.setWindowTitle("Tunehive Studio")
         self.resize(1320, 820)
 
@@ -117,16 +133,13 @@ class MainWindow(QMainWindow):
         self.model_step = ModelStep(self.draft)
         self.training_step = TrainingStep(self.draft)
         self.evaluation_page = EvaluationPage()
+        self.export_page = ExportPage()
         self.step_pages: dict[str, QWidget] = {
             "dataset": self.dataset_step,
             "model": self.model_step,
             "training": self.training_step,
             "evaluation": self.evaluation_page,
-            "export": StepPage(
-                self.tr("Export"),
-                self.tr("Export a version as a merged model or a LoRA adapter."),
-                "tunehive export ID --version vN --out folder",
-            ),
+            "export": self.export_page,
         }
         self.pages.addWidget(self.welcome)
         self.pages.addWidget(self.overview)
@@ -160,6 +173,8 @@ class MainWindow(QMainWindow):
         self.sidebar.step_selected.connect(self.show_step)
         self.overview.new_run_requested.connect(self.new_run)
         self.overview.run_opened.connect(self.open_run)
+        self.overview.version_opened.connect(self.open_evaluation)
+        self.sidebar.run_opened.connect(self.open_run)
         self.welcome.open_requested.connect(self.open_project)
         self.welcome.create_requested.connect(self.create_project)
         self.dataset_step.continue_requested.connect(lambda: self.show_step("model"))
@@ -174,6 +189,8 @@ class MainWindow(QMainWindow):
         self.evaluation_page.evaluate_requested.connect(self.start_evaluation)
         self.evaluation_page.cancel_requested.connect(self.cancel_evaluation)
         self.evaluation_page.create_version_requested.connect(self.create_version)
+        self.export_page.export_requested.connect(self.start_export)
+        self.export_page.cancel_requested.connect(self.cancel_export)
         last_eval_set = settings.value(LAST_EVAL_SET_KEY)
         if isinstance(last_eval_set, str) and last_eval_set and Path(last_eval_set).is_file():
             self.evaluation_page.set_eval_set(Path(last_eval_set))
@@ -267,7 +284,12 @@ class MainWindow(QMainWindow):
         self.overview.set_snapshot(snapshot)
         self.sidebar.set_recent_runs(snapshot.runs)
         # The page wants versions oldest first; the snapshot lists them newest first.
-        self.evaluation_page.set_runs(snapshot.runs, list(reversed(snapshot.versions)))
+        oldest_first = list(reversed(snapshot.versions))
+        self.evaluation_page.set_runs(snapshot.runs, oldest_first)
+        if self.project is not None:
+            self.export_page.set_versions(
+                self.project.root, snapshot.assistant.assistant_id, oldest_first
+            )
         if self.pages.currentWidget() is self.welcome:
             self.show_step("overview")
 
@@ -305,13 +327,8 @@ class MainWindow(QMainWindow):
         if project is None or assistant_id is None:
             self.statusBar().showMessage(self.tr("Create an assistant first."), 10_000)
             return
-        if self.active is not None:
-            self.statusBar().showMessage(self.tr("A run is already in progress."), 10_000)
-            return
-        if self.evaluation is not None:
-            self.statusBar().showMessage(
-                self.tr("Wait for the evaluation to finish before starting a run."), 10_000
-            )
+        if (busy := self.busy_message()) is not None:
+            self.statusBar().showMessage(busy, 10_000)
             return
         try:
             config = project.prepare_run(
@@ -433,13 +450,10 @@ class MainWindow(QMainWindow):
 
     def start_evaluation(self, run_id: str, eval_set_path: Path) -> None:
         project, assistant_id = self.project, self.assistant_id
-        if project is None or assistant_id is None or self.evaluation is not None:
+        if project is None or assistant_id is None:
             return
-        if self.active is not None:
-            # Both load a model: on a small GPU they would not fit side by side.
-            self.evaluation_page.show_status(
-                self.tr("Wait for the training run to finish before evaluating."), error=True
-            )
+        if (busy := self.busy_message()) is not None:
+            self.evaluation_page.show_status(busy, error=True)
             return
         self.settings.setValue(LAST_EVAL_SET_KEY, str(eval_set_path))
         job = EvaluationJob(
@@ -531,6 +545,78 @@ class MainWindow(QMainWindow):
         self.evaluation_page.create_version.setEnabled(False)
         run_in_background(work, done, failed)
 
+    def start_export(self, version_id: str, out_dir: Path, export_format: str, dtype: str) -> None:
+        project, assistant_id = self.project, self.assistant_id
+        if project is None or assistant_id is None:
+            return
+        if (busy := self.busy_message()) is not None:
+            self.export_page.show_status(busy, error=True)
+            return
+        job = ExportJob.model_validate(
+            {
+                "project_root": project.root,
+                "assistant_id": assistant_id,
+                "version_id": version_id,
+                "out_dir": out_dir,
+                "export_format": export_format,
+                "dtype": dtype,
+                "actor": self.identity.user_id,
+            }
+        )
+        bridge = JobBridge(self)
+        process = ExportProcess(job, bridge.emit_log)
+        process.job_dir.mkdir(parents=True, exist_ok=True)
+        active = ActiveExport(process, bridge, process.log_file.open("a", encoding="utf-8"))
+        self.exporting = active
+        bridge.log_received.connect(lambda line: active.log_file.write(line + "\n"))
+        bridge.finished.connect(lambda result: self._on_export_finished(active, result))
+        bridge.crashed.connect(lambda _message: self._on_export_finished(active, None))
+        self.export_page.set_busy(True)
+        process.start()
+        bridge.watch(process.wait)
+
+    def _on_export_finished(self, active: ActiveExport, result: object) -> None:
+        if self.exporting is not active:
+            return
+        self.exporting = None
+        active.close()
+        self.export_page.set_busy(False)
+        outcome = result if isinstance(result, JobResult) else JobResult(status="failed")
+        out_dir = active.process.job.out_dir
+        if outcome.status == "failed":
+            message = text.error_message(outcome.error_code or "job.process_crashed")
+            self.export_page.show_status(
+                self.tr("Export failed: %1").replace("%1", message), error=True
+            )
+        elif outcome.status == "cancelled":
+            self.export_page.show_status(self.tr("Export was cancelled."))
+        else:
+            self.export_page.show_status(self.tr("Export finished."))
+
+            def read() -> ExportRecord:
+                return ExportRecord.model_validate_json(
+                    (out_dir / EXPORT_RECORD).read_text(encoding="utf-8")
+                )
+
+            run_in_background(
+                read, lambda record: self.export_page.show_result(out_dir, record), self._on_error
+            )
+
+    def cancel_export(self) -> None:
+        if self.exporting is not None:
+            self.exporting.process.cancel()
+
+    def busy_message(self) -> str | None:
+        """Why a new job can't start now, or None. Studio runs one job at a time:
+        training, evaluation and merging all need a lot of (GPU) memory."""
+        if self.active is not None:
+            return self.tr("A training run is in progress. Wait for it to finish first.")
+        if self.evaluation is not None:
+            return self.tr("An evaluation is running. Wait for it to finish first.")
+        if self.exporting is not None:
+            return self.tr("An export is running. Wait for it to finish first.")
+        return None
+
     def confirm(self, title: str, question: str) -> bool:
         """Ask a yes/no question (tests replace this)."""
         answer = QMessageBox.question(
@@ -580,6 +666,11 @@ class MainWindow(QMainWindow):
         elif self.evaluation is not None and self.evaluation.process.running:
             title = self.tr("Evaluation is running")
             question = self.tr("Evaluation stops when Studio closes. Cancel it and quit?")
+        elif self.exporting is not None and self.exporting.process.running:
+            title = self.tr("Export is running")
+            question = self.tr(
+                "The export stops when Studio closes and its folder is removed. Cancel it and quit?"
+            )
         else:
             event.accept()
             return
@@ -590,9 +681,20 @@ class MainWindow(QMainWindow):
         event.accept()
 
     def stop_jobs(self, timeout_seconds: float) -> None:
-        """Cancel training and evaluation, waiting for each to stop."""
+        """Cancel training, evaluation and export, waiting for each to stop."""
         self.stop_active_run(timeout_seconds)
         self.stop_evaluation(timeout_seconds)
+        self.stop_export(timeout_seconds)
+
+    def stop_export(self, timeout_seconds: float) -> None:
+        active = self.exporting
+        if active is None:
+            return
+        active.process.cancel(grace_seconds=timeout_seconds)
+        self._wait_until(lambda: self.exporting is not active, timeout_seconds + 5)
+        if self.exporting is active:
+            active.process.kill()
+            self._on_export_finished(active, None)
 
     def stop_evaluation(self, timeout_seconds: float) -> None:
         active = self.evaluation

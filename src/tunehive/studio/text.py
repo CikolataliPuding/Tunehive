@@ -42,6 +42,15 @@ def integer(value: int) -> str:
     return QLocale().toString(int(value))
 
 
+def file_size(size_bytes: int) -> str:
+    """A file size in KB, MB or GB, whichever reads best."""
+    if size_bytes >= 1024**3:
+        return gigabytes(size_bytes)
+    if size_bytes >= 1024**2:
+        return translate("StudioText", "%1 MB").replace("%1", number(size_bytes / 1024**2, 1))
+    return translate("StudioText", "%1 KB").replace("%1", number(size_bytes / 1024, 1))
+
+
 def gigabytes(size_bytes: int) -> str:
     return translate("StudioText", "%1 GB").replace("%1", number(size_bytes / 1024**3, 1))
 
