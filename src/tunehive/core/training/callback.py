@@ -8,7 +8,13 @@ from typing import Any, TypedDict
 
 from transformers import TrainerCallback, TrainerControl, TrainerState, TrainingArguments
 
-from tunehive.protocol.events import Event, TrainingProgress, TrainingProgressPayload
+from tunehive.protocol.events import (
+    EvaluationDone,
+    EvaluationDonePayload,
+    Event,
+    TrainingProgress,
+    TrainingProgressPayload,
+)
 
 EventSink = Callable[[Event], None]
 Clock = Callable[[], float]
@@ -30,6 +36,18 @@ class RunContext:
 
     def ids(self) -> RunIds:
         return {"actor": self.actor, "assistant_id": self.assistant_id, "run_id": self.run_id}
+
+
+_MAX_PERPLEXITY = 1e12
+
+
+def validation_metrics(metrics: dict[str, Any], step: int) -> dict[str, float]:
+    """Validation loss, perplexity and the training step they were measured at."""
+    loss = finite_or_none(metrics.get("eval_loss"))
+    if loss is None:
+        return {}
+    perplexity = min(math.exp(min(loss, 700)), _MAX_PERPLEXITY)
+    return {"val_loss": loss, "perplexity": perplexity, "step": float(step)}
 
 
 class ProgressThrottle:
@@ -80,6 +98,8 @@ class EventCallback(TrainerCallback):
         self.step = 0
         self.last_loss: float | None = None
         self.cancelled = False
+        self.last_validation: dict[str, float] = {}
+        self.last_validation_step: int | None = None
 
     def on_train_begin(
         self, args: TrainingArguments, state: TrainerState, control: TrainerControl, **kwargs: Any
@@ -110,6 +130,23 @@ class EventCallback(TrainerCallback):
         self._learning_rate = finite_or_none(logs.get("learning_rate"))
         if self._throttle.ready() or self.step >= self._total_steps:
             self._emit()
+
+    def on_evaluate(
+        self,
+        args: TrainingArguments,
+        state: TrainerState,
+        control: TrainerControl,
+        metrics: dict[str, Any] | None = None,
+        **kwargs: Any,
+    ) -> None:
+        values = validation_metrics(metrics or {}, state.global_step)
+        if not values:
+            return
+        self.last_validation = values
+        self.last_validation_step = state.global_step
+        self._sink(
+            EvaluationDone(**self._context.ids(), payload=EvaluationDonePayload(metrics=values))
+        )
 
     def flush(self) -> None:
         """Send the latest progress if it has not been sent yet."""

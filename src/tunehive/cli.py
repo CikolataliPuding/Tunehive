@@ -27,7 +27,7 @@ import subprocess
 import sys
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any, TextIO
+from typing import Any, Protocol, TextIO
 
 from pydantic import ValidationError
 
@@ -114,6 +114,7 @@ def _parser() -> argparse.ArgumentParser:
     evaluate.add_argument("--run", dest="run_id", required=True)
     evaluate.add_argument("--eval-set", dest="eval_set", type=Path, required=True)
     evaluate.add_argument("--max-new-tokens", type=int, default=256)
+    evaluate.add_argument("--batch-size", type=int, default=8)
     evaluate.add_argument("--show", type=int, default=5, help="questions to show per change")
     project_option(evaluate)
 
@@ -354,8 +355,18 @@ def _print_run_warnings(run_dir: Path) -> None:
         print(f"Warning: {render_message(warning.key, warning.params)}")
 
 
-def _wait_with_cancel(process: TrainingProcess) -> int:
-    """Wait for training. First Ctrl+C cancels gracefully, the second one kills."""
+class _Cancellable[T](Protocol):
+    @property
+    def running(self) -> bool: ...
+    @property
+    def cancel_requested(self) -> bool: ...
+    def wait(self, timeout: float | None = None) -> T: ...
+    def cancel(self, grace_seconds: float = 30.0) -> None: ...
+    def kill(self) -> None: ...
+
+
+def _wait_with_cancel[T](process: _Cancellable[T]) -> T:
+    """Wait for a job. First Ctrl+C cancels gracefully, the second one kills."""
     while True:
         try:
             return process.wait(timeout=0.5)
@@ -363,7 +374,7 @@ def _wait_with_cancel(process: TrainingProcess) -> int:
             continue
         except KeyboardInterrupt:
             if process.running and not process.cancel_requested:
-                print("Cancelling after the current step (Ctrl+C again to stop now)...", flush=True)
+                print("Cancelling at the next step (Ctrl+C again to stop now)...", flush=True)
                 process.cancel()
             else:
                 print("Stopping now.", flush=True)
@@ -385,24 +396,42 @@ class LogWriter:
 
 
 def _evaluate(args: argparse.Namespace) -> int:
-    from tunehive.core.assistants.versions import evaluate_for_version
     from tunehive.core.evaluation.evalset import load_eval_set
     from tunehive.core.evaluation.generation import GenerationSettings
+    from tunehive.core.evaluation.process import LOG_FILE as EVAL_LOG
+    from tunehive.core.evaluation.process import EvaluationJob, EvaluationProcess
+    from tunehive.core.evaluation.run import read_report
 
     project = Project.open(args.project)
+    project.get_assistant(args.assistant_id)
     identity = load_or_create_identity()
-    eval_set = load_eval_set(args.eval_set)
+    eval_set = load_eval_set(args.eval_set)  # fail fast on a bad eval set
+    run_dir = project.runs_dir(args.assistant_id) / args.run_id
+    job = EvaluationJob(
+        project_root=project.root,
+        assistant_id=args.assistant_id,
+        run_id=args.run_id,
+        eval_set_path=args.eval_set.resolve(),
+        actor=identity.user_id,
+        settings=GenerationSettings(max_new_tokens=args.max_new_tokens, batch_size=args.batch_size),
+    )
     print(f"Evaluating run {args.run_id} on {len(eval_set.items)} questions...", flush=True)
-    with project.event_log() as log:
-        report = evaluate_for_version(
-            project,
-            args.assistant_id,
-            args.run_id,
-            eval_set,
-            actor=identity.user_id,
-            sink=_print_and_store(log),
-            settings=GenerationSettings(max_new_tokens=args.max_new_tokens),
-        )
+    with (
+        project.event_log() as log,
+        (run_dir / EVAL_LOG).open("a", encoding="utf-8") as log_file,
+    ):
+        process = EvaluationProcess(job, _print_and_store(log), LogWriter(log_file))
+        process.start()
+        result = _wait_with_cancel(process)
+    if result.status == "cancelled":
+        print("Evaluation cancelled.")
+        return EXIT_ERROR
+    if result.status == "failed":
+        print(render_message(result.error_code or "job.process_crashed"), file=sys.stderr)
+        print(f"Details: {run_dir / EVAL_LOG}", file=sys.stderr)
+        return EXIT_ERROR
+    report = read_report(run_dir)
+    assert report is not None
 
     summary = report.summary
     print()
@@ -545,9 +574,10 @@ def format_event(event: Event) -> str:
             return f"Training cancelled at step {p.step}"
         case EvaluationDone(payload=p):
             if "val_loss" in p.metrics:
+                at_step = f" at step {p.metrics['step']:.0f}" if "step" in p.metrics else ""
                 return (
                     f"Validation loss {p.metrics['val_loss']:.4f} "
-                    f"(perplexity {p.metrics.get('perplexity', float('nan')):.2f})"
+                    f"(perplexity {p.metrics.get('perplexity', float('nan')):.2f}){at_step}"
                 )
             return (
                 f"Evaluation done: {p.metrics.get('improved', 0):.0f} improved, "

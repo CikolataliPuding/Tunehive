@@ -52,6 +52,10 @@ MESSAGES: Mapping[str, str] = {
         "The evaluation of run '{run_id}' was compared with an older version. Evaluate it "
         "again before creating a version."
     ),
+    "evaluation.unexpected_error": (
+        "Evaluation failed because of an unexpected error. See the log file for details."
+    ),
+    "job.process_crashed": "The background process stopped unexpectedly.",
     "version.run_already_versioned": "Run '{run_id}' is already version {version_id}.",
     "version.not_found": "There is no version '{version_id}' of this assistant.",
     "export.adapter_changed": (

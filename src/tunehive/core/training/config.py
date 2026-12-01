@@ -32,6 +32,8 @@ class ValidationSettings(BaseModel):
     path: Path | None = None
     """A separate validation file. If not set, part of the dataset is held out."""
     split: SplitSettings = Field(default_factory=SplitSettings)
+    passes: int = Field(default=10, ge=1, le=100)
+    """Validation passes per run, evenly spaced; the last one is at the end. 1 = end only."""
 
 
 class TrainingConfig(BaseModel):

@@ -100,9 +100,11 @@ def test_training_reports_validation_loss(
 
     types = [e.type for e in events]
     assert types[-2:] == ["evaluation.done", "training.finished"]
-    validation = events[-2]
-    assert isinstance(validation, EvaluationDone)
-    assert set(validation.payload.metrics) == {"val_loss", "perplexity"}
+    # Two steps and up to ten passes: validated after step 1 and after step 2.
+    passes = [e for e in events if isinstance(e, EvaluationDone)]
+    assert [p.payload.metrics["step"] for p in passes] == [1.0, 2.0]
+    validation = passes[-1]
+    assert set(validation.payload.metrics) == {"val_loss", "perplexity", "step"}
 
     record = read_run_record(project.runs_dir("support") / "r1")
     assert record.split is not None and record.split.source == "split"

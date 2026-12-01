@@ -19,6 +19,7 @@ from tunehive.core.evaluation.report import (
     summarize,
 )
 from tunehive.core.fileio import write_model_json
+from tunehive.core.jobs.child import JobCancelledError
 from tunehive.core.models.sources import ResolvedModel
 from tunehive.core.text import normalize_text
 from tunehive.core.training.callback import EventSink
@@ -42,6 +43,7 @@ class GenerateFn(Protocol):
         adapters: Mapping[str, Path],
         items: Sequence[EvalItem],
         settings: GenerationSettings,
+        cancel_requested: Callable[[], bool] = ...,
     ) -> dict[str, list[str]]: ...
 
 
@@ -55,6 +57,7 @@ def evaluate_run(
     settings: GenerationSettings | None = None,
     embedder_factory: Callable[[], Embedder] | None = None,
     generate: GenerateFn = generate_answers,
+    cancel_requested: Callable[[], bool] = lambda: False,
 ) -> EvalReport:
     """Generate answers (base, candidate, previous version), score them, save the report.
 
@@ -77,8 +80,11 @@ def evaluate_run(
         adapters,
         eval_set.items,
         settings,
+        cancel_requested,
     )
 
+    if cancel_requested():
+        raise JobCancelledError
     embedder: Embedder | None = None
     if any(item.check == "semantic" for item in eval_set.items):
         if embedder_factory is None:

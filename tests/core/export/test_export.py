@@ -2,7 +2,7 @@
 
 import hashlib
 import json
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -26,6 +26,7 @@ def fake_generate(
     adapters: Mapping[str, Path],
     items: Sequence[EvalItem],
     settings: Any,
+    cancel_requested: Callable[[], bool] = lambda: False,
 ) -> dict[str, list[str]]:
     return {name: ["10 bar"] * len(items) for name in ["base", *adapters]}
 

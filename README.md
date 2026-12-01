@@ -1,0 +1,271 @@
+# Tunehive
+
+Tunehive is a platform for building private AI assistants that specialize in an organization's own data, for places where data must not leave the premises: industrial sites, security teams, university labs. Training and inference run on your own hardware. Tunehive covers the full loop around the training engine: data → fine-tuning → evaluation → versioning → export, with an audit trail of every step.
+
+> **Status: Phase 1, work in progress.** The command line covers the whole loop and has been tested end to end on a 4 GB laptop GPU. The desktop app (Studio) has its first milestone: the window, project and assistant overview, and a Turkish translation. The team server (Hub) does not exist yet.
+
+## Contents
+
+- [What works today](#what-works-today)
+- [Quick start](#quick-start)
+- [Concepts](#concepts)
+- [File formats](#file-formats)
+- [Architecture](#architecture)
+- [Privacy and security](#privacy-and-security)
+- [Testing](#testing)
+- [Results on real hardware](#results-on-real-hardware)
+- [Development](#development)
+- [Known limitations and roadmap](#known-limitations-and-roadmap)
+
+## What works today
+
+| Area | What you get |
+|---|---|
+| Datasets | JSONL in two formats: instruction (`instruction`, `input`, `output`) and chat (`messages`), detected automatically. Rows are validated with plain-language errors ("The 'output' column is missing or empty in 2 rows"). Each formatted dataset gets a content-hash ID. |
+| Validation split | Automatic and deterministic: duplicates are dropped, the same question never lands on both sides, and existing rows keep their side as the data grows. 10% of the data, at least 50 and at most 20% of the examples. A separate validation file also works. |
+| Training | LoRA and QLoRA supervised fine-tuning (TRL `SFTTrainer`), loss computed on the answer only, gradient checkpointing, validation loss at 10 points during the run. Training runs in a separate process: a crash or out-of-memory error never takes down the app. |
+| Memory check | `tunehive check` estimates GPU memory before you download any weights, calibrated on real measurements. |
+| Evaluation | Your own eval set, each question with its own check type (`exact`, `contains`, `regex`, `json`, `rouge_l`, `semantic`). The base model, the new candidate and the previous version answer side by side, and the report lists per question what improved and what regressed. |
+| Versions | An evaluated run becomes an immutable version (`v1`, `v2`, ...) that pins the adapter and the eval report by SHA-256. |
+| Export | A version as a merged standalone model or a LoRA adapter, with a model card and file hashes. |
+| Events | Every action is a typed event (`training.progress`, `version.created`, ...), stored in a local log that will later sync to the team server. |
+| Studio | Desktop app with a light theme, an assistant overview, a team panel (local activity for now), and English and Turkish UI. |
+
+## Quick start
+
+### Requirements
+
+- [uv](https://docs.astral.sh/uv/). It installs Python 3.12 and all dependencies.
+- Optional: an NVIDIA GPU with CUDA. QLoRA needs one; LoRA also runs on Apple MPS or CPU (slowly).
+- Windows, Linux or macOS. Development and GPU tests so far were on Windows 11.
+
+```bash
+git clone https://github.com/CikolataliPuding/Tunehive.git
+cd Tunehive
+uv sync          # first time: downloads PyTorch with CUDA (several GB)
+```
+
+### From data to an exported model
+
+```bash
+# 1. A project folder and an assistant
+uv run tunehive init --name "Maintenance"
+uv run tunehive assistant create "Compressor maintenance assistant"
+#   -> ID: compressor-maintenance-assistant
+
+# 2. A training recipe (recipes/qwen-qlora.json, see "File formats")
+uv run tunehive check recipes/qwen-qlora.json      # will it fit in GPU memory?
+uv run tunehive train recipes/qwen-qlora.json --assistant compressor-maintenance-assistant
+#   Ctrl+C once: stop after the current step. Twice: stop now.
+
+# 3. Evaluate the run against your own questions, then make it a version
+uv run tunehive runs compressor-maintenance-assistant
+uv run tunehive evaluate compressor-maintenance-assistant --run <RUN> --eval-set evals/questions.jsonl
+uv run tunehive version create compressor-maintenance-assistant --run <RUN>
+uv run tunehive versions compressor-maintenance-assistant
+
+# 4. Export for use outside Tunehive (plain transformers can load it)
+uv run tunehive export compressor-maintenance-assistant --version v1 --out exports/v1
+```
+
+Other commands: `tunehive events` (the local event log) and `tunehive whoami --set-name "Your Name"`.
+
+### Studio (desktop app)
+
+```bash
+uv run tunehive-studio                 # UI language follows the system
+TUNEHIVE_LANG=tr uv run tunehive-studio  # force Turkish (PowerShell: $env:TUNEHIVE_LANG="tr")
+```
+
+Studio opens the last project or offers to create one. In this milestone it shows assistants, versions, runs and recent activity. Its workflow steps point to the CLI commands above until they get their own screens.
+
+## Concepts
+
+- **Project:** a folder with `tunehive.json`. It holds assistants and the local event log.
+- **Assistant:** what you manage, for example "Compressor maintenance assistant". You manage assistants, not training runs.
+- **Run:** one training job. It produces a candidate.
+- **Version:** an immutable release = dataset version + run + evaluation report.
+- **Eval set:** your own test questions with expected answers or checks.
+- **Event:** every action is recorded as a typed, schema-versioned event.
+
+Project layout on disk:
+
+```
+my-project/
+  tunehive.json
+  .tunehive/events.sqlite              local event log (offline queue for the team server)
+  assistants/<assistant-id>/
+    assistant.json
+    runs/<run-id>/                     config.json, run.json, train.log, adapter/, eval_report.json
+    versions/v1/                       version.json + eval_report.json (read-only)
+```
+
+Your identity (a stable user ID and a display name you can change) lives in `~/.tunehive/identity.json`, not in the project. `$TUNEHIVE_HOME` overrides the folder.
+
+## File formats
+
+### Training recipe
+
+Paths are relative to the recipe file. The project fills in `output_dir`, `assistant_id` and the user.
+
+```json
+{
+  "model": {"source": "hf", "ref": "Qwen/Qwen2.5-0.5B-Instruct"},
+  "dataset_path": "../data/maintenance.jsonl",
+  "method": "qlora",
+  "num_epochs": 3,
+  "batch_size": 4,
+  "max_length": 512,
+  "learning_rate": 0.0002,
+  "lora": {"r": 16, "alpha": 32, "dropout": 0.05, "target_modules": "all-linear"},
+  "validation": {"passes": 10, "split": {"fraction": 0.1, "min_examples": 50, "seed": 0}}
+}
+```
+
+A local model folder works too: `"model": {"source": "local", "ref": "../models/my-base"}`.
+
+### Datasets (JSONL, one example per line)
+
+```jsonl
+{"instruction": "What does the red light mean?", "input": "", "output": "Oil pressure is too low."}
+{"messages": [{"role": "system", "content": "You are a maintenance assistant."},
+              {"role": "user", "content": "How often is the air filter replaced?"},
+              {"role": "assistant", "content": "Every 500 operating hours."}]}
+```
+
+Chat examples are trained on the last assistant reply, rendered with the base model's own chat template.
+
+### Eval sets
+
+```jsonl
+{"prompt": "Air filter interval?", "reference": "Every 500 operating hours.", "check": "rouge_l"}
+{"prompt": "Oil filter interval in hours?", "keywords": ["2000"], "check": "contains"}
+{"prompt": "Answer in JSON", "check": "json"}
+{"prompt": "Max pressure?", "pattern": "^\\d+ bar$", "check": "regex"}
+{"prompt": "How do I check the belt?", "reference": "Check tension, replace if worn.", "check": "semantic"}
+```
+
+Pick the check that matches the question. **`semantic` does not catch wrong numbers:** an embedding model rates "every 500 hours" and "every 2000 hours" as nearly identical. Use `contains` or `exact` for numbers, units and dates. `semantic` uses a small multilingual model on the CPU (`paraphrase-multilingual-MiniLM-L12-v2`, about 470 MB, downloaded on first use).
+
+## Architecture
+
+```
+Studio (PySide6)  ── job callbacks → Qt signals ──┐
+CLI (tunehive)                                    ├─▶ tunehive.core (no Qt, no server)
+                                                  │     datasets · models · training ·
+Training / evaluation subprocess ◀── jobs ────────┘     evaluation · assistants · export
+        │ JSON-line events on stdout
+        ▼
+Local event log (SQLite) ──(Phase 2)──▶ Hub (team panel, audit log)
+```
+
+- **`tunehive.protocol`:** pydantic schemas for all events, shared by every component. They are versioned, allow-listed (unknown fields are rejected) and immutable.
+- **`tunehive.core`:** all logic, usable from scripts and tests without Qt.
+- **Jobs (`tunehive.core.jobs`):** training and evaluation run as subprocesses. The child writes only protocol lines to stdout: events, then a final result. Everything libraries print goes to stderr and the log file. Cancelling works through a cancel file, **not stdin**: on Windows, a thread blocked reading a stdin pipe deadlocks the child, which we hit and reproduced. If the child dies without a final event, the parent reports the failure on its behalf.
+- **Studio (`tunehive.studio`):** the UI thread never blocks. Loading projects and detecting the GPU run on a thread pool, and job events reach widgets as Qt signals. Light theme only. Every string goes through Qt translation, and numbers follow the UI locale ("1,18" in Turkish).
+
+## Privacy and security
+
+- Nothing is uploaded and there is no telemetry. Downloads (base models, the embedding model) happen only when you use them; `HF_HUB_DISABLE_TELEMETRY` is set for jobs.
+- Events carry metadata only: model IDs, dataset names and row counts, hyperparameters, metrics. Never dataset rows, prompts, generated answers or file paths. The schemas reject values that look like local paths (`C:\Users\...`, `/home/...`).
+- Failure events carry a message key, not raw error text, because tracebacks can contain paths.
+- Models are loaded only from `safetensors`. Pickle-based weights are refused, because they can run code.
+- Versions are written once (exclusive create, read-only files) and pin the adapter by SHA-256. Export refuses an adapter that changed afterwards.
+- Every run record stores what is needed to reproduce it: the full config, dataset hash and template, base model revision and license, split seed and validation example hashes, and the versions of torch, transformers, peft, trl, datasets and accelerate.
+
+## Testing
+
+```bash
+uv run pytest                     # everything (2–4 minutes on a laptop)
+uv run pytest -m "not slow"       # skip the subprocess tests (about 1 minute)
+```
+
+There are **195 tests**, and they run on the CPU without downloading anything. A tiny two-layer GPT-2 model with its own small tokenizer is built locally for each test session. Qt tests run offscreen, so no display is needed. Six tests are marked `slow` because they start real subprocesses.
+
+| Area | Tests | What they cover |
+|---|---|---|
+| Event protocol | 32 | Every event type round-trips through JSON; unknown fields, unknown schema versions, naive timestamps, NaN losses and local file paths are rejected. |
+| Datasets and splits | 32 | Both formats, error messages with row counts, Turkish text, dataset IDs; split sizes, determinism, stability as data grows, no question on both sides, conversations kept whole. |
+| Evaluation | 30 | Every check type; our own ROUGE-L, including Turkish letters (which `rouge-score` drops); eval set validation; improved/regressed with a tie margin; summaries carry no question text. |
+| Assistants and versions | 22 | Projects, assistant IDs from Turkish names, recipes, run listing; train → evaluate → v1 → v2 end to end; read-only version files; stale reports refused. |
+| Training | 20 | Real (tiny) LoRA training in process: event order, no path leaks, run records, cancel, chat data, periodic validation; the progress throttle. |
+| Model sources and memory | 20 | Local and Hugging Face model IDs, license from model cards, parameter counts from safetensors headers, memory estimate rules. |
+| Studio | 16 | Theme, background tasks reporting on the UI thread, Turkish UI text and number format, **every UI string translated** (re-extracted with `lupdate` in the test), overview page, new assistant dialog, main window opening and remembering a project. |
+| CLI | 10 | Commands, plain-language errors, output formatting. |
+| Jobs and export | 10 | Evaluation in a real subprocess, cancelling it, a crashing worker reported as a failure; **batched generation gives the same answers as one by one**; the merged export gives the same output as base model + adapter. |
+| Event log | 3 | Idempotent appends, ordering, the unsynced queue for the Hub. |
+
+The subprocess tests guard the problems we actually ran into: the Windows stdin deadlock, cancelling via the cancel file, and a killed child still producing a `training.failed` event.
+
+Checks that run alongside the tests:
+
+```bash
+uv run ruff check . && uv run ruff format --check .
+uv run mypy                                     # strict mode, src and tests
+uv run python scripts/update_translations.py --check
+```
+
+## Results on real hardware
+
+Measured on an NVIDIA RTX 3050 Ti Laptop GPU (4 GB) with `Qwen/Qwen2.5-0.5B-Instruct` and QLoRA.
+
+**Memory estimate vs. measurement** (max_length 512, full-length examples, gradient checkpointing). The estimate is deliberately a little high:
+
+| Batch | Measured peak (PyTorch) | `tunehive check` estimate |
+|---|---|---|
+| 1 | 1.06 GB | 1.65 GB |
+| 2 | 1.62 GB | 2.23 GB |
+| 4 | 2.71 GB | 3.41 GB ("tight") |
+
+The CUDA context, about 0.4 GB, comes on top of the measured peak. With Qwen's 152k-token vocabulary, the logits take most of the memory.
+
+**A full loop on 120 synthetic Turkish maintenance conversations and 8 eval questions:**
+
+| | Pass rate (binary checks) | ROUGE-L | Semantic |
+|---|---|---|---|
+| Base model | 25% | 0.115 | 0.301 |
+| v1 (1 epoch, val loss 0.45) | 50% | 0.379 | 0.498 |
+| v2 (3 epochs, val loss 0.08) | 25% | 0.504 | 0.629 |
+
+v2 scored better on average but **regressed on the JSON-format question**: three epochs of domain data cost some instruction following. The per-question report shows this; a single average would hide it. The exported v2 loads in plain transformers. It also showed the limit of the `semantic` check: it answered "500 hours" where the data says 2000, and the semantic score barely noticed.
+
+**Evaluation speed:** batched generation (8 questions per batch) cut the same evaluation from 209 s to 86 s. On the GPU, 4-bit and bf16 numerics with padding can change an answer slightly (one base-model answer differed), so the batch size is recorded in every report.
+
+## Development
+
+- Python 3.12, `uv`, `ruff`, `mypy --strict`, `pytest`.
+- UI: `pyside6-essentials` (LGPL). Not PyQt, and not the `pyside6` meta package, whose add-ons include GPL modules such as Qt Charts. Charts will use pyqtgraph (MIT).
+- After changing UI strings, run `uv run python scripts/update_translations.py` and translate the new entries in `src/tunehive/studio/translations/tunehive_tr.ts` (by hand or with `pyside6-linguist`).
+- Source code, comments and UI source strings are in English; translations come through Qt.
+
+```
+src/tunehive/
+  protocol/      event schemas
+  core/          datasets, models, training, evaluation, assistants, export, jobs, eventlog
+  studio/        PySide6 app, theme, translations
+  cli.py         tunehive command
+tests/           mirrors src/, plus fixtures/
+scripts/         update_translations.py
+```
+
+## Known limitations and roadmap
+
+**Phase 1, still to do:**
+
+- Studio M2: new run wizard (data preview, model and memory check, settings) and live training view with loss and validation curves.
+- Studio M3: evaluation screen with side-by-side answers, and version creation.
+- Studio M4: export dialog and polish.
+- Minimal Hub: team panel, users with tokens, append-only activity log.
+
+**Known limitations:**
+
+- Only the last assistant reply of a multi-turn conversation is trained.
+- The memory estimate assumes every example is `max_length` long and was calibrated on one model and one GPU.
+- Training cannot be paused, only cancelled (pausing needs checkpoints).
+- Studio has a light theme only. Core error messages are not translated yet.
+
+**Later phases:** model registry, users and roles, local serving behind an OpenAI-compatible API, a chat app with answer feedback (Phase 2); document ingestion, local RAG, presets for non-experts (Phase 3); air-gapped installer, signed artifacts, SSO (Phase 4).
+
+## License
+
+Not decided yet. The licensing model (for example open-source Studio with commercial Hub features) is an open decision.

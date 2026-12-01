@@ -52,6 +52,10 @@ class EventLog:
             )
             return cursor.rowcount == 1
 
+    def record(self, event: Event) -> None:
+        """``append`` as an event sink: stores the event, ignores duplicates."""
+        self.append(event)
+
     def events(self, run_id: str | None = None) -> list[Event]:
         """All stored events in the order they were stored, optionally for one run."""
         query = "SELECT body FROM events"

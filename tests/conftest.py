@@ -1,9 +1,13 @@
 """Shared fixtures. Tests never download models: a tiny GPT-2 is built locally."""
 
 import json
+import os
 from pathlib import Path
 
 import pytest
+
+# Qt tests run without a display (CI, remote shells).
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 FIXTURES = Path(__file__).parent / "fixtures"
 INSTRUCTIONS_JSONL = FIXTURES / "datasets" / "instructions.jsonl"
