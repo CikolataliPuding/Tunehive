@@ -821,6 +821,18 @@ wheels = [
 ]
 
 [[package]]
+name = "pyqtgraph"
+version = "0.14.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "colorama" },
+    { name = "numpy" },
+]
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/32/36/4c242f81fdcbfa4fb62a5645f6af79191f4097a0577bd5460c24f19cc4ef/pyqtgraph-0.14.0-py3-none-any.whl", hash = "sha256:7abb7c3e17362add64f8711b474dffac5e7b0e9245abdf992e9a44119b7aa4f5", size = 1924755, upload-time = "2025-11-16T19:43:22.251Z" },
+]
+
+[[package]]
 name = "pyside6-essentials"
 version = "6.12.1"
 source = { registry = "https://pypi.org/simple" }
@@ -1183,6 +1195,7 @@ dependencies = [
     { name = "datasets" },
     { name = "peft" },
     { name = "pydantic" },
+    { name = "pyqtgraph" },
     { name = "pyside6-essentials" },
     { name = "safetensors" },
     { name = "torch", version = "2.11.0+cu128", source = { registry = "https://download.pytorch.org/whl/cu128" }, marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
@@ -1206,6 +1219,7 @@ requires-dist = [
     { name = "datasets", specifier = ">=3.2" },
     { name = "peft", specifier = ">=0.14" },
     { name = "pydantic", specifier = ">=2.9" },
+    { name = "pyqtgraph", specifier = ">=0.13.7" },
     { name = "pyside6-essentials", specifier = ">=6.8" },
     { name = "safetensors", specifier = ">=0.4" },
     { name = "torch", marker = "sys_platform != 'linux' and sys_platform != 'win32'", specifier = ">=2.6" },

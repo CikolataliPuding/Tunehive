@@ -2,9 +2,25 @@
 
 import json
 import os
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
+
+from tunehive.core.training.callback import RunIds
+from tunehive.protocol.events import (
+    DatasetLoaded,
+    DatasetLoadedPayload,
+    EvaluationDone,
+    EvaluationDonePayload,
+    Event,
+    TrainingFinished,
+    TrainingFinishedPayload,
+    TrainingProgress,
+    TrainingProgressPayload,
+    TrainingStarted,
+    TrainingStartedPayload,
+)
 
 # Qt tests run without a display (CI, remote shells).
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -81,3 +97,42 @@ def instructions_jsonl() -> Path:
 @pytest.fixture
 def chat_jsonl() -> Path:
     return CHAT_JSONL
+
+
+def build_run_events(run_id: str = "r1") -> list[Event]:
+    """A complete, finished 10-step run with two validation passes."""
+    ids: RunIds = {"actor": "u_1", "assistant_id": "a", "run_id": run_id}
+    return [
+        DatasetLoaded(
+            **ids,
+            payload=DatasetLoadedPayload(
+                dataset_version_id="sha256:ab", dataset_name="data", num_rows=40, format="chat"
+            ),
+        ),
+        TrainingStarted(
+            **ids,
+            payload=TrainingStartedPayload(
+                base_model_id="Qwen/Qwen2.5-0.5B-Instruct",
+                method="qlora",
+                dataset_version_id="sha256:ab",
+                total_steps=10,
+            ),
+        ),
+        TrainingProgress(**ids, payload=TrainingProgressPayload(step=5, total_steps=10, loss=1.5)),
+        EvaluationDone(
+            **ids, payload=EvaluationDonePayload(metrics={"val_loss": 1.6, "step": 5.0})
+        ),
+        TrainingProgress(**ids, payload=TrainingProgressPayload(step=10, total_steps=10, loss=1.1)),
+        EvaluationDone(
+            **ids, payload=EvaluationDonePayload(metrics={"val_loss": 1.2, "step": 10.0})
+        ),
+        TrainingFinished(
+            **ids,
+            payload=TrainingFinishedPayload(total_steps=10, final_loss=1.1, duration_seconds=60),
+        ),
+    ]
+
+
+@pytest.fixture
+def make_run_events() -> Callable[..., list[Event]]:
+    return build_run_events

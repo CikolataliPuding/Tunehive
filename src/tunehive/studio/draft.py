@@ -1,0 +1,71 @@
+"""The run being set up in the wizard. No Qt here, so it is easy to test."""
+
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any, Literal
+
+from tunehive.core.datasets.preview import DatasetPreview
+from tunehive.core.models.catalog import ModelInfo
+from tunehive.core.models.hardware import HardwareInfo
+from tunehive.core.models.sources import ModelRef
+from tunehive.core.models.vram import MemoryEstimate, estimate_training_memory
+
+
+@dataclass
+class RunDraft:
+    dataset_path: Path | None = None
+    preview: DatasetPreview | None = None
+    model_ref: ModelRef | None = None
+    model: ModelInfo | None = None
+    method: Literal["lora", "qlora"] = "qlora"
+    num_epochs: float = 3.0
+    batch_size: int = 4
+    max_length: int = 512
+    learning_rate: float = 2e-4
+    lora_r: int = 16
+    gradient_checkpointing: bool = True
+    device: Literal["auto", "cuda", "mps", "cpu"] = "auto"
+
+    def adapt_to(self, hardware: HardwareInfo | None) -> None:
+        """QLoRA needs CUDA; elsewhere fall back to LoRA."""
+        if hardware is not None and hardware.device != "cuda" and self.method == "qlora":
+            self.method = "lora"
+
+    def missing(self) -> list[Literal["dataset", "model"]]:
+        missing: list[Literal["dataset", "model"]] = []
+        if self.preview is None or self.dataset_path is None:
+            missing.append("dataset")
+        if self.model is None or self.model_ref is None:
+            missing.append("model")
+        return missing
+
+    def estimate(self, hardware: HardwareInfo | None) -> MemoryEstimate | None:
+        if self.model is None or hardware is None:
+            return None
+        return estimate_training_memory(
+            self.model.shape,
+            method=self.method,
+            lora_r=self.lora_r,
+            batch_size=self.batch_size,
+            max_length=self.max_length,
+            gradient_checkpointing=self.gradient_checkpointing,
+            hardware=hardware,
+        )
+
+    def recipe(self) -> dict[str, Any]:
+        """A recipe for ``Project.prepare_run`` (the project adds the run-specific fields)."""
+        if self.dataset_path is None or self.model_ref is None or self.preview is None:
+            raise ValueError("the draft needs a dataset and a model first")
+        return {
+            "model": self.model_ref.model_dump(),
+            "dataset_path": str(self.dataset_path.resolve()),
+            "dataset_format": self.preview.format,
+            "method": self.method,
+            "device": self.device,
+            "num_epochs": self.num_epochs,
+            "batch_size": self.batch_size,
+            "max_length": self.max_length,
+            "learning_rate": self.learning_rate,
+            "gradient_checkpointing": self.gradient_checkpointing,
+            "lora": {"r": self.lora_r, "alpha": 2 * self.lora_r},
+        }

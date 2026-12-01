@@ -27,7 +27,7 @@ from tunehive.studio.data import AssistantSnapshot
 from tunehive.studio.widgets import Badge, Card, EmptyState, InfoCard, label
 
 
-def _page_layout(page: QWidget) -> QVBoxLayout:
+def page_layout(page: QWidget) -> QVBoxLayout:
     """A scrolling page body with standard margins."""
     outer = QVBoxLayout(page)
     outer.setContentsMargins(0, 0, 0, 0)
@@ -44,7 +44,7 @@ def _page_layout(page: QWidget) -> QVBoxLayout:
     return layout
 
 
-def _table(headers: list[str], stretch: int) -> QTableWidget:
+def make_table(headers: list[str], stretch: int) -> QTableWidget:
     """A read-only table; column ``stretch`` takes the spare width, others fit content."""
     table = QTableWidget(0, len(headers))
     table.setHorizontalHeaderLabels(headers)
@@ -63,7 +63,7 @@ def _table(headers: list[str], stretch: int) -> QTableWidget:
     return table
 
 
-def _fit_height(table: QTableWidget) -> None:
+def fit_height(table: QTableWidget) -> None:
     """Show every row: the page scrolls, not the table."""
     header = table.horizontalHeader().sizeHint().height()
     rows = table.rowCount() * table.verticalHeader().defaultSectionSize()
@@ -76,7 +76,7 @@ class WelcomePage(QWidget):
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        layout = _page_layout(self)
+        layout = page_layout(self)
         layout.addStretch(1)
         card = Card()
         card.setMaximumWidth(520)
@@ -135,10 +135,11 @@ class WelcomePage(QWidget):
 
 class OverviewPage(QWidget):
     new_run_requested = Signal()
+    run_opened = Signal(str)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        layout = _page_layout(self)
+        layout = page_layout(self)
 
         header = QHBoxLayout()
         titles = QVBoxLayout()
@@ -165,7 +166,7 @@ class OverviewPage(QWidget):
 
         self.versions_card = Card()
         self.versions_card.body.addWidget(label(self.tr("Versions"), "CardTitle"))
-        self.versions = _table(
+        self.versions = make_table(
             [
                 self.tr("Version"),
                 self.tr("Created"),
@@ -188,7 +189,7 @@ class OverviewPage(QWidget):
 
         self.runs_card = Card()
         self.runs_card.body.addWidget(label(self.tr("Runs"), "CardTitle"))
-        self.runs = _table(
+        self.runs = make_table(
             [
                 self.tr("Run"),
                 self.tr("Started"),
@@ -203,6 +204,11 @@ class OverviewPage(QWidget):
         self.runs_empty = EmptyState(
             self.tr("Start your first run"),
             self.tr("Pick a dataset and a base model to fine-tune this assistant."),
+        )
+        self.runs.setToolTip(self.tr("Double-click a run to open it"))
+        self._run_ids: list[str] = []
+        self.runs.cellDoubleClicked.connect(
+            lambda row, _column: self.run_opened.emit(self._run_ids[row])
         )
         self.runs_card.body.addWidget(self.runs)
         self.runs_card.body.addWidget(self.runs_empty)
@@ -258,10 +264,11 @@ class OverviewPage(QWidget):
             ]
             for column, value in enumerate(cells):
                 self.versions.setItem(row, column, QTableWidgetItem(value))
-        _fit_height(self.versions)
+        fit_height(self.versions)
         self.versions.setVisible(bool(snapshot.versions))
         self.versions_empty.setVisible(not snapshot.versions)
 
+        self._run_ids = [run.run_id for run in snapshot.runs]
         self.runs.setRowCount(len(snapshot.runs))
         for row, run in enumerate(snapshot.runs):
             steps = (
@@ -295,7 +302,7 @@ class OverviewPage(QWidget):
             if (w := self.runs.cellWidget(row, 2)) is not None
         ]
         self.runs.setColumnWidth(2, max([header.sectionSizeHint(2), *widths]) + 8)
-        _fit_height(self.runs)
+        fit_height(self.runs)
         self.runs.setVisible(bool(snapshot.runs))
         self.runs_empty.setVisible(not snapshot.runs)
 
@@ -305,7 +312,7 @@ class StepPage(QWidget):
 
     def __init__(self, title: str, body: str, command: str, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        layout = _page_layout(self)
+        layout = page_layout(self)
         layout.addWidget(label(title, "PageTitle"))
         card = Card()
         card.body.setSpacing(8)

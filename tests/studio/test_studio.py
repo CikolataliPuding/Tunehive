@@ -225,3 +225,35 @@ def test_open_folder_without_project_shows_error(
     window.open_project(tmp_path)
     assert "tunehive init" in window.welcome.error.text()
     assert window.pages.currentWidget() is window.welcome
+
+
+def test_core_messages_are_listed_for_translation() -> None:
+    import ast
+
+    from tunehive.core.errors import MESSAGES
+
+    source = (ROOT / "src" / "tunehive" / "studio" / "core_messages.py").read_text("utf-8")
+    listed = {
+        node.args[1].value
+        for node in ast.walk(ast.parse(source))
+        if isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id == "QT_TRANSLATE_NOOP"
+        and isinstance(node.args[1], ast.Constant)
+    }
+    assert listed == set(MESSAGES.values()), (
+        "run: uv run python scripts/update_translations.py --sync-core"
+    )
+
+
+def test_core_errors_in_turkish_keep_their_details(turkish: None) -> None:
+    message = text.error_message("dataset.missing_column", {"column": "output", "count": 2})
+    assert message == "'output' sütunu 2 satırda eksik ya da boş."
+
+
+def test_chart_ticks_follow_the_ui_locale(turkish: None) -> None:
+    from tunehive.studio.charts import LocaleAxis
+
+    axis = LocaleAxis("left")
+    assert axis.tickStrings([0.5, 1.0], 1.0, 0.5) == ["0,5", "1,0"]
+    assert axis.tickStrings([100.0, 200.0], 1.0, 100.0) == ["100", "200"]
