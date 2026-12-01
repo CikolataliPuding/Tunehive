@@ -104,6 +104,8 @@ def update() -> int:
 
 
 if __name__ == "__main__":
+    # Source strings contain characters (…, →) a Windows console code page can't print.
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[union-attr]
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true")
     parser.add_argument("--sync-core", action="store_true")

@@ -2,7 +2,7 @@
 
 Tunehive is a platform for building private AI assistants that specialize in an organization's own data, for places where data must not leave the premises: industrial sites, security teams, university labs. Training and inference run on your own hardware. Tunehive covers the full loop around the training engine: data → fine-tuning → evaluation → versioning → export, with an audit trail of every step.
 
-> **Status: Phase 1, work in progress.** The command line covers the whole loop and has been tested end to end on a 4 GB laptop GPU. The desktop app (Studio) has its first milestone: the window, project and assistant overview, and a Turkish translation. The team server (Hub) does not exist yet.
+> **Status: Phase 1, work in progress.** The command line covers the whole loop and has been tested end to end on a 4 GB laptop GPU. The desktop app (Studio) covers training and evaluation: pick a dataset and a base model, train with live curves, evaluate question by question and create versions, in English or Turkish. The team server (Hub) does not exist yet.
 
 ## Contents
 
@@ -29,7 +29,7 @@ Tunehive is a platform for building private AI assistants that specialize in an 
 | Versions | An evaluated run becomes an immutable version (`v1`, `v2`, ...) that pins the adapter and the eval report by SHA-256. |
 | Export | A version as a merged standalone model or a LoRA adapter, with a model card and file hashes. |
 | Events | Every action is a typed event (`training.progress`, `version.created`, ...), stored in a local log that will later sync to the team server. |
-| Studio | Desktop app with a light theme, an assistant overview, a team panel (local activity for now), and English and Turkish UI. |
+| Studio | Desktop app: new-run wizard with data preview and memory check, live training view with loss and validation curves, evaluation screen with answers side by side and version creation, a team panel (local activity for now), English and Turkish UI. |
 
 ## Quick start
 
@@ -77,7 +77,7 @@ uv run tunehive-studio                 # UI language follows the system
 TUNEHIVE_LANG=tr uv run tunehive-studio  # force Turkish (PowerShell: $env:TUNEHIVE_LANG="tr")
 ```
 
-Studio opens the last project or offers to create one. In this milestone it shows assistants, versions, runs and recent activity. Its workflow steps point to the CLI commands above until they get their own screens.
+Studio opens the last project or offers to create one. The sidebar follows the workflow: dataset → model → training → evaluation. Training and evaluation run in subprocesses, so a crash or out-of-memory error never takes Studio down; closing Studio while a job runs asks first and cancels it cleanly. Runs started from the CLI show up in Studio too. Export still uses the CLI (`tunehive export`).
 
 ## Concepts
 
@@ -180,17 +180,17 @@ uv run pytest                     # everything (2–4 minutes on a laptop)
 uv run pytest -m "not slow"       # skip the subprocess tests (about 1 minute)
 ```
 
-There are **195 tests**, and they run on the CPU without downloading anything. A tiny two-layer GPT-2 model with its own small tokenizer is built locally for each test session. Qt tests run offscreen, so no display is needed. Six tests are marked `slow` because they start real subprocesses.
+There are **219 tests**, and they run on the CPU without downloading anything. A tiny two-layer GPT-2 model with its own small tokenizer is built locally for each test session. Qt tests run offscreen, so no display is needed. Nine tests are marked `slow` because they start real subprocesses (three of them drive Studio through a full training run or evaluation).
 
 | Area | Tests | What they cover |
 |---|---|---|
 | Event protocol | 32 | Every event type round-trips through JSON; unknown fields, unknown schema versions, naive timestamps, NaN losses and local file paths are rejected. |
 | Datasets and splits | 32 | Both formats, error messages with row counts, Turkish text, dataset IDs; split sizes, determinism, stability as data grows, no question on both sides, conversations kept whole. |
-| Evaluation | 30 | Every check type; our own ROUGE-L, including Turkish letters (which `rouge-score` drops); eval set validation; improved/regressed with a tie margin; summaries carry no question text. |
+| Evaluation | 31 | Every check type; our own ROUGE-L, including Turkish letters (which `rouge-score` drops); eval set validation; improved/regressed with a tie margin; summaries carry no question text; generation stays inside the model's context window. |
 | Assistants and versions | 22 | Projects, assistant IDs from Turkish names, recipes, run listing; train → evaluate → v1 → v2 end to end; read-only version files; stale reports refused. |
-| Training | 20 | Real (tiny) LoRA training in process: event order, no path leaks, run records, cancel, chat data, periodic validation; the progress throttle. |
+| Training | 25 | Real (tiny) LoRA training in process: event order, no path leaks, run records, cancel, chat data, periodic validation; the progress throttle; rebuilding a run's curves from its events; dataset preview and model inspection for the wizard. |
 | Model sources and memory | 20 | Local and Hugging Face model IDs, license from model cards, parameter counts from safetensors headers, memory estimate rules. |
-| Studio | 16 | Theme, background tasks reporting on the UI thread, Turkish UI text and number format, **every UI string translated** (re-extracted with `lupdate` in the test), overview page, new assistant dialog, main window opening and remembering a project. |
+| Studio | 34 | Theme, background tasks reporting on the UI thread, Turkish UI text and number format, **every UI string and core error message translated** (re-extracted with `lupdate` in the test), overview, wizard steps, training view, evaluation page; end to end from the main window: a run trained and reopened, closing Studio cancels a run, a run evaluated in a subprocess and turned into v1. |
 | CLI | 10 | Commands, plain-language errors, output formatting. |
 | Jobs and export | 10 | Evaluation in a real subprocess, cancelling it, a crashing worker reported as a failure; **batched generation gives the same answers as one by one**; the merged export gives the same output as base model + adapter. |
 | Event log | 3 | Idempotent appends, ordering, the unsynced queue for the Hub. |
@@ -234,7 +234,7 @@ v2 scored better on average but **regressed on the JSON-format question**: three
 ## Development
 
 - Python 3.12, `uv`, `ruff`, `mypy --strict`, `pytest`.
-- UI: `pyside6-essentials` (LGPL). Not PyQt, and not the `pyside6` meta package, whose add-ons include GPL modules such as Qt Charts. Charts will use pyqtgraph (MIT).
+- UI: `pyside6-essentials` (LGPL). Not PyQt, and not the `pyside6` meta package, whose add-ons include GPL modules such as Qt Charts. Charts use pyqtgraph (MIT).
 - After changing UI strings, run `uv run python scripts/update_translations.py` and translate the new entries in `src/tunehive/studio/translations/tunehive_tr.ts` (by hand or with `pyside6-linguist`).
 - Source code, comments and UI source strings are in English; translations come through Qt.
 
@@ -252,8 +252,6 @@ scripts/         update_translations.py
 
 **Phase 1, still to do:**
 
-- Studio M2: new run wizard (data preview, model and memory check, settings) and live training view with loss and validation curves.
-- Studio M3: evaluation screen with side-by-side answers, and version creation.
 - Studio M4: export dialog and polish.
 - Minimal Hub: team panel, users with tokens, append-only activity log.
 
@@ -262,7 +260,9 @@ scripts/         update_translations.py
 - Only the last assistant reply of a multi-turn conversation is trained.
 - The memory estimate assumes every example is `max_length` long and was calibrated on one model and one GPU.
 - Training cannot be paused, only cancelled (pausing needs checkpoints).
-- Studio has a light theme only. Core error messages are not translated yet.
+- Studio has a light theme only.
+- Studio runs one job at a time (training or evaluation): both load a model, and on a small GPU they would not fit side by side.
+- Evaluation shows elapsed time but no per-question progress yet.
 
 **Later phases:** model registry, users and roles, local serving behind an OpenAI-compatible API, a chat app with answer feedback (Phase 2); document ingestion, local RAG, presets for non-experts (Phase 3); air-gapped installer, signed artifacts, SSO (Phase 4).
 

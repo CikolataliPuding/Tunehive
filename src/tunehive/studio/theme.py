@@ -38,6 +38,10 @@ STATUS_COLORS: dict[str, tuple[str, str]] = {
     "failed": (COLORS["danger"], COLORS["danger_soft"]),
     "cancelled": (COLORS["text_secondary"], COLORS["canvas"]),
     "unknown": (COLORS["text_secondary"], COLORS["canvas"]),
+    # Evaluation: how the candidate answered a question compared with before.
+    "improved": (COLORS["success"], COLORS["success_soft"]),
+    "regressed": (COLORS["danger"], COLORS["danger_soft"]),
+    "unchanged": (COLORS["text_secondary"], COLORS["canvas"]),
 }
 
 

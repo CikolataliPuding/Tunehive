@@ -40,6 +40,22 @@ def render_prompt(tokenizer: Any, item: EvalItem, dataset_format: DatasetFormat)
     return text
 
 
+def context_length(config: Any) -> int | None:
+    """How many positions the model can attend to, if its config says."""
+    for name in ("max_position_embeddings", "n_positions", "max_sequence_length"):
+        value = getattr(config, name, None)
+        if isinstance(value, int) and value > 0:
+            return value
+    return None
+
+
+def generation_budget(prompt_tokens: int, max_new_tokens: int, context: int | None) -> int:
+    """New tokens that still fit in the context window after the prompt (at least 1)."""
+    if context is None:
+        return max_new_tokens
+    return max(1, min(max_new_tokens, context - prompt_tokens))
+
+
 def generate_answers(
     resolved: ResolvedModel,
     method: Literal["lora", "qlora"],
@@ -66,6 +82,9 @@ def generate_answers(
     device = choose_device(device_preference, method, hardware)
     model, tokenizer = load_base_model(resolved, method, device, hardware)
     tokenizer.padding_side = "left"
+    # A prompt longer than the context keeps its end: that's where the question is.
+    tokenizer.truncation_side = "left"
+    context = context_length(model.config)
 
     names = list(adapters)
     peft_model = PeftModel.from_pretrained(model, str(adapters[names[0]]), adapter_name=names[0])
@@ -91,11 +110,16 @@ def generate_answers(
                 return_tensors="pt",
                 padding=True,
                 add_special_tokens=add_special_tokens,
+                truncation=context is not None,
+                max_length=context - 1 if context is not None else None,
             ).to(device)
+            prompt_tokens = int(inputs["input_ids"].shape[1])
             with torch.no_grad():
                 output = model.generate(
                     **inputs,
-                    max_new_tokens=settings.max_new_tokens,
+                    max_new_tokens=generation_budget(
+                        prompt_tokens, settings.max_new_tokens, context
+                    ),
                     do_sample=False,
                     pad_token_id=pad_token_id,
                 )

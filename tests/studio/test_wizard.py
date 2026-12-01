@@ -176,7 +176,7 @@ def window(qtbot: QtBot, tmp_path: Path, ready_draft: RunDraft) -> Iterator[Main
     window.draft.max_length = 64
     window.draft.lora_r = 4
     yield window
-    window.stop_active_run(timeout_seconds=30)
+    window.stop_jobs(timeout_seconds=30)
 
 
 @pytest.mark.slow

@@ -1,6 +1,7 @@
 """Studio's main window: top bar, workflow sidebar, pages and the team panel."""
 
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import TextIO
 
@@ -18,9 +19,13 @@ from PySide6.QtWidgets import (
 )
 
 from tunehive.core.assistants.project import Assistant, Project
+from tunehive.core.assistants.versions import VersionRecord, create_version
 from tunehive.core.errors import TunehiveError
+from tunehive.core.evaluation.process import LOG_FILE as EVAL_LOG
+from tunehive.core.evaluation.process import EvaluationJob, EvaluationProcess
 from tunehive.core.eventlog.store import EventLog
 from tunehive.core.identity import LocalIdentity
+from tunehive.core.jobs.child import JobResult
 from tunehive.core.models.hardware import HardwareInfo
 from tunehive.core.training.history import RunHistory
 from tunehive.core.training.process import TrainingProcess
@@ -29,20 +34,24 @@ from tunehive.studio import text
 from tunehive.studio.chrome import Sidebar, TeamPanel, TopBar
 from tunehive.studio.data import (
     AssistantSnapshot,
+    EvaluationDetails,
     ProjectSnapshot,
     RunDetails,
     load_assistant,
+    load_evaluation,
     load_hardware,
     load_project,
     load_run,
 )
 from tunehive.studio.draft import RunDraft
+from tunehive.studio.evaluation import EvaluationPage
 from tunehive.studio.jobs import JobBridge
 from tunehive.studio.pages import NewAssistantDialog, OverviewPage, StepPage, WelcomePage
 from tunehive.studio.tasks import run_in_background
 from tunehive.studio.wizard import DatasetStep, ModelStep, TrainingStep
 
 LAST_PROJECT_KEY = "last_project"
+LAST_EVAL_SET_KEY = "last_eval_set"
 TRAIN_LOG = "train.log"
 
 
@@ -63,6 +72,23 @@ class ActiveRun:
         self.log_file.close()
 
 
+class ActiveEvaluation:
+    """An evaluation started from this window, and the files it writes to."""
+
+    def __init__(
+        self, process: EvaluationProcess, bridge: JobBridge, log: EventLog, log_file: TextIO
+    ) -> None:
+        self.process = process
+        self.bridge = bridge
+        self.log = log
+        self.log_file = log_file
+        self.run_id = process.job.run_id
+
+    def close(self) -> None:
+        self.log.close()
+        self.log_file.close()
+
+
 class MainWindow(QMainWindow):
     def __init__(
         self, identity: LocalIdentity, settings: QSettings, detect_hardware: bool = True
@@ -77,6 +103,7 @@ class MainWindow(QMainWindow):
         self.snapshot: AssistantSnapshot | None = None
         self.draft = RunDraft()
         self.active: ActiveRun | None = None
+        self.evaluation: ActiveEvaluation | None = None
         self.setWindowTitle("Tunehive Studio")
         self.resize(1320, 820)
 
@@ -89,15 +116,12 @@ class MainWindow(QMainWindow):
         self.dataset_step = DatasetStep(self.draft)
         self.model_step = ModelStep(self.draft)
         self.training_step = TrainingStep(self.draft)
+        self.evaluation_page = EvaluationPage()
         self.step_pages: dict[str, QWidget] = {
             "dataset": self.dataset_step,
             "model": self.model_step,
             "training": self.training_step,
-            "evaluation": StepPage(
-                self.tr("Evaluation"),
-                self.tr("Compare answers question by question and see what regressed."),
-                "tunehive evaluate ID --run RUN --eval-set evals.jsonl",
-            ),
+            "evaluation": self.evaluation_page,
             "export": StepPage(
                 self.tr("Export"),
                 self.tr("Export a version as a merged model or a LoRA adapter."),
@@ -145,6 +169,14 @@ class MainWindow(QMainWindow):
         self.training_step.setup.start_requested.connect(self.start_run)
         self.training_step.setup.go_to.connect(self.show_step)
         self.training_step.view.cancel_requested.connect(self.cancel_run)
+        self.training_step.view.evaluate_requested.connect(self.open_evaluation)
+        self.evaluation_page.run_selected.connect(self.load_evaluation)
+        self.evaluation_page.evaluate_requested.connect(self.start_evaluation)
+        self.evaluation_page.cancel_requested.connect(self.cancel_evaluation)
+        self.evaluation_page.create_version_requested.connect(self.create_version)
+        last_eval_set = settings.value(LAST_EVAL_SET_KEY)
+        if isinstance(last_eval_set, str) and last_eval_set and Path(last_eval_set).is_file():
+            self.evaluation_page.set_eval_set(Path(last_eval_set))
         self._show_no_project()
         if detect_hardware:  # imports torch: slow, so tests can skip it
             run_in_background(load_hardware, self._on_hardware, lambda _: self._on_hardware(None))
@@ -234,6 +266,8 @@ class MainWindow(QMainWindow):
         self.snapshot = snapshot
         self.overview.set_snapshot(snapshot)
         self.sidebar.set_recent_runs(snapshot.runs)
+        # The page wants versions oldest first; the snapshot lists them newest first.
+        self.evaluation_page.set_runs(snapshot.runs, list(reversed(snapshot.versions)))
         if self.pages.currentWidget() is self.welcome:
             self.show_step("overview")
 
@@ -273,6 +307,11 @@ class MainWindow(QMainWindow):
             return
         if self.active is not None:
             self.statusBar().showMessage(self.tr("A run is already in progress."), 10_000)
+            return
+        if self.evaluation is not None:
+            self.statusBar().showMessage(
+                self.tr("Wait for the evaluation to finish before starting a run."), 10_000
+            )
             return
         try:
             config = project.prepare_run(
@@ -373,6 +412,136 @@ class MainWindow(QMainWindow):
         self.training_step.show_view()
         self.show_step("training")
 
+    # --- evaluation and versions ----------------------------------------------------------
+
+    def open_evaluation(self, run_id: str) -> None:
+        self.evaluation_page.select_run(run_id)
+        self.show_step("evaluation")
+
+    def load_evaluation(self, run_id: str) -> None:
+        project, assistant_id = self.project, self.assistant_id
+        if project is None or assistant_id is None:
+            return
+        run_in_background(
+            lambda: load_evaluation(project, assistant_id, run_id),
+            self._on_evaluation_loaded,
+            self._on_error,
+        )
+
+    def _on_evaluation_loaded(self, details: EvaluationDetails) -> None:
+        self.evaluation_page.show_details(details)
+
+    def start_evaluation(self, run_id: str, eval_set_path: Path) -> None:
+        project, assistant_id = self.project, self.assistant_id
+        if project is None or assistant_id is None or self.evaluation is not None:
+            return
+        if self.active is not None:
+            # Both load a model: on a small GPU they would not fit side by side.
+            self.evaluation_page.show_status(
+                self.tr("Wait for the training run to finish before evaluating."), error=True
+            )
+            return
+        self.settings.setValue(LAST_EVAL_SET_KEY, str(eval_set_path))
+        job = EvaluationJob(
+            project_root=project.root,
+            assistant_id=assistant_id,
+            run_id=run_id,
+            eval_set_path=eval_set_path.resolve(),
+            actor=self.identity.user_id,
+        )
+        bridge = JobBridge(self)
+        process = EvaluationProcess(job, bridge.emit_event, bridge.emit_log)
+        active = ActiveEvaluation(
+            process,
+            bridge,
+            project.event_log(),
+            (process.run_dir / EVAL_LOG).open("a", encoding="utf-8"),
+        )
+        self.evaluation = active
+        bridge.event_received.connect(active.log.record)
+        bridge.log_received.connect(lambda line: active.log_file.write(line + "\n"))
+        bridge.finished.connect(lambda result: self._on_evaluation_finished(active, result))
+        bridge.crashed.connect(lambda _message: self._on_evaluation_finished(active, None))
+        self.evaluation_page.set_busy(True)
+        process.start()
+        bridge.watch(process.wait)
+
+    def _on_evaluation_finished(self, active: ActiveEvaluation, result: object) -> None:
+        if self.evaluation is not active:
+            return
+        self.evaluation = None
+        active.close()
+        self.evaluation_page.set_busy(False)
+        outcome = result if isinstance(result, JobResult) else JobResult(status="failed")
+        if outcome.status == "failed":
+            message = text.error_message(outcome.error_code or "job.process_crashed")
+            self.evaluation_page.show_status(
+                self.tr("Evaluation failed: %1").replace("%1", message), error=True
+            )
+        elif outcome.status == "cancelled":
+            self.evaluation_page.show_status(self.tr("Evaluation was cancelled."))
+        else:
+            self.evaluation_page.show_status(self.tr("Evaluation finished."))
+        self.load_evaluation(active.run_id)
+        self.refresh()
+
+    def cancel_evaluation(self) -> None:
+        if self.evaluation is not None:
+            self.evaluation.process.cancel()
+
+    def create_version(self, run_id: str) -> None:
+        project, assistant_id = self.project, self.assistant_id
+        details = self.evaluation_page.details
+        if project is None or assistant_id is None or details is None or details.report is None:
+            return
+        summary = details.report.summary
+        question = self.tr(
+            "Create %1 from run %2? A version can't be changed or deleted later.\n\n"
+            "Compared with %3: %4 improved, %5 regressed, %6 unchanged."
+        )
+        for placeholder, value in (
+            ("%1", details.next_version_id),
+            ("%2", text.short_run(run_id)),
+            ("%3", self.evaluation_page.reference_name(details.report)),
+            ("%4", text.integer(summary.improved)),
+            ("%5", text.integer(summary.regressed)),
+            ("%6", text.integer(summary.unchanged)),
+        ):
+            question = question.replace(placeholder, value)
+        if not self.confirm(self.tr("Create version"), question):
+            return
+
+        def work() -> VersionRecord:
+            with project.event_log() as log:
+                return create_version(
+                    project, assistant_id, run_id, actor=self.identity.user_id, sink=log.record
+                )
+
+        def done(version: VersionRecord) -> None:
+            self.evaluation_page.show_status(
+                self.tr("Version %1 created.").replace("%1", version.version_id)
+            )
+            self.load_evaluation(run_id)
+            self.refresh()
+
+        def failed(exc: Exception) -> None:
+            self.evaluation_page.show_status(text.exception_message(exc), error=True)
+            self.load_evaluation(run_id)
+
+        self.evaluation_page.create_version.setEnabled(False)
+        run_in_background(work, done, failed)
+
+    def confirm(self, title: str, question: str) -> bool:
+        """Ask a yes/no question (tests replace this)."""
+        answer = QMessageBox.question(
+            self,
+            title,
+            question,
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        return answer == QMessageBox.StandardButton.Yes
+
     # --- actions --------------------------------------------------------------------------
 
     def ask_new_assistant(self) -> None:
@@ -402,25 +571,38 @@ class MainWindow(QMainWindow):
             self.refresh()
 
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802 (Qt naming)
-        active = self.active
-        if active is None or not active.process.running:
-            event.accept()
-            return
-        answer = QMessageBox.question(
-            self,
-            self.tr("Training is running"),
-            self.tr(
+        if self.active is not None and self.active.process.running:
+            title = self.tr("Training is running")
+            question = self.tr(
                 "Training stops when Studio closes. Cancel the run and quit? "
                 "The run is kept as cancelled."
-            ),
-            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
-            QMessageBox.StandardButton.No,
-        )
-        if answer != QMessageBox.StandardButton.Yes:
+            )
+        elif self.evaluation is not None and self.evaluation.process.running:
+            title = self.tr("Evaluation is running")
+            question = self.tr("Evaluation stops when Studio closes. Cancel it and quit?")
+        else:
+            event.accept()
+            return
+        if not self.confirm(title, question):
             event.ignore()
             return
-        self.stop_active_run(timeout_seconds=30)
+        self.stop_jobs(timeout_seconds=30)
         event.accept()
+
+    def stop_jobs(self, timeout_seconds: float) -> None:
+        """Cancel training and evaluation, waiting for each to stop."""
+        self.stop_active_run(timeout_seconds)
+        self.stop_evaluation(timeout_seconds)
+
+    def stop_evaluation(self, timeout_seconds: float) -> None:
+        active = self.evaluation
+        if active is None:
+            return
+        active.process.cancel(grace_seconds=timeout_seconds)
+        self._wait_until(lambda: self.evaluation is not active, timeout_seconds + 5)
+        if self.evaluation is active:  # the watcher never reported back
+            active.process.kill()
+            self._on_evaluation_finished(active, None)
 
     def stop_active_run(self, timeout_seconds: float) -> None:
         """Cancel the active run and wait for it, killing it if it does not stop in time."""
@@ -428,12 +610,16 @@ class MainWindow(QMainWindow):
         if active is None:
             return
         active.process.cancel(grace_seconds=timeout_seconds)
-        deadline = time.monotonic() + timeout_seconds + 5
-        app = QApplication.instance()
-        while self.active is active and time.monotonic() < deadline:
-            if app is not None:
-                app.processEvents(QEventLoop.ProcessEventsFlag.AllEvents, 50)
-            time.sleep(0.02)
+        self._wait_until(lambda: self.active is not active, timeout_seconds + 5)
         if self.active is active:  # the watcher never reported back
             active.process.kill()
             self._on_run_finished(active)
+
+    def _wait_until(self, condition: Callable[[], bool], timeout_seconds: float) -> None:
+        """Keep the UI (and job signals) going while waiting for ``condition``."""
+        deadline = time.monotonic() + timeout_seconds
+        app = QApplication.instance()
+        while not condition() and time.monotonic() < deadline:
+            if app is not None:
+                app.processEvents(QEventLoop.ProcessEventsFlag.AllEvents, 50)
+            time.sleep(0.02)

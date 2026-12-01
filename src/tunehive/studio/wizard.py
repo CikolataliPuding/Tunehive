@@ -13,19 +13,16 @@ from PySide6.QtWidgets import (
     QFormLayout,
     QHBoxLayout,
     QHeaderView,
-    QLabel,
     QLineEdit,
     QProgressBar,
     QPushButton,
     QSpinBox,
     QStackedWidget,
     QTableWidgetItem,
-    QVBoxLayout,
     QWidget,
 )
 
 from tunehive.core.datasets.preview import DatasetPreview, preview_dataset
-from tunehive.core.errors import TunehiveError
 from tunehive.core.models.catalog import SUGGESTED_MODELS, ModelInfo, inspect_model
 from tunehive.core.models.hardware import HardwareInfo
 from tunehive.core.models.sources import ModelRef
@@ -33,7 +30,7 @@ from tunehive.core.training.history import RunHistory
 from tunehive.studio import text
 from tunehive.studio.charts import LossChart, MemoryPanel
 from tunehive.studio.draft import RunDraft
-from tunehive.studio.pages import fit_height, make_table, page_layout
+from tunehive.studio.pages import fit_height, make_table, page_header, page_layout
 from tunehive.studio.tasks import run_in_background
 from tunehive.studio.theme import COLORS
 from tunehive.studio.widgets import Card, InfoCard, label
@@ -46,24 +43,6 @@ def _short(value: Any) -> str:
     return flat if len(flat) <= _CELL_LIMIT else flat[: _CELL_LIMIT - 1] + "…"
 
 
-def _error_text(exc: Exception) -> str:
-    if isinstance(exc, TunehiveError):
-        return text.error_message(exc.key, exc.params)
-    return str(exc)
-
-
-def _header(title: str, subtitle: str) -> tuple[QHBoxLayout, QLabel]:
-    """A page title row; returns the row (for buttons) and the subtitle label."""
-    row = QHBoxLayout()
-    titles = QVBoxLayout()
-    titles.setSpacing(2)
-    titles.addWidget(label(title, "PageTitle"))
-    subtitle_label = label(subtitle, "PageSubtitle", word_wrap=True)
-    titles.addWidget(subtitle_label)
-    row.addLayout(titles, 1)
-    return row, subtitle_label
-
-
 class DatasetStep(QWidget):
     continue_requested = Signal()
     changed = Signal()
@@ -72,7 +51,7 @@ class DatasetStep(QWidget):
         super().__init__(parent)
         self.draft = draft
         layout = page_layout(self)
-        header, _ = _header(
+        header, _ = page_header(
             self.tr("Dataset"),
             self.tr("A JSONL file in instruction format or chat (messages) format."),
         )
@@ -148,7 +127,7 @@ class DatasetStep(QWidget):
         self.draft.dataset_path = None
         self.draft.preview = None
         self._show(None)
-        self._set_status(_error_text(exc), error=True)
+        self._set_status(text.exception_message(exc), error=True)
         self.changed.emit()
 
     def _set_status(self, message: str, error: bool) -> None:
@@ -219,7 +198,7 @@ class ModelStep(QWidget):
         self.draft = draft
         self.hardware: HardwareInfo | None = None
         layout = page_layout(self)
-        header, _ = _header(
+        header, _ = page_header(
             self.tr("Model"),
             self.tr("The base model to fine-tune. Only its configuration and size are read now."),
         )
@@ -323,7 +302,7 @@ class ModelStep(QWidget):
         self.draft.model_ref = None
         self.draft.model = None
         self._show(None)
-        self._set_status(_error_text(exc), error=True)
+        self._set_status(text.exception_message(exc), error=True)
         self.changed.emit()
 
     def _set_status(self, message: str, error: bool) -> None:
@@ -358,7 +337,7 @@ class TrainingSetup(QWidget):
         self.draft = draft
         self.hardware: HardwareInfo | None = None
         layout = page_layout(self)
-        header, _ = _header(
+        header, _ = page_header(
             self.tr("Training"),
             self.tr("Check the settings, then start. Training runs in the background."),
         )
@@ -511,6 +490,7 @@ class TrainingView(QWidget):
 
     cancel_requested = Signal()
     new_run_requested = Signal()
+    evaluate_requested = Signal(str)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -519,11 +499,14 @@ class TrainingView(QWidget):
         self.memory_note: tuple[str, str] = ("—", "")
         layout = page_layout(self)
 
-        header, self.subtitle = _header(self.tr("Training"), "")
+        header, self.subtitle = page_header(self.tr("Training"), "")
         self.cancel = QPushButton(self.tr("Cancel training"))
         self.cancel.setObjectName("Danger")
         self.new_run = QPushButton(self.tr("New run"))
+        self.evaluate = QPushButton(self.tr("Evaluate this run"))
+        self.evaluate.setObjectName("Primary")
         header.addWidget(self.cancel, 0, Qt.AlignmentFlag.AlignTop)
+        header.addWidget(self.evaluate, 0, Qt.AlignmentFlag.AlignTop)
         header.addWidget(self.new_run, 0, Qt.AlignmentFlag.AlignTop)
         layout.addLayout(header)
 
@@ -575,6 +558,11 @@ class TrainingView(QWidget):
 
         self.cancel.clicked.connect(self._on_cancel)
         self.new_run.clicked.connect(self.new_run_requested)
+        self.evaluate.clicked.connect(self._on_evaluate)
+
+    def _on_evaluate(self) -> None:
+        if self.history is not None:
+            self.evaluate_requested.emit(self.history.run_id)
 
     def show_run(self, history: RunHistory, live: bool, memory: tuple[str, str]) -> None:
         self.history = history
@@ -603,6 +591,7 @@ class TrainingView(QWidget):
         if running and self.cancel.isEnabled():
             self.cancel.setText(self.tr("Cancel training"))
         self.new_run.setVisible(not running)
+        self.evaluate.setVisible(history.state == "finished")
         self.subtitle.setText(self.tr("Run %1").replace("%1", text.short_run(history.run_id)))
 
         banners = {

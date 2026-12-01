@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 
 from PySide6.QtCore import QCoreApplication, QLocale
 
-from tunehive.core.errors import MESSAGES, render_message
+from tunehive.core.errors import MESSAGES, TunehiveError, render_message
 from tunehive.protocol.events import (
     AssistantCreated,
     DatasetLoaded,
@@ -68,6 +68,29 @@ def run_status(status: str) -> str:
     return labels.get(status, translate("StudioText", "Unknown"))
 
 
+def check_name(check: str) -> str:
+    """An eval set check type, as shown to users."""
+    names = {
+        "exact": translate("StudioText", "Exact"),
+        "contains": translate("StudioText", "Contains"),
+        "regex": translate("StudioText", "Pattern"),
+        "json": translate("StudioText", "JSON"),
+        "rouge_l": translate("StudioText", "ROUGE-L"),
+        "semantic": translate("StudioText", "Meaning"),
+    }
+    return names.get(check, check)
+
+
+def change_name(change: str) -> str:
+    """How a question's answer changed compared with the previous version."""
+    names = {
+        "improved": translate("StudioText", "Improved"),
+        "regressed": translate("StudioText", "Regressed"),
+        "unchanged": translate("StudioText", "Unchanged"),
+    }
+    return names.get(change, change)
+
+
 def error_message(key: str, params: Mapping[str, object] | None = None) -> str:
     """Plain-language error text. Core messages are English until they get translations."""
     if key not in MESSAGES:
@@ -77,6 +100,13 @@ def error_message(key: str, params: Mapping[str, object] | None = None) -> str:
         return template.format(**(params or {}))
     except (KeyError, IndexError):
         return template
+
+
+def exception_message(exc: Exception) -> str:
+    """A plain-language message for an error from a background task."""
+    if isinstance(exc, TunehiveError):
+        return error_message(exc.key, exc.params)
+    return str(exc)
 
 
 def duration(seconds: float) -> str:

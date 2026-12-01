@@ -4,6 +4,8 @@ from dataclasses import dataclass, field
 
 from tunehive.core.assistants.project import Assistant, Project, RunSummary
 from tunehive.core.assistants.versions import VersionRecord, list_versions
+from tunehive.core.evaluation.report import EvalReport
+from tunehive.core.evaluation.run import read_report
 from tunehive.core.models.hardware import HardwareInfo, detect_hardware
 from tunehive.core.training.history import RunHistory
 from tunehive.core.training.record import RUN_RECORD_FILE, RunRecord, read_run_record
@@ -67,6 +69,43 @@ def load_run(project: Project, assistant_id: str, run_id: str) -> RunDetails:
             format="chat" if record.dataset.format == "chat" else "instruction",
         )
     return RunDetails(history=history, record=record)
+
+
+@dataclass(frozen=True)
+class EvaluationDetails:
+    """A run's evaluation report and where the run stands among the versions."""
+
+    run_id: str
+    report: EvalReport | None
+    version_id: str | None
+    """The version made from this run, if any."""
+    latest_version_id: str | None
+    next_version_id: str
+
+    @property
+    def outdated(self) -> bool:
+        """The report compares with an older version: evaluate again before versioning."""
+        return (
+            self.report is not None
+            and self.version_id is None
+            and self.report.previous_version_id != self.latest_version_id
+        )
+
+    @property
+    def can_create_version(self) -> bool:
+        return self.report is not None and self.version_id is None and not self.outdated
+
+
+def load_evaluation(project: Project, assistant_id: str, run_id: str) -> EvaluationDetails:
+    versions = list_versions(project, assistant_id)
+    latest = versions[-1] if versions else None
+    return EvaluationDetails(
+        run_id=run_id,
+        report=read_report(project.runs_dir(assistant_id) / run_id),
+        version_id=next((v.version_id for v in versions if v.run_id == run_id), None),
+        latest_version_id=latest.version_id if latest else None,
+        next_version_id=f"v{latest.number + 1 if latest else 1}",
+    )
 
 
 def load_hardware() -> HardwareInfo:
