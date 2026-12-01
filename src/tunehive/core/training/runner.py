@@ -298,7 +298,7 @@ def load_base_model(
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
 
-    kwargs: dict[str, Any] = {"revision": revision}
+    kwargs: dict[str, Any] = {"revision": revision, "use_safetensors": True}
     if method == "qlora":
         compute_dtype = torch.bfloat16 if hardware.bf16_supported else torch.float16
         kwargs["quantization_config"] = BitsAndBytesConfig(  # type: ignore[no-untyped-call]
@@ -317,6 +317,8 @@ def load_base_model(
     try:
         model = AutoModelForCausalLM.from_pretrained(resolved.load_from, **kwargs)
     except OSError as exc:
+        if "safetensors" in str(exc).lower():
+            raise TunehiveError("model.no_safetensors") from exc
         raise TunehiveError("model.not_found") from exc
     model.config.use_cache = False
     return model, tokenizer

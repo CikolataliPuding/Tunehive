@@ -75,6 +75,14 @@ def list_versions(project: Project, assistant_id: str) -> list[VersionRecord]:
     return sorted(records, key=lambda r: r.number)
 
 
+def get_version(project: Project, assistant_id: str, version_id: str) -> VersionRecord:
+    project.get_assistant(assistant_id)
+    path = versions_dir(project, assistant_id) / version_id / VERSION_FILE
+    if not path.is_file():
+        raise TunehiveError("version.not_found", version_id=version_id)
+    return VersionRecord.model_validate_json(path.read_text(encoding="utf-8"))
+
+
 def latest_version(project: Project, assistant_id: str) -> VersionRecord | None:
     versions = list_versions(project, assistant_id)
     return versions[-1] if versions else None
@@ -199,6 +207,7 @@ __all__ = [
     "VersionRecord",
     "create_version",
     "evaluate_for_version",
+    "get_version",
     "latest_version",
     "list_versions",
     "version_adapter_dir",

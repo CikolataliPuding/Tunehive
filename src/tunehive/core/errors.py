@@ -54,7 +54,16 @@ MESSAGES: Mapping[str, str] = {
     ),
     "version.run_already_versioned": "Run '{run_id}' is already version {version_id}.",
     "version.not_found": "There is no version '{version_id}' of this assistant.",
+    "export.adapter_changed": (
+        "The adapter of version {version_id} has changed since the version was created, "
+        "so it cannot be exported."
+    ),
+    "export.target_not_empty": "The export folder is not empty. Choose a new or empty folder.",
     "model.not_found": "The base model could not be found.",
+    "model.no_safetensors": (
+        "This model has no safetensors weights. Tunehive does not load pickle-based "
+        "weight files, because they can run code."
+    ),
     "model.shape_unavailable": (
         "The size of this model could not be read, so its memory use cannot be estimated."
     ),

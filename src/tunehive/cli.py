@@ -11,6 +11,8 @@
     tunehive version create ASSISTANT --run RUN
                                                turn an evaluated run into a version
     tunehive versions ASSISTANT                list an assistant's versions
+    tunehive export ASSISTANT --version V --out DIR [--format merged|adapter]
+                                               export a version for use elsewhere
     tunehive events [--run RUN]                show the local event log
     tunehive whoami [--set-name NAME]          show or change your display name
 
@@ -126,6 +128,21 @@ def _parser() -> argparse.ArgumentParser:
     versions = add("versions", _versions, "list the versions of an assistant")
     versions.add_argument("assistant_id")
     project_option(versions)
+
+    export = add("export", _export, "export a version as a merged model or an adapter")
+    export.add_argument("assistant_id")
+    export.add_argument("--version", dest="version_id", required=True)
+    export.add_argument("--out", type=Path, required=True, help="new or empty folder")
+    export.add_argument(
+        "--format", dest="export_format", choices=["merged", "adapter"], default="merged"
+    )
+    export.add_argument(
+        "--dtype",
+        choices=["bfloat16", "float16", "float32"],
+        default="bfloat16",
+        help="weights dtype of a merged model",
+    )
+    project_option(export)
 
     events = add("events", _events, "show events from the local event log")
     events.add_argument("--run", dest="run_id", default=None, help="only this run")
@@ -442,6 +459,27 @@ def _versions(args: argparse.Namespace) -> int:
             f"{v.base_model.model_id}  {val_text}  "
             f"vs {s.compared_with}: +{s.improved} / -{s.regressed} / ={s.unchanged}"
         )
+    return 0
+
+
+def _export(args: argparse.Namespace) -> int:
+    from tunehive.core.export.export import export_version
+
+    project = Project.open(args.project)
+    identity = load_or_create_identity()
+    kind = "merged model" if args.export_format == "merged" else "adapter"
+    print(f"Exporting {args.assistant_id} {args.version_id} as a {kind}...", flush=True)
+    record = export_version(
+        project,
+        args.assistant_id,
+        args.version_id,
+        args.out.resolve(),
+        export_format=args.export_format,
+        dtype=args.dtype,
+        actor=identity.user_id,
+    )
+    size = sum((args.out / name).stat().st_size for name in record.files)
+    print(f"Exported {len(record.files)} files ({format_bytes(size)}) to {args.out.resolve()}")
     return 0
 
 
