@@ -9,6 +9,7 @@ dependencies = [
     "datasets>=3.2",
     "peft>=0.14",
     "pydantic>=2.9",
+    "pyside6-essentials>=6.8",
     "safetensors>=0.4",
     "torch>=2.6",
     "transformers>=4.48",
@@ -33,6 +34,7 @@ torch = [
 dev = [
     "mypy>=1.13",
     "pytest>=8.3",
+    "pytest-qt>=4.4",
     "ruff>=0.8",
 ]
 

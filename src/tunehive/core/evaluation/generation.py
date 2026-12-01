@@ -5,7 +5,7 @@ attached by name; base answers come from the same model with adapters disabled.
 Decoding is greedy with a fixed ``max_new_tokens`` so results are comparable.
 """
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Literal
 
@@ -24,6 +24,8 @@ class GenerationSettings(BaseModel):
 
     decoding: Literal["greedy"] = "greedy"
     max_new_tokens: int = Field(default=256, ge=1, le=4096)
+    batch_size: int = Field(default=8, ge=1, le=64)
+    """Questions generated together (left-padded). Larger is faster but uses more memory."""
 
 
 def render_prompt(tokenizer: Any, item: EvalItem, dataset_format: DatasetFormat) -> str:
@@ -46,12 +48,17 @@ def generate_answers(
     adapters: Mapping[str, Path],
     items: Sequence[EvalItem],
     settings: GenerationSettings,
+    cancel_requested: Callable[[], bool] = lambda: False,
 ) -> dict[str, list[str]]:
-    """Answers per variant: ``base`` plus one entry per named adapter."""
+    """Answers per variant: ``base`` plus one entry per named adapter.
+
+    Checks ``cancel_requested`` between batches and raises ``JobCancelledError``.
+    """
     import torch
     from peft import PeftModel
     from transformers.utils import logging as hf_logging
 
+    from tunehive.core.jobs.child import JobCancelledError
     from tunehive.core.training.runner import choose_device, load_base_model
 
     hf_logging.disable_progress_bar()  # type: ignore[no-untyped-call]
@@ -74,10 +81,16 @@ def generate_answers(
     pad_token_id = tokenizer.pad_token_id or tokenizer.eos_token_id
 
     def answer_all(model: Any) -> list[str]:
-        answers = []
-        for prompt in prompts:
+        answers: list[str] = []
+        for start in range(0, len(prompts), settings.batch_size):
+            if cancel_requested():
+                raise JobCancelledError
+            batch = prompts[start : start + settings.batch_size]
             inputs = tokenizer(
-                prompt, return_tensors="pt", add_special_tokens=add_special_tokens
+                batch,
+                return_tensors="pt",
+                padding=True,
+                add_special_tokens=add_special_tokens,
             ).to(device)
             with torch.no_grad():
                 output = model.generate(
@@ -86,8 +99,12 @@ def generate_answers(
                     do_sample=False,
                     pad_token_id=pad_token_id,
                 )
-            new_tokens = output[0, inputs["input_ids"].shape[1] :]
-            answers.append(str(tokenizer.decode(new_tokens, skip_special_tokens=True)).strip())
+            # Left padding: every row's prompt ends at the same position.
+            new_tokens = output[:, inputs["input_ids"].shape[1] :]
+            answers += [
+                str(text).strip()
+                for text in tokenizer.batch_decode(new_tokens, skip_special_tokens=True)
+            ]
         return answers
 
     results: dict[str, list[str]] = {}

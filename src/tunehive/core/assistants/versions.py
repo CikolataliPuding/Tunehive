@@ -103,6 +103,7 @@ def evaluate_for_version(
     settings: GenerationSettings | None = None,
     embedder_factory: Callable[[], Embedder] | None = None,
     generate: GenerateFn = _default_generate,
+    cancel_requested: Callable[[], bool] = lambda: False,
 ) -> EvalReport:
     """Evaluate a run, comparing it with the assistant's latest version (if any)."""
     project.get_assistant(assistant_id)
@@ -118,6 +119,7 @@ def evaluate_for_version(
         settings=settings,
         embedder_factory=embedder_factory,
         generate=generate,
+        cancel_requested=cancel_requested,
     )
 
 
