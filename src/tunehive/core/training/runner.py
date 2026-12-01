@@ -32,7 +32,6 @@ from tunehive.core.models.sources import ResolvedModel, resolve_model
 from tunehive.core.training.callback import (
     Clock,
     EventCallback,
-    EventSink,
     ProgressThrottle,
     RunContext,
 )
@@ -45,6 +44,7 @@ from tunehive.core.training.record import (
     utc_now,
     write_run_record,
 )
+from tunehive.core.training.types import ADAPTER_DIR, EventSink
 from tunehive.protocol.events import (
     DatasetLoaded,
     DatasetLoadedPayload,
@@ -58,8 +58,6 @@ from tunehive.protocol.events import (
 
 if TYPE_CHECKING:
     from transformers import PreTrainedModel, PreTrainedTokenizerBase
-
-ADAPTER_DIR = "adapter"
 
 
 @dataclass(frozen=True)

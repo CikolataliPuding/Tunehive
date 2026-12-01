@@ -22,10 +22,9 @@ from tunehive.core.fileio import write_model_json
 from tunehive.core.jobs.child import JobCancelledError
 from tunehive.core.models.sources import ResolvedModel
 from tunehive.core.text import normalize_text
-from tunehive.core.training.callback import EventSink
 from tunehive.core.training.config import TrainingConfig
 from tunehive.core.training.record import RunRecord, read_run_record
-from tunehive.core.training.runner import ADAPTER_DIR
+from tunehive.core.training.types import ADAPTER_DIR, EventSink
 from tunehive.protocol.events import EvaluationDone, EvaluationDonePayload
 
 REPORT_FILE = "eval_report.json"

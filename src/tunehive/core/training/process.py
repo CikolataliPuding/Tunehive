@@ -11,8 +11,8 @@ from collections.abc import Callable
 
 from tunehive.core.jobs.child import JobResult
 from tunehive.core.jobs.process import JobProcess
-from tunehive.core.training.callback import RunIds
 from tunehive.core.training.config import TrainingConfig
+from tunehive.core.training.types import RunIds
 from tunehive.protocol.events import (
     Event,
     TrainingCancelled,

@@ -25,9 +25,8 @@ from tunehive.core.evaluation.generation import GenerationSettings
 from tunehive.core.evaluation.generation import generate_answers as _default_generate
 from tunehive.core.evaluation.report import EvalReport, EvalSummary
 from tunehive.core.evaluation.run import GenerateFn, evaluate_run, read_report
-from tunehive.core.training.callback import EventSink
 from tunehive.core.training.record import BaseModelRecord, DatasetRecord, read_run_record
-from tunehive.core.training.runner import ADAPTER_DIR
+from tunehive.core.training.types import ADAPTER_DIR, EventSink
 from tunehive.protocol.events import VersionCreated, VersionCreatedPayload
 
 VERSIONS_DIR = "versions"

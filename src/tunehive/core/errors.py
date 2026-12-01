@@ -70,6 +70,16 @@ MESSAGES: Mapping[str, str] = {
     "export.unexpected_error": (
         "Export failed because of an unexpected error. See the log file for details."
     ),
+    "hub.unauthorized": (
+        "The team server did not accept the token. Ask your Hub admin for a new one."
+    ),
+    "hub.forbidden": "Only a Hub admin can do this.",
+    "hub.not_found": "The team server has no such item.",
+    "hub.invalid_request": "The team server could not read the request.",
+    "hub.request_too_large": "The request is too large for the team server.",
+    "hub.unreachable": "The team server can't be reached. Events are kept here and sent later.",
+    "hub.unexpected_response": "The team server sent an unexpected response.",
+    "hub.not_configured": "No team server is set up. Connect to one first.",
     "model.not_found": "The base model could not be found.",
     "model.no_safetensors": (
         "This model has no safetensors weights. Tunehive does not load pickle-based "

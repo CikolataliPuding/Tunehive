@@ -1,0 +1,360 @@
+"""The Hub's storage: users with hashed tokens, and the append-only activity log.
+
+SQLite for development and small teams (PostgreSQL comes later). The events table
+is append-only, enforced by triggers: rows can't be updated or deleted, even by a
+bug in the Hub. Tokens are random and only their SHA-256 hash is stored.
+"""
+
+import hashlib
+import secrets
+import sqlite3
+import threading
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from types import TracebackType
+from typing import Self
+
+from tunehive.protocol.events import (
+    AssistantCreated,
+    Event,
+    ReceivedEvent,
+    TrainingProgress,
+    TrainingStarted,
+    UserOffline,
+    UserOnline,
+    UserOnlinePayload,
+    dump_event,
+    parse_event,
+)
+from tunehive.protocol.hub_api import CreatedUser, CurrentRun, Me, Team, TeamMember
+
+TOKEN_PREFIX = "thub_"
+ONLINE_WINDOW = timedelta(seconds=45)
+"""A member counts as online if a heartbeat arrived this recently (Studio sends one
+every few seconds)."""
+STALE_RUN = timedelta(minutes=10)
+"""A run of an offline member with no news for this long is no longer shown."""
+
+_SCHEMA = """
+CREATE TABLE IF NOT EXISTS users (
+    user_id      TEXT PRIMARY KEY,
+    display_name TEXT NOT NULL,
+    token_hash   TEXT NOT NULL UNIQUE,
+    is_admin     INTEGER NOT NULL DEFAULT 0,
+    disabled     INTEGER NOT NULL DEFAULT 0,
+    created_at   TEXT NOT NULL,
+    last_seen    TEXT
+);
+CREATE TABLE IF NOT EXISTS events (
+    seq          INTEGER PRIMARY KEY AUTOINCREMENT,
+    event_id     TEXT NOT NULL UNIQUE,
+    actor        TEXT NOT NULL,
+    type         TEXT NOT NULL,
+    assistant_id TEXT,
+    run_id       TEXT,
+    version_id   TEXT,
+    client_time  TEXT NOT NULL,
+    received_at  TEXT NOT NULL,
+    body         TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS events_actor_type ON events (actor, type, seq);
+CREATE TRIGGER IF NOT EXISTS events_no_update BEFORE UPDATE ON events
+BEGIN SELECT RAISE(ABORT, 'the activity log is append-only'); END;
+CREATE TRIGGER IF NOT EXISTS events_no_delete BEFORE DELETE ON events
+BEGIN SELECT RAISE(ABORT, 'the activity log is append-only'); END;
+"""
+
+
+def hash_token(token: str) -> str:
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def new_token() -> str:
+    return TOKEN_PREFIX + secrets.token_urlsafe(32)
+
+
+@dataclass(frozen=True)
+class User:
+    user_id: str
+    display_name: str
+    is_admin: bool
+    disabled: bool
+    last_seen: datetime | None
+
+    def me(self) -> Me:
+        return Me(user_id=self.user_id, display_name=self.display_name, is_admin=self.is_admin)
+
+
+@dataclass(frozen=True)
+class AppendResult:
+    accepted: int
+    duplicates: int
+    last_seq: int | None
+
+
+class HubStore:
+    def __init__(self, path: Path | str) -> None:
+        """``path`` may be ``":memory:"`` for tests."""
+        if isinstance(path, Path):
+            path.parent.mkdir(parents=True, exist_ok=True)
+        self._lock = threading.Lock()
+        self._conn = sqlite3.connect(str(path), check_same_thread=False)
+        with self._lock, self._conn:
+            if path != ":memory:":
+                self._conn.execute("PRAGMA journal_mode=WAL")
+            self._conn.executescript(_SCHEMA)
+
+    # --- users ----------------------------------------------------------------------------
+
+    def create_user(self, display_name: str, is_admin: bool = False) -> CreatedUser:
+        token = new_token()
+        user_id = f"u_{secrets.token_hex(6)}"
+        with self._lock, self._conn:
+            self._conn.execute(
+                "INSERT INTO users (user_id, display_name, token_hash, is_admin, created_at) "
+                "VALUES (?, ?, ?, ?, ?)",
+                (user_id, display_name, hash_token(token), int(is_admin), _iso(_now())),
+            )
+        return CreatedUser(
+            user_id=user_id, display_name=display_name, is_admin=is_admin, token=token
+        )
+
+    def user_for_token(self, token: str) -> User | None:
+        """The enabled user this token belongs to, or None."""
+        if not token.startswith(TOKEN_PREFIX) or len(token) > 200:
+            return None
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT user_id, display_name, is_admin, disabled, last_seen FROM users "
+                "WHERE token_hash = ?",
+                (hash_token(token),),
+            ).fetchone()
+        user = _user(row) if row else None
+        return user if user is not None and not user.disabled else None
+
+    def get_user(self, user_id: str) -> User | None:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT user_id, display_name, is_admin, disabled, last_seen FROM users "
+                "WHERE user_id = ?",
+                (user_id,),
+            ).fetchone()
+        return _user(row) if row else None
+
+    def list_users(self) -> list[User]:
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT user_id, display_name, is_admin, disabled, last_seen FROM users "
+                "ORDER BY created_at"
+            ).fetchall()
+        return [_user(row) for row in rows]
+
+    def set_display_name(self, user_id: str, display_name: str) -> None:
+        with self._lock, self._conn:
+            self._conn.execute(
+                "UPDATE users SET display_name = ? WHERE user_id = ?", (display_name, user_id)
+            )
+
+    def set_disabled(self, user_id: str, disabled: bool) -> bool:
+        with self._lock, self._conn:
+            cursor = self._conn.execute(
+                "UPDATE users SET disabled = ? WHERE user_id = ?", (int(disabled), user_id)
+            )
+        return cursor.rowcount == 1
+
+    def reset_token(self, user_id: str) -> str | None:
+        """A new token for the user; the old one stops working. None if no such user."""
+        token = new_token()
+        with self._lock, self._conn:
+            cursor = self._conn.execute(
+                "UPDATE users SET token_hash = ? WHERE user_id = ?", (hash_token(token), user_id)
+            )
+        return token if cursor.rowcount == 1 else None
+
+    # --- events ---------------------------------------------------------------------------
+
+    def append(self, events: list[Event], actor: str, now: datetime | None = None) -> AppendResult:
+        """Store events as sent by ``actor``: the Hub sets ``actor``, whatever the client
+        sent, and adds its own receive time and sequence number. Duplicates (same event
+        ID) are skipped, so a client can safely send a batch again."""
+        received_at = _iso(now or _now())
+        accepted = duplicates = 0
+        last_seq: int | None = None
+        with self._lock, self._conn:
+            for event in events:
+                stamped = event.model_copy(update={"actor": actor})
+                cursor = self._conn.execute(
+                    "INSERT OR IGNORE INTO events (event_id, actor, type, assistant_id, run_id, "
+                    "version_id, client_time, received_at, body) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    (
+                        str(stamped.event_id),
+                        actor,
+                        stamped.type,
+                        stamped.assistant_id,
+                        stamped.run_id,
+                        stamped.version_id,
+                        _iso(stamped.timestamp),
+                        received_at,
+                        dump_event(stamped),
+                    ),
+                )
+                if cursor.rowcount == 1:
+                    accepted += 1
+                    last_seq = cursor.lastrowid
+                else:
+                    duplicates += 1
+        return AppendResult(accepted=accepted, duplicates=duplicates, last_seq=last_seq)
+
+    def events_after(self, after: int, limit: int) -> list[ReceivedEvent]:
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT seq, received_at, body FROM events WHERE seq > ? ORDER BY seq LIMIT ?",
+                (after, limit),
+            ).fetchall()
+        return [
+            ReceivedEvent(event=parse_event(body), received_at=_parse(received), seq=seq)
+            for seq, received, body in rows
+        ]
+
+    # --- presence and the team panel ------------------------------------------------------
+
+    def heartbeat(self, user: User, now: datetime | None = None) -> None:
+        """Mark the user as seen; log ``user.online`` if they were offline."""
+        now = now or _now()
+        was_online = user.last_seen is not None and now - user.last_seen <= ONLINE_WINDOW
+        with self._lock, self._conn:
+            self._conn.execute(
+                "UPDATE users SET last_seen = ? WHERE user_id = ?", (_iso(now), user.user_id)
+            )
+        if not was_online:
+            online = UserOnline(
+                actor=user.user_id,
+                timestamp=now,
+                payload=UserOnlinePayload(display_name=user.display_name),
+            )
+            self.append([online], user.user_id, now)
+
+    def goodbye(self, user: User, now: datetime | None = None) -> None:
+        """The client is closing: the user is offline now, not in 45 seconds."""
+        now = now or _now()
+        with self._lock, self._conn:
+            self._conn.execute(
+                "UPDATE users SET last_seen = NULL WHERE user_id = ?", (user.user_id,)
+            )
+        self.append([UserOffline(actor=user.user_id, timestamp=now)], user.user_id, now)
+
+    def team(self, now: datetime | None = None) -> Team:
+        now = now or _now()
+        members: list[TeamMember] = []
+        for user in self.list_users():
+            if user.disabled:
+                continue
+            online = user.last_seen is not None and now - user.last_seen <= ONLINE_WINDOW
+            current = self._current_run(user.user_id)
+            if current is not None and not online and now - current.updated_at > STALE_RUN:
+                current = None
+            members.append(
+                TeamMember(
+                    user_id=user.user_id,
+                    display_name=user.display_name,
+                    online=online,
+                    last_seen=user.last_seen,
+                    current_run=current,
+                )
+            )
+        members.sort(key=lambda m: (not m.online, m.display_name.casefold()))
+        return Team(members=members, server_time=now)
+
+    def _current_run(self, user_id: str) -> CurrentRun | None:
+        """The user's run in progress: their newest training event, if it is not an end."""
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT run_id, received_at FROM events "
+                "WHERE actor = ? AND type LIKE 'training.%' ORDER BY seq DESC LIMIT 1",
+                (user_id,),
+            ).fetchone()
+            if row is None:
+                return None
+            run_id, received = row
+            rows = self._conn.execute(
+                "SELECT body FROM events WHERE actor = ? AND run_id = ? "
+                "AND type IN ('training.started', 'training.progress', 'training.finished', "
+                "'training.failed', 'training.cancelled') ORDER BY seq",
+                (user_id, run_id),
+            ).fetchall()
+            events = [parse_event(body) for (body,) in rows]
+            if not events or events[-1].type not in ("training.started", "training.progress"):
+                return None
+            assistant_id = events[-1].assistant_id or ""
+            created = self._conn.execute(
+                "SELECT body FROM events WHERE type = 'assistant.created' AND assistant_id = ? "
+                "ORDER BY seq DESC LIMIT 1",
+                (assistant_id,),
+            ).fetchone()
+        name = None
+        if created is not None:
+            event = parse_event(created[0])
+            if isinstance(event, AssistantCreated):
+                name = event.payload.name
+        started = next((e for e in events if isinstance(e, TrainingStarted)), None)
+        progress = next((e for e in reversed(events) if isinstance(e, TrainingProgress)), None)
+        return CurrentRun(
+            assistant_id=assistant_id,
+            assistant_name=name,
+            run_id=run_id,
+            state="running" if progress is not None else "preparing",
+            base_model_id=started.payload.base_model_id if started else None,
+            step=progress.payload.step if progress else None,
+            total_steps=(
+                progress.payload.total_steps
+                if progress
+                else started.payload.total_steps
+                if started
+                else None
+            ),
+            loss=progress.payload.loss if progress else None,
+            eta_seconds=progress.payload.eta_seconds if progress else None,
+            updated_at=_parse(received),
+        )
+
+    # --- lifecycle ------------------------------------------------------------------------
+
+    def close(self) -> None:
+        with self._lock:
+            self._conn.close()
+
+    def __enter__(self) -> Self:
+        return self
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        tb: TracebackType | None,
+    ) -> None:
+        self.close()
+
+
+def _user(row: tuple[str, str, int, int, str | None]) -> User:
+    user_id, display_name, is_admin, disabled, last_seen = row
+    return User(
+        user_id=user_id,
+        display_name=display_name,
+        is_admin=bool(is_admin),
+        disabled=bool(disabled),
+        last_seen=_parse(last_seen) if last_seen else None,
+    )
+
+
+def _now() -> datetime:
+    return datetime.now(UTC)
+
+
+def _iso(value: datetime) -> str:
+    return value.astimezone(UTC).isoformat()
+
+
+def _parse(value: str) -> datetime:
+    return datetime.fromisoformat(value)

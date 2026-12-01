@@ -55,6 +55,13 @@ QScrollArea {{ border: none; background: transparent; }}
 QWidget#TopBar {{ background: {c["topbar"]}; }}
 QWidget#TopBar QLabel {{ color: {c["topbar_text"]}; }}
 QLabel#TopBarMuted {{ color: {c["topbar_muted"]}; }}
+QPushButton#HubButton {{
+    background: transparent; border: none; padding: 4px 8px; border-radius: 6px;
+    color: {c["topbar_muted"]};
+}}
+QPushButton#HubButton:hover {{ background: #38332B; color: {c["topbar_text"]}; }}
+QPushButton#HubButton[state="connected"] {{ color: #8FD3A8; }}
+QPushButton#HubButton[state="error"] {{ color: #F0A39A; }}
 QLabel#Brand {{ font-size: 12pt; font-weight: 600; }}
 QComboBox#AssistantSelector {{
     background: {c["topbar_control"]}; color: {c["topbar_text"]};

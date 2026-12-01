@@ -29,9 +29,11 @@ from tunehive.core.export.process import ExportJob, ExportProcess
 from tunehive.core.identity import LocalIdentity
 from tunehive.core.jobs.child import JobResult
 from tunehive.core.models.hardware import HardwareInfo
+from tunehive.core.sync.connection import HubConnection, load_connection
 from tunehive.core.training.history import RunHistory
 from tunehive.core.training.process import TrainingProcess
 from tunehive.protocol.events import Event
+from tunehive.protocol.hub_api import Team
 from tunehive.studio import text
 from tunehive.studio.chrome import Sidebar, TeamPanel, TopBar
 from tunehive.studio.data import (
@@ -48,8 +50,10 @@ from tunehive.studio.data import (
 from tunehive.studio.draft import RunDraft
 from tunehive.studio.evaluation import EvaluationPage
 from tunehive.studio.export import ExportPage
+from tunehive.studio.hub_dialog import HubDialog
 from tunehive.studio.jobs import JobBridge
 from tunehive.studio.pages import NewAssistantDialog, OverviewPage, WelcomePage
+from tunehive.studio.sync import SyncClient
 from tunehive.studio.tasks import run_in_background
 from tunehive.studio.wizard import DatasetStep, ModelStep, TrainingStep
 
@@ -168,6 +172,11 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(central)
 
         self.top_bar.set_user(identity)
+        self.sync = SyncClient(_saved_connection(), self)
+        self.sync.team_changed.connect(self._on_team)
+        self.sync.status_changed.connect(self._on_hub_status)
+        self.top_bar.hub_requested.connect(self.ask_hub)
+        self._on_hub_status(self.sync.state, self.sync.error_key)
         self.top_bar.assistant_selected.connect(self.select_assistant)
         self.top_bar.new_assistant_requested.connect(self.ask_new_assistant)
         self.sidebar.step_selected.connect(self.show_step)
@@ -230,6 +239,7 @@ class MainWindow(QMainWindow):
         self.settings.setValue(LAST_PROJECT_KEY, str(project.root))
         self.top_bar.set_project(project.file.name)
         self.sidebar.set_steps_enabled(True)
+        self.sync.set_event_log(project.event_log_path)
         self.refresh()
 
     def _show_no_project(self) -> None:
@@ -617,6 +627,24 @@ class MainWindow(QMainWindow):
             return self.tr("An export is running. Wait for it to finish first.")
         return None
 
+    # --- team server ----------------------------------------------------------------------
+
+    def ask_hub(self) -> None:
+        dialog = HubDialog(self.sync.connection, self)
+        if dialog.exec() and dialog.changed:
+            self.sync.set_connection(dialog.connection)
+
+    def _on_team(self, team: Team | None) -> None:
+        self.team.me = self.sync.user_id
+        self.team.set_team(
+            team.members if team is not None else None, self.sync.state, self.sync.error_key
+        )
+
+    def _on_hub_status(self, state: str, error_key: str) -> None:
+        self.top_bar.set_hub_state(state)
+        if state != "connected":
+            self.team.set_team(None, state, error_key)
+
     def confirm(self, title: str, question: str) -> bool:
         """Ask a yes/no question (tests replace this)."""
         answer = QMessageBox.question(
@@ -672,12 +700,14 @@ class MainWindow(QMainWindow):
                 "The export stops when Studio closes and its folder is removed. Cancel it and quit?"
             )
         else:
+            self.sync.stop()
             event.accept()
             return
         if not self.confirm(title, question):
             event.ignore()
             return
         self.stop_jobs(timeout_seconds=30)
+        self.sync.stop()
         event.accept()
 
     def stop_jobs(self, timeout_seconds: float) -> None:
@@ -725,3 +755,11 @@ class MainWindow(QMainWindow):
             if app is not None:
                 app.processEvents(QEventLoop.ProcessEventsFlag.AllEvents, 50)
             time.sleep(0.02)
+
+
+def _saved_connection() -> HubConnection | None:
+    """The saved Hub connection; a damaged file counts as none (connect again)."""
+    try:
+        return load_connection()
+    except (OSError, ValueError):
+        return None

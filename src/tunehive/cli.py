@@ -15,6 +15,9 @@
                                                export a version for use elsewhere
     tunehive events [--run RUN]                show the local event log
     tunehive whoami [--set-name NAME]          show or change your display name
+    tunehive hub connect URL                   connect to a team server (asks for the token)
+    tunehive hub status | disconnect           show or remove the team server connection
+    tunehive sync                              send this project's events to the team server
 
 Commands find the project by searching from ``--project`` (default: the current
 folder) upwards. ``tunehive train CONFIG`` without ``--assistant`` still accepts a
@@ -22,6 +25,7 @@ full config with ``assistant_id`` and ``output_dir``, for scripts.
 """
 
 import argparse
+import getpass
 import json
 import subprocess
 import sys
@@ -151,6 +155,24 @@ def _parser() -> argparse.ArgumentParser:
 
     whoami = add("whoami", _whoami, "show or change your display name")
     whoami.add_argument("--set-name", dest="name")
+
+    hub = commands.add_parser("hub", help="connect to a team server (Tunehive Hub)")
+    hub_commands = hub.add_subparsers(dest="hub_command", required=True)
+    connect = hub_commands.add_parser("connect", help="save the Hub address and your token")
+    connect.set_defaults(handler=_hub_connect)
+    connect.add_argument("url", help="for example http://hub.example:8765")
+    connect.add_argument(
+        "--token-stdin",
+        action="store_true",
+        help="read the token from standard input instead of asking",
+    )
+    status = hub_commands.add_parser("status", help="show the connection and who is online")
+    status.set_defaults(handler=_hub_status)
+    disconnect = hub_commands.add_parser("disconnect", help="forget the Hub address and token")
+    disconnect.set_defaults(handler=_hub_disconnect)
+
+    sync = add("sync", _sync, "send this project's unsent events to the team server")
+    project_option(sync)
     return parser
 
 
@@ -215,6 +237,86 @@ def _whoami(args: argparse.Namespace) -> int:
     identity = set_display_name(args.name) if args.name else load_or_create_identity()
     print(f"{identity.display_name} ({identity.user_id})")
     return 0
+
+
+# --- team server ----------------------------------------------------------------------
+
+
+def _hub_connect(args: argparse.Namespace) -> int:
+    from tunehive.core.sync.client import HubClient
+    from tunehive.core.sync.connection import HubConnection, save_connection
+
+    token = (
+        sys.stdin.readline().strip()
+        if args.token_stdin
+        else getpass.getpass("Token (from your Hub admin): ").strip()
+    )
+    try:
+        connection = HubConnection(url=args.url, token=token)
+    except ValidationError:
+        print(
+            "That is not a valid Hub address (http://... or https://...) and token.",
+            file=sys.stderr,
+        )
+        return EXIT_BAD_INPUT
+    with HubClient(connection) as client:
+        me = client.me()  # fails with a plain message if the Hub or the token is wrong
+    save_connection(connection)
+    print(f"Connected to {connection.url} as {me.display_name} ({me.user_id}).")
+    if connection.url.startswith("http://") and not _is_local_url(connection.url):
+        print("Warning: plain http; ask your admin for an https address.", file=sys.stderr)
+    return 0
+
+
+def _hub_status(args: argparse.Namespace) -> int:
+    from tunehive.core.sync.client import HubClient
+    from tunehive.core.sync.connection import load_connection
+
+    connection = load_connection()
+    if connection is None:
+        print("Not connected to a team server. Use: tunehive hub connect URL")
+        return 0
+    print(f"Hub: {connection.url} (token {connection.masked_token()})")
+    with HubClient(connection) as client:
+        team = client.team()
+    for member in team.members:
+        state = "online" if member.online else "offline"
+        line = f"  {member.display_name:<24} {state}"
+        run = member.current_run
+        if run is not None:
+            step = f" {run.step}/{run.total_steps}" if run.step is not None else ""
+            line += f"  training {run.assistant_id} #{run.run_id[:6]}{step}"
+        print(line)
+    return 0
+
+
+def _hub_disconnect(args: argparse.Namespace) -> int:
+    from tunehive.core.sync.connection import forget_connection
+
+    forget_connection()
+    print("Disconnected. Events stay in each project's local log.")
+    return 0
+
+
+def _sync(args: argparse.Namespace) -> int:
+    from tunehive.core.sync.client import HubClient, flush
+    from tunehive.core.sync.connection import load_connection
+
+    connection = load_connection()
+    if connection is None:
+        raise TunehiveError("hub.not_configured")
+    project = Project.open(args.project)
+    with project.event_log() as log, HubClient(connection) as client:
+        sent = flush(log, client)
+    print(f"Sent {sent} events to {connection.url}." if sent else "Nothing to send.")
+    return 0
+
+
+def _is_local_url(url: str) -> bool:
+    from urllib.parse import urlsplit
+
+    host = urlsplit(url).hostname or ""
+    return host in ("localhost", "127.0.0.1", "::1")
 
 
 # --- recipes, check and train ---------------------------------------------------------

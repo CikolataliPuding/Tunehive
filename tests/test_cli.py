@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 
 from tunehive.cli import format_duration, format_event, main
-from tunehive.core.training.callback import RunIds
+from tunehive.core.training.types import RunIds
 from tunehive.protocol.events import (
     TrainingFailed,
     TrainingFailedPayload,
@@ -82,3 +82,70 @@ def test_errors_are_plain_messages(tmp_path: Path, capsys: pytest.CaptureFixture
 def test_whoami(capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["whoami", "--set-name", "Ayşe"]) == 0
     assert capsys.readouterr().out.startswith("Ayşe (u_")
+
+
+def test_hub_connect_status_sync_and_disconnect(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import io
+
+    from fastapi.testclient import TestClient
+
+    from tunehive.core.sync import client as client_module
+    from tunehive.hub.app import create_app
+    from tunehive.hub.store import HubStore
+
+    store = HubStore(":memory:")
+    user = store.create_user("Ayşe")
+    app = create_app(store)
+    monkeypatch.setattr(
+        client_module, "open_http", lambda url, timeout: TestClient(app, base_url=url)
+    )
+
+    assert main(["hub", "status"]) == 0
+    assert "Not connected" in capsys.readouterr().out
+
+    monkeypatch.setattr("sys.stdin", io.StringIO("thub_wrong_token\n"))
+    assert main(["hub", "connect", "http://localhost:8765", "--token-stdin"]) == 1
+    assert "did not accept the token" in capsys.readouterr().err
+
+    monkeypatch.setattr("sys.stdin", io.StringIO(user.token + "\n"))
+    assert main(["hub", "connect", "http://localhost:8765/", "--token-stdin"]) == 0
+    out = capsys.readouterr().out
+    assert "Connected to http://localhost:8765 as Ayşe" in out and user.token not in out
+
+    project = tmp_path / "proj"
+    assert main(["init", str(project)]) == 0
+    assert main(["assistant", "create", "Bakım", "--project", str(project)]) == 0
+    capsys.readouterr()
+    assert main(["sync", "--project", str(project)]) == 0
+    assert capsys.readouterr().out.startswith("Sent 1 events")
+    assert main(["sync", "--project", str(project)]) == 0
+    assert "Nothing to send" in capsys.readouterr().out
+    assert [e.event.type for e in store.events_after(0, 10)] == ["assistant.created"]
+
+    assert main(["hub", "status"]) == 0
+    status = capsys.readouterr().out
+    assert "Ayşe" in status and user.token not in status
+
+    assert main(["hub", "disconnect"]) == 0
+    assert main(["sync", "--project", str(project)]) == 1
+    assert "No team server is set up" in capsys.readouterr().err
+    store.close()
+
+
+def test_cli_and_studio_start_without_torch() -> None:
+    """Importing torch takes seconds (up to 20 on a busy laptop): commands that don't
+    train or evaluate, and Studio's window, must not pay for it."""
+    import subprocess
+    import sys
+
+    code = (
+        "import sys, tunehive.cli, tunehive.studio.main_window, tunehive.hub.app; "
+        "heavy = [m for m in ('torch', 'transformers', 'peft', 'trl') if m in sys.modules]; "
+        "print(heavy); sys.exit(1 if heavy else 0)"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, timeout=120
+    )
+    assert result.returncode == 0, result.stdout + result.stderr

@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from tunehive.core.training.callback import RunIds
+from tunehive.core.training.types import RunIds
 from tunehive.protocol.events import (
     DatasetLoaded,
     DatasetLoadedPayload,

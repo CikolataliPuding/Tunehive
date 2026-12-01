@@ -222,7 +222,7 @@
     <message>
         <location filename="../evaluation.py" line="248"/>
         <source>loss %1</source>
-        <translation>loss %1</translation>
+        <translation>kayıp %1</translation>
     </message>
     <message>
         <location filename="../evaluation.py" line="286"/>
@@ -544,6 +544,64 @@
     </message>
 </context>
 <context>
+    <name>HubDialog</name>
+    <message>
+        <location filename="../hub_dialog.py" line="26"/>
+        <source>Team server</source>
+        <translation>Takım sunucusu</translation>
+    </message>
+    <message>
+        <location filename="../hub_dialog.py" line="33"/>
+        <source>Connect to your organization&apos;s Tunehive Hub to share activity and training progress with your team. Only metadata is shared: never datasets, prompts, answers or file paths.</source>
+        <translation>Etkinliğinizi ve eğitim ilerlemesini takımınızla paylaşmak için kurumunuzun Tunehive Hub&apos;ına bağlanın. Yalnızca üst veri paylaşılır: veri setleri, promptlar, cevaplar ve dosya yolları asla paylaşılmaz.</translation>
+    </message>
+    <message>
+        <location filename="../hub_dialog.py" line="41"/>
+        <source>Address</source>
+        <translation>Adres</translation>
+    </message>
+    <message>
+        <location filename="../hub_dialog.py" line="45"/>
+        <source>Token</source>
+        <translation>Token</translation>
+    </message>
+    <message>
+        <location filename="../hub_dialog.py" line="49"/>
+        <source>Saved (%1)</source>
+        <translation>Kayıtlı (%1)</translation>
+    </message>
+    <message>
+        <location filename="../hub_dialog.py" line="51"/>
+        <source>From your Hub admin</source>
+        <translation>Hub yöneticinizden alın</translation>
+    </message>
+    <message>
+        <location filename="../hub_dialog.py" line="59"/>
+        <source>Disconnect</source>
+        <translation>Bağlantıyı kes</translation>
+    </message>
+    <message>
+        <location filename="../hub_dialog.py" line="64"/>
+        <source>Cancel</source>
+        <translation>İptal</translation>
+    </message>
+    <message>
+        <location filename="../hub_dialog.py" line="65"/>
+        <source>Connect</source>
+        <translation>Bağlan</translation>
+    </message>
+    <message>
+        <location filename="../hub_dialog.py" line="82"/>
+        <source>Enter an address starting with http:// or https://, and a token.</source>
+        <translation>http:// ya da https:// ile başlayan bir adres ve bir token girin.</translation>
+    </message>
+    <message>
+        <location filename="../hub_dialog.py" line="86"/>
+        <source>Checking…</source>
+        <translation>Kontrol ediliyor…</translation>
+    </message>
+</context>
+<context>
     <name>LossChart</name>
     <message>
         <location filename="../charts.py" line="33"/>
@@ -569,53 +627,53 @@
 <context>
     <name>MainWindow</name>
     <message>
-        <location filename="../main_window.py" line="223"/>
+        <location filename="../main_window.py" line="232"/>
         <source>That project name can&apos;t be used.</source>
         <translation>Bu proje adı kullanılamaz.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="263"/>
+        <location filename="../main_window.py" line="273"/>
         <source>Create your first assistant</source>
         <translation>İlk asistanınızı oluşturun</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="265"/>
+        <location filename="../main_window.py" line="275"/>
         <source>An assistant groups the runs and versions for one job.</source>
         <translation>Bir asistan, tek bir iş için yapılan çalışmaları ve sürümleri bir arada tutar.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="328"/>
+        <location filename="../main_window.py" line="338"/>
         <source>Create an assistant first.</source>
         <translation>Önce bir asistan oluşturun.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="361"/>
+        <location filename="../main_window.py" line="371"/>
         <source>estimated</source>
         <translation>tahmini</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="400"/>
-        <location filename="../main_window.py" line="424"/>
+        <location filename="../main_window.py" line="410"/>
+        <location filename="../main_window.py" line="434"/>
         <source>peak during training</source>
         <translation>eğitim sırasındaki en yüksek</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="493"/>
+        <location filename="../main_window.py" line="503"/>
         <source>Evaluation failed: %1</source>
         <translation>Değerlendirme başarısız: %1</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="496"/>
+        <location filename="../main_window.py" line="506"/>
         <source>Evaluation was cancelled.</source>
         <translation>Değerlendirme iptal edildi.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="498"/>
+        <location filename="../main_window.py" line="508"/>
         <source>Evaluation finished.</source>
         <translation>Değerlendirme bitti.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="513"/>
+        <location filename="../main_window.py" line="523"/>
         <source>Create %1 from run %2? A version can&apos;t be changed or deleted later.
 
 Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
@@ -624,77 +682,77 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
 %3 ile karşılaştırma: %4 iyileşen, %5 gerileyen, %6 değişmeyen.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="525"/>
+        <location filename="../main_window.py" line="535"/>
         <source>Create version</source>
         <translation>Versiyon oluştur</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="536"/>
+        <location filename="../main_window.py" line="546"/>
         <source>Version %1 created.</source>
         <translation>%1 versiyonu oluşturuldu.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="589"/>
+        <location filename="../main_window.py" line="599"/>
         <source>Export failed: %1</source>
         <translation>Dışa aktarma başarısız: %1</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="592"/>
+        <location filename="../main_window.py" line="602"/>
         <source>Export was cancelled.</source>
         <translation>Dışa aktarma iptal edildi.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="594"/>
+        <location filename="../main_window.py" line="604"/>
         <source>Export finished.</source>
         <translation>Dışa aktarma bitti.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="613"/>
+        <location filename="../main_window.py" line="623"/>
         <source>A training run is in progress. Wait for it to finish first.</source>
         <translation>Bir eğitim sürüyor. Önce bitmesini bekleyin.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="615"/>
+        <location filename="../main_window.py" line="625"/>
         <source>An evaluation is running. Wait for it to finish first.</source>
         <translation>Bir değerlendirme sürüyor. Önce bitmesini bekleyin.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="617"/>
+        <location filename="../main_window.py" line="627"/>
         <source>An export is running. Wait for it to finish first.</source>
         <translation>Bir dışa aktarma sürüyor. Önce bitmesini bekleyin.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="651"/>
+        <location filename="../main_window.py" line="679"/>
         <source>That name can&apos;t be used. Avoid slashes and leading dots.</source>
         <translation>Bu ad kullanılamaz. Eğik çizgi ve baştaki noktadan kaçının.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="661"/>
+        <location filename="../main_window.py" line="689"/>
         <source>Training is running</source>
         <translation>Eğitim devam ediyor</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="663"/>
+        <location filename="../main_window.py" line="691"/>
         <source>Training stops when Studio closes. Cancel the run and quit? The run is kept as cancelled.</source>
         <translation>Studio kapanınca eğitim durur. Çalışma iptal edilip çıkılsın mı? Çalışma, iptal edildi olarak saklanır.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="667"/>
+        <location filename="../main_window.py" line="695"/>
         <source>Evaluation is running</source>
         <translation>Değerlendirme sürüyor</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="668"/>
+        <location filename="../main_window.py" line="696"/>
         <source>Evaluation stops when Studio closes. Cancel it and quit?</source>
         <translation>Studio kapanınca değerlendirme durur. İptal edip çıkılsın mı?</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="670"/>
+        <location filename="../main_window.py" line="698"/>
         <source>Export is running</source>
         <translation>Dışa aktarma sürüyor</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="672"/>
+        <location filename="../main_window.py" line="700"/>
         <source>The export stops when Studio closes and its folder is removed. Cancel it and quit?</source>
         <translation>Studio kapanınca dışa aktarma durur ve klasörü silinir. İptal edip çıkılsın mı?</translation>
     </message>
@@ -1037,57 +1095,57 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
 <context>
     <name>Sidebar</name>
     <message>
-        <location filename="../chrome.py" line="141"/>
+        <location filename="../chrome.py" line="149"/>
         <source>WORKFLOW</source>
         <translation>İŞ AKIŞI</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="143"/>
+        <location filename="../chrome.py" line="151"/>
         <source>Overview</source>
         <translation>Genel bakış</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="144"/>
+        <location filename="../chrome.py" line="152"/>
         <source>1  Dataset</source>
         <translation>1  Veri seti</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="145"/>
+        <location filename="../chrome.py" line="153"/>
         <source>2  Model</source>
         <translation>2  Model</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="146"/>
+        <location filename="../chrome.py" line="154"/>
         <source>3  Training</source>
         <translation>3  Eğitim</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="147"/>
+        <location filename="../chrome.py" line="155"/>
         <source>4  Evaluation</source>
         <translation>4  Değerlendirme</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="148"/>
+        <location filename="../chrome.py" line="156"/>
         <source>5  Export</source>
         <translation>5  Dışa aktar</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="164"/>
+        <location filename="../chrome.py" line="172"/>
         <source>RECENT RUNS</source>
         <translation>SON ÇALIŞMALAR</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="184"/>
+        <location filename="../chrome.py" line="192"/>
         <source>No runs yet</source>
         <translation>Henüz çalışma yok</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="189"/>
+        <location filename="../chrome.py" line="197"/>
         <source>loss %1</source>
         <translation>kayıp %1</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="193"/>
+        <location filename="../chrome.py" line="201"/>
         <source>Open run %1</source>
         <translation>%1 run&apos;ını aç</translation>
     </message>
@@ -1411,76 +1469,116 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
     </message>
     <message>
         <location filename="../core_messages.py" line="80"/>
+        <source>The team server did not accept the token. Ask your Hub admin for a new one.</source>
+        <translation>Takım sunucusu token&apos;ı kabul etmedi. Hub yöneticinizden yenisini isteyin.</translation>
+    </message>
+    <message>
+        <location filename="../core_messages.py" line="83"/>
+        <source>Only a Hub admin can do this.</source>
+        <translation>Bunu yalnızca bir Hub yöneticisi yapabilir.</translation>
+    </message>
+    <message>
+        <location filename="../core_messages.py" line="84"/>
+        <source>The team server has no such item.</source>
+        <translation>Takım sunucusunda böyle bir kayıt yok.</translation>
+    </message>
+    <message>
+        <location filename="../core_messages.py" line="85"/>
+        <source>The team server could not read the request.</source>
+        <translation>Takım sunucusu isteği okuyamadı.</translation>
+    </message>
+    <message>
+        <location filename="../core_messages.py" line="86"/>
+        <source>The request is too large for the team server.</source>
+        <translation>İstek, takım sunucusu için çok büyük.</translation>
+    </message>
+    <message>
+        <location filename="../core_messages.py" line="87"/>
+        <source>The team server can&apos;t be reached. Events are kept here and sent later.</source>
+        <translation>Takım sunucusuna ulaşılamıyor. Etkinlikler burada tutulur ve sonra gönderilir.</translation>
+    </message>
+    <message>
+        <location filename="../core_messages.py" line="90"/>
+        <source>The team server sent an unexpected response.</source>
+        <translation>Takım sunucusu beklenmeyen bir cevap gönderdi.</translation>
+    </message>
+    <message>
+        <location filename="../core_messages.py" line="91"/>
+        <source>No team server is set up. Connect to one first.</source>
+        <translation>Ayarlı bir takım sunucusu yok. Önce bir sunucuya bağlanın.</translation>
+    </message>
+    <message>
+        <location filename="../core_messages.py" line="92"/>
         <source>The base model could not be found.</source>
         <translation>Temel model bulunamadı.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="81"/>
+        <location filename="../core_messages.py" line="93"/>
         <source>This model has no safetensors weights. Tunehive does not load pickle-based weight files, because they can run code.</source>
         <translation>Bu modelin safetensors ağırlıkları yok. Tunehive, kod çalıştırabildikleri için pickle tabanlı ağırlık dosyalarını yüklemez.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="85"/>
+        <location filename="../core_messages.py" line="97"/>
         <source>The size of this model could not be read, so its memory use cannot be estimated.</source>
         <translation>Bu modelin boyutu okunamadı, bu yüzden bellek kullanımı tahmin edilemiyor.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="89"/>
+        <location filename="../core_messages.py" line="101"/>
         <source>No Tunehive project found here. Run &apos;tunehive init&apos; first.</source>
         <translation>Burada bir Tunehive projesi bulunamadı. Önce &apos;tunehive init&apos; çalıştırın.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="90"/>
+        <location filename="../core_messages.py" line="102"/>
         <source>There is already a Tunehive project in this folder.</source>
         <translation>Bu klasörde zaten bir Tunehive projesi var.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="91"/>
+        <location filename="../core_messages.py" line="103"/>
         <source>There is no assistant &apos;{assistant_id}&apos; in this project.</source>
         <translation>Bu projede &apos;{assistant_id}&apos; adlı bir asistan yok.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="92"/>
+        <location filename="../core_messages.py" line="104"/>
         <source>An assistant with the ID &apos;{assistant_id}&apos; already exists.</source>
         <translation>&apos;{assistant_id}&apos; kimlikli bir asistan zaten var.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="93"/>
+        <location filename="../core_messages.py" line="105"/>
         <source>&apos;{field}&apos; is set by the project. Remove it from the recipe.</source>
         <translation>&apos;{field}&apos; alanını proje belirler. Tariften çıkarın.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="94"/>
+        <location filename="../core_messages.py" line="106"/>
         <source>The recipe is for a different assistant than &apos;{assistant_id}&apos;. Remove its &apos;assistant_id&apos; or use the matching assistant.</source>
         <translation>Bu tarif &apos;{assistant_id}&apos; dışında bir asistan için. &apos;assistant_id&apos; alanını çıkarın ya da eşleşen asistanı kullanın.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="98"/>
+        <location filename="../core_messages.py" line="110"/>
         <source>A run with the ID &apos;{run_id}&apos; already exists.</source>
         <translation>&apos;{run_id}&apos; kimlikli bir çalışma zaten var.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="99"/>
+        <location filename="../core_messages.py" line="111"/>
         <source>QLoRA needs an NVIDIA GPU with CUDA.</source>
         <translation>QLoRA, CUDA destekli bir NVIDIA GPU gerektirir.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="100"/>
+        <location filename="../core_messages.py" line="112"/>
         <source>The selected device &apos;{device}&apos; is not available.</source>
         <translation>Seçilen &apos;{device}&apos; cihazı kullanılamıyor.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="101"/>
+        <location filename="../core_messages.py" line="113"/>
         <source>The device ran out of memory. Try a smaller batch size, a shorter maximum length or QLoRA.</source>
         <translation>Cihazın belleği yetmedi. Daha küçük bir batch boyutu, daha kısa bir maksimum uzunluk ya da QLoRA deneyin.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="105"/>
+        <location filename="../core_messages.py" line="117"/>
         <source>The training process stopped unexpectedly.</source>
         <translation>Eğitim işlemi beklenmedik şekilde durdu.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="106"/>
+        <location filename="../core_messages.py" line="118"/>
         <source>Training failed because of an unexpected error. See the log file for details.</source>
         <translation>Eğitim beklenmeyen bir hata nedeniyle başarısız oldu. Ayrıntılar için günlük dosyasına bakın.</translation>
     </message>
@@ -1488,27 +1586,80 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
 <context>
     <name>TeamPanel</name>
     <message>
-        <location filename="../chrome.py" line="205"/>
+        <location filename="../chrome.py" line="213"/>
         <source>Team</source>
         <translation>Takım</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="207"/>
+        <location filename="../chrome.py" line="215"/>
+        <location filename="../chrome.py" line="252"/>
+        <location filename="../chrome.py" line="253"/>
         <source>Offline</source>
         <translation>Çevrimdışı</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="215"/>
+        <location filename="../chrome.py" line="223"/>
+        <source>MEMBERS</source>
+        <translation>ÜYELER</translation>
+    </message>
+    <message>
+        <location filename="../chrome.py" line="251"/>
+        <location filename="../chrome.py" line="307"/>
+        <source>Online</source>
+        <translation>Çevrimiçi</translation>
+    </message>
+    <message>
+        <location filename="../chrome.py" line="259"/>
+        <source>Activity of this project is shared with the team.</source>
+        <translation>Bu projedeki etkinlik takımla paylaşılıyor.</translation>
+    </message>
+    <message>
+        <location filename="../chrome.py" line="264"/>
+        <source>Your activity is sent when the connection is back.</source>
+        <translation>Etkinliğiniz bağlantı geri gelince gönderilir.</translation>
+    </message>
+    <message>
+        <location filename="../chrome.py" line="268"/>
         <source>Not connected to a team server. Your activity stays on this computer.</source>
         <translation>Bir takım sunucusuna bağlı değil. Etkinlikleriniz bu bilgisayarda kalır.</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="221"/>
+        <location filename="../chrome.py" line="230"/>
         <source>RECENT ACTIVITY</source>
         <translation>SON AKTİVİTE</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="241"/>
+        <location filename="../chrome.py" line="290"/>
+        <source>%1 (you)</source>
+        <translation>%1 (siz)</translation>
+    </message>
+    <message>
+        <location filename="../chrome.py" line="295"/>
+        <source>Training %1 %2</source>
+        <translation>%1 %2 eğitiliyor</translation>
+    </message>
+    <message>
+        <location filename="../chrome.py" line="302"/>
+        <source>loss %1</source>
+        <translation>kayıp %1</translation>
+    </message>
+    <message>
+        <location filename="../chrome.py" line="304"/>
+        <source>%1 left</source>
+        <translation>%1 kaldı</translation>
+    </message>
+    <message>
+        <location filename="../chrome.py" line="309"/>
+        <source>Last seen %1</source>
+        <translation>Son görülme %1</translation>
+    </message>
+    <message>
+        <location filename="../chrome.py" line="311"/>
+        <source>Not seen yet</source>
+        <translation>Henüz görülmedi</translation>
+    </message>
+    <message>
+        <location filename="../chrome.py" line="321"/>
         <source>Nothing yet</source>
         <translation>Henüz bir şey yok</translation>
     </message>
@@ -1516,59 +1667,69 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
 <context>
     <name>TopBar</name>
     <message>
-        <location filename="../chrome.py" line="49"/>
+        <location filename="../chrome.py" line="51"/>
         <source>Assistant</source>
         <translation>Asistan</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="50"/>
+        <location filename="../chrome.py" line="52"/>
         <source>+ New assistant</source>
         <translation>+ Yeni asistan</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="52"/>
+        <location filename="../chrome.py" line="54"/>
         <source>Detecting hardware…</source>
         <translation>Donanım algılanıyor…</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="75"/>
+        <location filename="../chrome.py" line="58"/>
+        <source>Team server settings</source>
+        <translation>Takım sunucusu ayarları</translation>
+    </message>
+    <message>
+        <location filename="../chrome.py" line="81"/>
         <source>Project: %1</source>
         <translation>Proje: %1</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="89"/>
+        <location filename="../chrome.py" line="95"/>
         <source>No assistants yet</source>
         <translation>Henüz asistan yok</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="94"/>
+        <location filename="../chrome.py" line="100"/>
         <source>Hardware unknown</source>
         <translation>Donanım bilinmiyor</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="97"/>
+        <location filename="../chrome.py" line="103"/>
         <source>GPU: %1 · %2</source>
         <translation>GPU: %1 · %2</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="102"/>
+        <location filename="../chrome.py" line="108"/>
         <source>Apple GPU (MPS)</source>
         <translation>Apple GPU (MPS)</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="104"/>
+        <location filename="../chrome.py" line="110"/>
         <source>CPU only</source>
         <translation>Yalnızca CPU</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="109"/>
-        <source>Connected to team server</source>
-        <translation>Takım sunucusuna bağlı</translation>
+        <location filename="../chrome.py" line="115"/>
+        <source>● Connected to team server</source>
+        <translation>● Takım sunucusuna bağlı</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="111"/>
-        <source>Team server not connected</source>
-        <translation>Takım sunucusuna bağlı değil</translation>
+        <location filename="../chrome.py" line="116"/>
+        <source>● Team server unreachable</source>
+        <translation>● Takım sunucusuna ulaşılamıyor</translation>
+    </message>
+    <message>
+        <location filename="../chrome.py" line="117"/>
+        <source>● Team server not connected</source>
+        <translation>● Takım sunucusuna bağlı değil</translation>
     </message>
 </context>
 <context>

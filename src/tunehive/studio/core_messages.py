@@ -77,6 +77,18 @@ CORE_MESSAGES = (
     QT_TRANSLATE_NOOP(
         "StudioText", "Export failed because of an unexpected error. See the log file for details."
     ),
+    QT_TRANSLATE_NOOP(
+        "StudioText", "The team server did not accept the token. Ask your Hub admin for a new one."
+    ),
+    QT_TRANSLATE_NOOP("StudioText", "Only a Hub admin can do this."),
+    QT_TRANSLATE_NOOP("StudioText", "The team server has no such item."),
+    QT_TRANSLATE_NOOP("StudioText", "The team server could not read the request."),
+    QT_TRANSLATE_NOOP("StudioText", "The request is too large for the team server."),
+    QT_TRANSLATE_NOOP(
+        "StudioText", "The team server can't be reached. Events are kept here and sent later."
+    ),
+    QT_TRANSLATE_NOOP("StudioText", "The team server sent an unexpected response."),
+    QT_TRANSLATE_NOOP("StudioText", "No team server is set up. Connect to one first."),
     QT_TRANSLATE_NOOP("StudioText", "The base model could not be found."),
     QT_TRANSLATE_NOOP(
         "StudioText",
