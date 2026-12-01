@@ -1,18 +1,37 @@
-"""Command-line interface: ``tunehive check``, ``tunehive train`` and ``tunehive events``."""
+"""Command-line interface.
+
+    tunehive init [DIR] [--name NAME]          create a project
+    tunehive assistant create NAME             create an assistant
+    tunehive assistant list                    list assistants
+    tunehive check RECIPE                      estimate GPU memory before training
+    tunehive train RECIPE --assistant ID       train a new run of an assistant
+    tunehive runs ASSISTANT                    list an assistant's runs
+    tunehive events [--run RUN]                show the local event log
+    tunehive whoami [--set-name NAME]          show or change your display name
+
+Commands find the project by searching from ``--project`` (default: the current
+folder) upwards. ``tunehive train CONFIG`` without ``--assistant`` still accepts a
+full config with ``assistant_id`` and ``output_dir``, for scripts.
+"""
 
 import argparse
+import json
 import subprocess
 import sys
+from collections.abc import Callable
 from pathlib import Path
-from typing import TextIO
+from typing import Any, TextIO
 
 from pydantic import ValidationError
 
+from tunehive.core.assistants.project import EVENT_LOG, Project
 from tunehive.core.errors import TunehiveError, render_message
 from tunehive.core.eventlog.store import EventLog
+from tunehive.core.identity import load_or_create_identity, set_display_name
 from tunehive.core.training.config import TrainingConfig
 from tunehive.core.training.process import TrainingProcess
 from tunehive.protocol.events import (
+    AssistantCreated,
     DatasetLoaded,
     Event,
     TrainingCancelled,
@@ -22,8 +41,9 @@ from tunehive.protocol.events import (
     TrainingStarted,
 )
 
-EVENT_LOG_PATH = Path(".tunehive") / "events.sqlite"
 LOG_FILE = "train.log"
+EXIT_ERROR = 1
+EXIT_BAD_INPUT = 2
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -31,57 +51,177 @@ def main(argv: list[str] | None = None) -> int:
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")
 
+    args = _parser().parse_args(argv)
+    handler: Callable[[argparse.Namespace], int] = args.handler
+    try:
+        return handler(args)
+    except TunehiveError as exc:
+        print(exc.message, file=sys.stderr)
+        return EXIT_ERROR
+
+
+def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="tunehive")
     commands = parser.add_subparsers(dest="command", required=True)
 
-    check = commands.add_parser("check", help="estimate GPU memory for a config before training")
-    check.add_argument("config", type=Path)
+    def add(name: str, handler: Callable[[argparse.Namespace], int], help_text: str) -> Any:
+        sub = commands.add_parser(name, help=help_text)
+        sub.set_defaults(handler=handler)
+        return sub
 
-    train = commands.add_parser("train", help="fine-tune a model from a JSON config file")
-    train.add_argument("config", type=Path)
-    train.add_argument("--project", type=Path, default=Path("."), help="project folder")
+    def project_option(sub: Any) -> None:
+        sub.add_argument("--project", type=Path, default=Path("."), help="project folder")
 
-    events = commands.add_parser("events", help="show events from the local event log")
-    events.add_argument("--project", type=Path, default=Path("."), help="project folder")
+    init = add("init", _init, "create a project")
+    init.add_argument("folder", type=Path, nargs="?", default=Path("."))
+    init.add_argument("--name", help="project name (default: the folder name)")
+
+    assistant = commands.add_parser("assistant", help="manage assistants")
+    assistant_commands = assistant.add_subparsers(dest="assistant_command", required=True)
+    create = assistant_commands.add_parser("create", help="create an assistant")
+    create.set_defaults(handler=_assistant_create)
+    create.add_argument("name")
+    create.add_argument("--id", dest="assistant_id", help="ID (default: from the name)")
+    create.add_argument("--description", default="")
+    project_option(create)
+    listing = assistant_commands.add_parser("list", help="list assistants")
+    listing.set_defaults(handler=_assistant_list)
+    project_option(listing)
+
+    check = add("check", _check, "estimate GPU memory for a recipe before training")
+    check.add_argument("recipe", type=Path)
+
+    train = add("train", _train, "fine-tune a new run of an assistant")
+    train.add_argument("recipe", type=Path)
+    train.add_argument("--assistant", dest="assistant_id", help="assistant to train")
+    project_option(train)
+
+    runs = add("runs", _runs, "list the runs of an assistant")
+    runs.add_argument("assistant_id")
+    project_option(runs)
+
+    events = add("events", _events, "show events from the local event log")
     events.add_argument("--run", dest="run_id", default=None, help="only this run")
+    project_option(events)
 
-    args = parser.parse_args(argv)
-    if args.command == "check":
-        return _check(args.config)
-    if args.command == "train":
-        return _train(args.config, args.project)
-    return _events(args.project, args.run_id)
+    whoami = add("whoami", _whoami, "show or change your display name")
+    whoami.add_argument("--set-name", dest="name")
+    return parser
 
 
-def _load_config(config_path: Path) -> TrainingConfig | None:
+# --- project and assistants -----------------------------------------------------------
+
+
+def _init(args: argparse.Namespace) -> int:
+    folder: Path = args.folder.resolve()
+    identity = load_or_create_identity()
+    project = Project.init(folder, name=args.name or folder.name, actor=identity.user_id)
+    print(f"Created project '{project.file.name}' in {project.root}")
+    print('Next: tunehive assistant create "My assistant"')
+    return 0
+
+
+def _assistant_create(args: argparse.Namespace) -> int:
+    project = Project.open(args.project)
+    identity = load_or_create_identity()
+    with project.event_log() as log:
+        assistant = project.create_assistant(
+            args.name,
+            actor=identity.user_id,
+            sink=_print_and_store(log),
+            description=args.description,
+            assistant_id=args.assistant_id,
+        )
+    print(f"Train it with: tunehive train RECIPE --assistant {assistant.assistant_id}")
+    return 0
+
+
+def _assistant_list(args: argparse.Namespace) -> int:
+    project = Project.open(args.project)
+    assistants = project.list_assistants()
+    if not assistants:
+        print('No assistants yet. Create one with: tunehive assistant create "Name"')
+        return 0
+    for assistant in assistants:
+        runs = len(project.list_runs(assistant.assistant_id))
+        label = "run" if runs == 1 else "runs"
+        print(f"{assistant.assistant_id:<32} {assistant.name}  ({runs} {label})")
+    return 0
+
+
+def _runs(args: argparse.Namespace) -> int:
+    project = Project.open(args.project)
+    runs = project.list_runs(args.assistant_id)
+    if not runs:
+        print("No runs yet.")
+        return 0
+    for run in runs:
+        started = f"{run.started_at:%Y-%m-%d %H:%M}" if run.started_at else "-"
+        steps = f"{run.completed_steps}/{run.total_steps}" if run.total_steps else "-"
+        loss = f"{run.final_loss:.4f}" if run.final_loss is not None else "-"
+        print(
+            f"{run.run_id}  {started}  {run.status:<9}  {run.method.upper():<5}  "
+            f"{run.base_model}  steps {steps}  loss {loss}"
+        )
+    return 0
+
+
+def _whoami(args: argparse.Namespace) -> int:
+    identity = set_display_name(args.name) if args.name else load_or_create_identity()
+    print(f"{identity.display_name} ({identity.user_id})")
+    return 0
+
+
+# --- recipes, check and train ---------------------------------------------------------
+
+
+def _read_recipe(path: Path) -> dict[str, Any] | None:
     try:
-        config = TrainingConfig.model_validate_json(config_path.read_text(encoding="utf-8"))
+        recipe = json.loads(path.read_text(encoding="utf-8"))
     except OSError:
-        print(f"Could not read the config file '{config_path}'.", file=sys.stderr)
+        print(f"Could not read the file '{path}'.", file=sys.stderr)
         return None
+    except json.JSONDecodeError as exc:
+        print(f"'{path}' is not valid JSON: {exc.msg} (line {exc.lineno}).", file=sys.stderr)
+        return None
+    if not isinstance(recipe, dict):
+        print(f"'{path}' must contain a JSON object.", file=sys.stderr)
+        return None
+    return recipe
+
+
+def _validate(build: Callable[[], TrainingConfig]) -> TrainingConfig | None:
+    try:
+        return build()
     except ValidationError as exc:
-        print("The config file is not valid:", file=sys.stderr)
+        print("The recipe is not valid:", file=sys.stderr)
         for error in exc.errors():
             where = ".".join(str(part) for part in error["loc"]) or "(file)"
             print(f"  {where}: {error['msg']}", file=sys.stderr)
         return None
-    return config
 
 
-def _check(config_path: Path) -> int:
-    config = _load_config(config_path)
+def _check(args: argparse.Namespace) -> int:
+    recipe = _read_recipe(args.recipe)
+    if recipe is None:
+        return EXIT_BAD_INPUT
+    # Only the model and memory settings matter here; fill in what a project would set.
+    recipe.setdefault("assistant_id", "check")
+    recipe.setdefault("output_dir", ".")
+    model = recipe.get("model")
+    if isinstance(model, dict) and model.get("source") == "local" and "ref" in model:
+        ref = Path(str(model["ref"]))
+        model["ref"] = str(ref if ref.is_absolute() else args.recipe.parent / ref)
+    config = _validate(lambda: TrainingConfig.model_validate(recipe))
     if config is None:
-        return 2
+        return EXIT_BAD_INPUT
+
     from tunehive.core.models.hardware import detect_hardware
     from tunehive.core.models.sources import resolve_model
     from tunehive.core.models.vram import estimate_training_memory, read_model_shape
 
-    try:
-        hardware = detect_hardware()
-        shape = read_model_shape(resolve_model(config.model))
-    except TunehiveError as exc:
-        print(exc.message, file=sys.stderr)
-        return 1
+    hardware = detect_hardware()
+    shape = read_model_shape(resolve_model(config.model))
     estimate = estimate_training_memory(
         shape,
         method=config.method,
@@ -116,30 +256,43 @@ def _check(config_path: Path) -> int:
         ),
     }
     print(messages.get(estimate.verdict, ""))
-    return 0 if estimate.verdict != "too_large" else 1
+    return 0 if estimate.verdict != "too_large" else EXIT_ERROR
 
 
 def format_bytes(value: int) -> str:
     return f"{value / 1024**3:.2f} GiB"
 
 
-def _train(config_path: Path, project: Path) -> int:
-    config = _load_config(config_path)
+def _train(args: argparse.Namespace) -> int:
+    recipe = _read_recipe(args.recipe)
+    if recipe is None:
+        return EXIT_BAD_INPUT
+
+    if args.assistant_id is not None:
+        project = Project.open(args.project)
+        identity = load_or_create_identity()
+        config = _validate(
+            lambda: project.prepare_run(
+                recipe,
+                assistant_id=args.assistant_id,
+                actor=identity.user_id,
+                recipe_dir=args.recipe.resolve().parent,
+            )
+        )
+        event_log_path = project.event_log_path
+    else:
+        config = _validate(lambda: TrainingConfig.model_validate(recipe))
+        event_log_path = args.project / EVENT_LOG
     if config is None:
-        return 2
+        return EXIT_BAD_INPUT
 
     config.output_dir.mkdir(parents=True, exist_ok=True)
     log_path = config.output_dir / LOG_FILE
     with (
-        EventLog(project / EVENT_LOG_PATH) as event_log,
+        EventLog(event_log_path) as event_log,
         log_path.open("a", encoding="utf-8") as log_file,
     ):
-
-        def on_event(event: Event) -> None:
-            event_log.append(event)
-            print(format_event(event), flush=True)
-
-        process = TrainingProcess(config, on_event, on_log=LogWriter(log_file))
+        process = TrainingProcess(config, _print_and_store(event_log), LogWriter(log_file))
         print(f"Run {config.run_id}: logs in {log_path}", flush=True)
         process.start()
         return _wait_with_cancel(process)
@@ -172,13 +325,27 @@ class LogWriter:
         self._file.flush()
 
 
-def _events(project: Path, run_id: str | None) -> int:
-    path = project / EVENT_LOG_PATH
+# --- events ---------------------------------------------------------------------------
+
+
+def _print_and_store(log: EventLog) -> Callable[[Event], None]:
+    def sink(event: Event) -> None:
+        log.append(event)
+        print(format_event(event), flush=True)
+
+    return sink
+
+
+def _events(args: argparse.Namespace) -> int:
+    try:
+        path = Project.open(args.project).event_log_path
+    except TunehiveError:
+        path = args.project / EVENT_LOG
     if not path.exists():
         print("No events yet.")
         return 0
     with EventLog(path) as event_log:
-        for event in event_log.events(run_id):
+        for event in event_log.events(args.run_id):
             print(f"{event.timestamp:%Y-%m-%d %H:%M:%S}  {format_event(event)}")
     return 0
 
@@ -186,9 +353,14 @@ def _events(project: Path, run_id: str | None) -> int:
 def format_event(event: Event) -> str:
     """One human-readable line per event."""
     match event:
+        case AssistantCreated(payload=p):
+            return f"Assistant '{p.name}' created ({event.assistant_id})"
         case DatasetLoaded(payload=p):
             name = p.dataset_name or "dataset"
-            return f"Dataset '{name}' loaded: {p.num_rows} rows ({p.dataset_version_id[:19]}...)"
+            return (
+                f"Dataset '{name}' loaded: {p.num_rows} rows, {p.format} format "
+                f"({p.dataset_version_id[:19]}...)"
+            )
         case TrainingStarted(payload=p):
             return (
                 f"Training {p.base_model_id} with {p.method.upper()} for {p.total_steps} steps "

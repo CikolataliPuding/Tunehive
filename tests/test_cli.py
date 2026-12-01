@@ -46,3 +46,39 @@ def test_invalid_config_is_reported_plainly(
 def test_events_without_log(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["events", "--project", str(tmp_path)]) == 0
     assert "No events yet." in capsys.readouterr().out
+
+
+def test_project_and_assistant_commands(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    project = tmp_path / "bakım"
+    assert main(["init", str(project)]) == 0
+    assert "Created project 'bakım'" in capsys.readouterr().out
+
+    assert main(["assistant", "create", "Bakım asistanı", "--project", str(project)]) == 0
+    out = capsys.readouterr().out
+    assert "Assistant 'Bakım asistanı' created (bakim-asistani)" in out
+    assert "--assistant bakim-asistani" in out
+
+    assert main(["assistant", "list", "--project", str(project)]) == 0
+    assert "bakim-asistani" in capsys.readouterr().out
+    assert main(["runs", "bakim-asistani", "--project", str(project)]) == 0
+    assert "No runs yet." in capsys.readouterr().out
+
+    assert main(["events", "--project", str(project / "assistants")]) == 0
+    assert "Assistant 'Bakım asistanı' created" in capsys.readouterr().out
+
+
+def test_errors_are_plain_messages(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["assistant", "list", "--project", str(tmp_path)]) == 1
+    assert "Run 'tunehive init' first." in capsys.readouterr().err
+
+    main(["init", str(tmp_path)])
+    recipe = tmp_path / "recipe.json"
+    recipe.write_text('{"model": {"ref": "x/y"}, "dataset_path": "d.jsonl"}', encoding="utf-8")
+    code = main(["train", str(recipe), "--assistant", "nope", "--project", str(tmp_path)])
+    assert code == 1
+    assert "There is no assistant 'nope'" in capsys.readouterr().err
+
+
+def test_whoami(capsys: pytest.CaptureFixture[str]) -> None:
+    assert main(["whoami", "--set-name", "Ayşe"]) == 0
+    assert capsys.readouterr().out.startswith("Ayşe (u_")

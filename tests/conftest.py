@@ -54,6 +54,16 @@ def build_tiny_model(target: Path) -> Path:
     return target
 
 
+@pytest.fixture(autouse=True)
+def isolated_home(
+    tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
+) -> Path:
+    """Keep identity files out of the real home folder."""
+    home = tmp_path_factory.mktemp("tunehive-home")
+    monkeypatch.setenv("TUNEHIVE_HOME", str(home))
+    return home
+
+
 @pytest.fixture(scope="session")
 def tiny_model_dir(tmp_path_factory: pytest.TempPathFactory) -> Path:
     return build_tiny_model(tmp_path_factory.mktemp("models") / "tiny-gpt2")

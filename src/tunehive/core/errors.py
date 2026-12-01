@@ -30,6 +30,16 @@ MESSAGES: Mapping[str, str] = {
     "model.shape_unavailable": (
         "The size of this model could not be read, so its memory use cannot be estimated."
     ),
+    "project.not_found": "No Tunehive project found here. Run 'tunehive init' first.",
+    "project.already_exists": "There is already a Tunehive project in this folder.",
+    "assistant.not_found": "There is no assistant '{assistant_id}' in this project.",
+    "assistant.already_exists": "An assistant with the ID '{assistant_id}' already exists.",
+    "run.managed_field": "'{field}' is set by the project. Remove it from the recipe.",
+    "run.assistant_mismatch": (
+        "The recipe is for a different assistant than '{assistant_id}'. Remove its "
+        "'assistant_id' or use the matching assistant."
+    ),
+    "run.already_exists": "A run with the ID '{run_id}' already exists.",
     "training.qlora_needs_cuda": "QLoRA needs an NVIDIA GPU with CUDA.",
     "training.device_unavailable": "The selected device '{device}' is not available.",
     "training.out_of_memory": (
