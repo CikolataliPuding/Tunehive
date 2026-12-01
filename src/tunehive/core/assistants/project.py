@@ -221,6 +221,12 @@ class Project:
         values.setdefault("run_id", uuid.uuid4().hex[:12])
         if "dataset_path" in values:
             values["dataset_path"] = _resolve(recipe_dir, str(values["dataset_path"]))
+        validation = values.get("validation")
+        if isinstance(validation, Mapping) and validation.get("path"):
+            values["validation"] = {
+                **validation,
+                "path": _resolve(recipe_dir, str(validation["path"])),
+            }
         model = values.get("model")
         if isinstance(model, Mapping) and model.get("source") == "local" and "ref" in model:
             values["model"] = {**model, "ref": _resolve(recipe_dir, str(model["ref"]))}

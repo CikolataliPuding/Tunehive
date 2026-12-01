@@ -4,14 +4,22 @@ This runs inside the training subprocess (see ``worker.py``), but it is plain Py
 so tests and scripts can also call it directly.
 """
 
+import math
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
-from tunehive.core.datasets.formatting import PreparedDataset, prepare_dataset
+from tunehive.core.datasets.formatting import DatasetFormat, PreparedDataset, prepare_dataset
 from tunehive.core.datasets.loading import dataset_name_from_path, read_jsonl
+from tunehive.core.datasets.splits import (
+    Example,
+    SplitResult,
+    no_validation,
+    split_examples,
+    use_validation_file,
+)
 from tunehive.core.errors import TunehiveError
 from tunehive.core.models.hardware import (
     Device,
@@ -28,6 +36,7 @@ from tunehive.core.training.callback import (
     EventSink,
     ProgressThrottle,
     RunContext,
+    finite_or_none,
 )
 from tunehive.core.training.config import TrainingConfig
 from tunehive.core.training.record import (
@@ -41,6 +50,8 @@ from tunehive.core.training.record import (
 from tunehive.protocol.events import (
     DatasetLoaded,
     DatasetLoadedPayload,
+    EvaluationDone,
+    EvaluationDonePayload,
     TrainingCancelled,
     TrainingCancelledPayload,
     TrainingFinished,
@@ -53,6 +64,7 @@ if TYPE_CHECKING:
     from transformers import PreTrainedModel, PreTrainedTokenizerBase
 
 ADAPTER_DIR = "adapter"
+_MAX_PERPLEXITY = 1e12
 
 
 @dataclass(frozen=True)
@@ -61,6 +73,7 @@ class RunOutcome:
     completed_steps: int
     final_loss: float | None
     adapter_dir: Path | None
+    validation_metrics: dict[str, float]
 
 
 def run_training(
@@ -71,15 +84,17 @@ def run_training(
 ) -> RunOutcome:
     """Train, emitting dataset.loaded, training.started, progress and a final event.
 
-    Raises :class:`TunehiveError` for problems the user can fix. Failure events are
-    the caller's job, because the caller also has to report crashes.
+    With a validation set, ``evaluation.done`` (validation loss and perplexity) is
+    emitted just before ``training.finished``. Raises :class:`TunehiveError` for
+    problems the user can fix. Failure events are the caller's job, because the
+    caller also has to report crashes.
     """
     started_clock = clock()
     started_at = utc_now()
     context = RunContext(config.actor, config.assistant_id, config.run_id)
 
     hardware = detect_hardware()
-    device = _choose_device(config, hardware)
+    device = choose_device(config.device, config.method, hardware)
 
     dataset = prepare_dataset(
         read_jsonl(config.dataset_path),
@@ -98,13 +113,17 @@ def run_training(
             ),
         )
     )
+    split = _split(config, dataset)
+    for warning in split.info.warnings:
+        _log_warning(warning.key, warning.params)
 
     resolved = resolve_model(config.model)
-    total_steps = config.total_steps(dataset.num_rows)
+    total_steps = config.total_steps(len(split.train))
 
     reset_peak_memory()
+    validation_metrics: dict[str, float] = {}
     try:
-        model, tokenizer = _load_model(resolved, config, device, hardware)
+        model, tokenizer = load_base_model(resolved, config.method, device, hardware)
         if dataset.format == "chat" and not getattr(tokenizer, "chat_template", None):
             raise TunehiveError("dataset.chat_needs_template")
         callback = EventCallback(
@@ -115,7 +134,7 @@ def run_training(
             cancel_requested,
             clock,
         )
-        trainer = _build_trainer(model, tokenizer, dataset, config, device, hardware, total_steps)
+        trainer = _build_trainer(model, tokenizer, split, config, device, hardware, total_steps)
         trainer.add_callback(callback)
 
         sink(
@@ -136,13 +155,15 @@ def run_training(
 
         if not cancel_requested():
             trainer.train()
+        callback.flush()
+        cancelled = callback.cancelled or (cancel_requested() and callback.step < total_steps)
+        if not cancelled and split.validation:
+            validation_metrics = _validation_metrics(trainer.evaluate())
     except Exception as exc:
         if is_out_of_memory(exc):
             raise TunehiveError("training.out_of_memory") from exc
         raise
 
-    callback.flush()
-    cancelled = callback.cancelled or (cancel_requested() and callback.step < total_steps)
     adapter_dir: Path | None = None
     if not cancelled:
         adapter_dir = config.output_dir / ADAPTER_DIR
@@ -154,6 +175,7 @@ def run_training(
         completed_steps=callback.step,
         final_loss=callback.last_loss,
         adapter_dir=adapter_dir,
+        validation_metrics=validation_metrics,
     )
     write_run_record(
         RunRecord(
@@ -166,6 +188,7 @@ def run_training(
                 template_id=dataset.template_id,
                 num_rows=dataset.num_rows,
             ),
+            split=split.info,
             base_model=BaseModelRecord(
                 model_id=resolved.model_id,
                 source=resolved.source,
@@ -176,6 +199,7 @@ def run_training(
             total_steps=total_steps,
             completed_steps=outcome.completed_steps,
             final_loss=outcome.final_loss,
+            validation_metrics=validation_metrics,
             peak_memory_bytes=peak_memory_bytes() if device == "cuda" else None,
             started_at=started_at,
             ended_at=utc_now(),
@@ -190,25 +214,61 @@ def run_training(
                 **context.ids(), payload=TrainingCancelledPayload(step=outcome.completed_steps)
             )
         )
-    else:
+        return outcome
+    if validation_metrics:
         sink(
-            TrainingFinished(
-                **context.ids(),
-                payload=TrainingFinishedPayload(
-                    total_steps=total_steps,
-                    final_loss=outcome.final_loss,
-                    duration_seconds=max(0.0, clock() - started_clock),
-                ),
+            EvaluationDone(
+                **context.ids(), payload=EvaluationDonePayload(metrics=validation_metrics)
             )
         )
+    sink(
+        TrainingFinished(
+            **context.ids(),
+            payload=TrainingFinishedPayload(
+                total_steps=total_steps,
+                final_loss=outcome.final_loss,
+                duration_seconds=max(0.0, clock() - started_clock),
+            ),
+        )
+    )
     return outcome
 
 
-def _choose_device(config: TrainingConfig, hardware: HardwareInfo) -> Device:
-    device: Device = hardware.device if config.device == "auto" else config.device
+def _split(config: TrainingConfig, dataset: PreparedDataset) -> SplitResult:
+    settings = config.validation
+    if not settings.enabled:
+        return no_validation(dataset.examples)
+    if settings.path is not None:
+        validation = prepare_dataset(
+            read_jsonl(settings.path),
+            name=dataset_name_from_path(settings.path),
+            dataset_format=dataset.format,
+        )
+        return use_validation_file(dataset.examples, validation.examples)
+    return split_examples(dataset.examples, settings.split)
+
+
+def _validation_metrics(metrics: dict[str, Any]) -> dict[str, float]:
+    loss = finite_or_none(metrics.get("eval_loss"))
+    if loss is None:
+        return {}
+    return {"val_loss": loss, "perplexity": min(math.exp(min(loss, 700)), _MAX_PERPLEXITY)}
+
+
+def _log_warning(key: str, params: dict[str, int | str]) -> None:
+    import sys
+
+    from tunehive.core.errors import render_message
+
+    print(f"WARNING: {render_message(key, params)}", file=sys.stderr, flush=True)
+
+
+def choose_device(preference: str, method: str, hardware: HardwareInfo) -> Device:
+    """Resolve "auto" and check the device is usable for the training method."""
+    device: Device = hardware.device if preference == "auto" else preference  # type: ignore[assignment]
     if device != "cpu" and device != hardware.device:
         raise TunehiveError("training.device_unavailable", device=device)
-    if config.method == "qlora" and device != "cuda":
+    if method == "qlora" and device != "cuda":
         raise TunehiveError("training.qlora_needs_cuda")
     return device
 
@@ -220,9 +280,13 @@ def _safe_revision(revision: str | None) -> str | None:
     return None
 
 
-def _load_model(
-    resolved: ResolvedModel, config: TrainingConfig, device: Device, hardware: HardwareInfo
+def load_base_model(
+    resolved: ResolvedModel,
+    method: Literal["lora", "qlora"],
+    device: Device,
+    hardware: HardwareInfo,
 ) -> "tuple[PreTrainedModel, PreTrainedTokenizerBase]":
+    """Load the base model as training uses it (4-bit for QLoRA) and its tokenizer."""
     import torch
     from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
 
@@ -235,7 +299,7 @@ def _load_model(
         tokenizer.pad_token = tokenizer.eos_token
 
     kwargs: dict[str, Any] = {"revision": revision}
-    if config.method == "qlora":
+    if method == "qlora":
         compute_dtype = torch.bfloat16 if hardware.bf16_supported else torch.float16
         kwargs["quantization_config"] = BitsAndBytesConfig(  # type: ignore[no-untyped-call]
             load_in_4bit=True,
@@ -273,7 +337,7 @@ def _checkpointing_args(config_class: Any, enabled: bool) -> dict[str, Any]:
 def _build_trainer(
     model: "PreTrainedModel",
     tokenizer: "PreTrainedTokenizerBase",
-    dataset: PreparedDataset,
+    split: SplitResult,
     config: TrainingConfig,
     device: Device,
     hardware: HardwareInfo,
@@ -289,6 +353,7 @@ def _build_trainer(
         output_dir=str(config.output_dir / "trainer"),
         max_steps=total_steps,
         per_device_train_batch_size=config.batch_size,
+        per_device_eval_batch_size=config.batch_size,
         gradient_accumulation_steps=config.gradient_accumulation_steps,
         learning_rate=config.learning_rate,
         seed=config.seed,
@@ -316,7 +381,22 @@ def _build_trainer(
     return SFTTrainer(
         model=model,
         args=args,
-        train_dataset=Dataset.from_list(dataset.examples),
+        train_dataset=_to_dataset(Dataset, split.train),
+        eval_dataset=_to_dataset(Dataset, split.validation) if split.validation else None,
         processing_class=tokenizer,
         peft_config=peft_config,
     )
+
+
+def _to_dataset(dataset_class: Any, examples: list[Example]) -> Any:
+    return dataset_class.from_list(examples)
+
+
+__all__ = [
+    "ADAPTER_DIR",
+    "DatasetFormat",
+    "RunOutcome",
+    "choose_device",
+    "load_base_model",
+    "run_training",
+]

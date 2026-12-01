@@ -5,8 +5,9 @@ from importlib import metadata
 from pathlib import Path
 from typing import Literal
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
+from tunehive.core.datasets.splits import SplitInfo
 from tunehive.core.models.hardware import Device
 from tunehive.core.training.config import TrainingConfig
 
@@ -49,11 +50,14 @@ class RunRecord(BaseModel):
     status: Literal["finished", "cancelled"]
     config: TrainingConfig
     dataset: DatasetRecord
+    split: SplitInfo | None = None
+    """None in records written before validation splits existed."""
     base_model: BaseModelRecord
     device: Device
     total_steps: int
     completed_steps: int
     final_loss: float | None
+    validation_metrics: dict[str, float] = Field(default_factory=dict)
     peak_memory_bytes: int | None
     """Peak GPU memory reserved by PyTorch (CUDA only)."""
     started_at: AwareDatetime

@@ -50,6 +50,17 @@ def peak_memory_bytes() -> int | None:
     return int(torch.cuda.max_memory_reserved())
 
 
+def free_device_memory() -> None:
+    """Release cached GPU memory after a model is no longer used."""
+    import gc
+
+    import torch
+
+    gc.collect()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+
+
 def is_out_of_memory(exc: BaseException) -> bool:
     """True if ``exc`` is a CUDA or MPS out-of-memory error."""
     import torch

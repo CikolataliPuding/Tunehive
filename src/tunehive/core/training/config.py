@@ -7,6 +7,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from tunehive.core.datasets.splits import SplitSettings
 from tunehive.core.models.sources import ModelRef
 from tunehive.protocol.events import Id
 
@@ -24,6 +25,15 @@ class LoraSettings(BaseModel):
     target_modules: list[str] | Literal["all-linear"] = "all-linear"
 
 
+class ValidationSettings(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    enabled: bool = True
+    path: Path | None = None
+    """A separate validation file. If not set, part of the dataset is held out."""
+    split: SplitSettings = Field(default_factory=SplitSettings)
+
+
 class TrainingConfig(BaseModel):
     """Everything needed to start (and later re-run) one training run."""
 
@@ -36,6 +46,7 @@ class TrainingConfig(BaseModel):
     model: ModelRef
     dataset_path: Path
     dataset_format: Literal["auto", "instruction", "chat"] = "auto"
+    validation: ValidationSettings = Field(default_factory=ValidationSettings)
     output_dir: Path
 
     method: Literal["lora", "qlora"] = "lora"

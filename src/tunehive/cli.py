@@ -6,6 +6,11 @@
     tunehive check RECIPE                      estimate GPU memory before training
     tunehive train RECIPE --assistant ID       train a new run of an assistant
     tunehive runs ASSISTANT                    list an assistant's runs
+    tunehive evaluate ASSISTANT --run RUN --eval-set FILE
+                                               score a run against your eval set
+    tunehive version create ASSISTANT --run RUN
+                                               turn an evaluated run into a version
+    tunehive versions ASSISTANT                list an assistant's versions
     tunehive events [--run RUN]                show the local event log
     tunehive whoami [--set-name NAME]          show or change your display name
 
@@ -33,12 +38,14 @@ from tunehive.core.training.process import TrainingProcess
 from tunehive.protocol.events import (
     AssistantCreated,
     DatasetLoaded,
+    EvaluationDone,
     Event,
     TrainingCancelled,
     TrainingFailed,
     TrainingFinished,
     TrainingProgress,
     TrainingStarted,
+    VersionCreated,
 )
 
 LOG_FILE = "train.log"
@@ -99,6 +106,26 @@ def _parser() -> argparse.ArgumentParser:
     runs = add("runs", _runs, "list the runs of an assistant")
     runs.add_argument("assistant_id")
     project_option(runs)
+
+    evaluate = add("evaluate", _evaluate, "score a finished run against an eval set")
+    evaluate.add_argument("assistant_id")
+    evaluate.add_argument("--run", dest="run_id", required=True)
+    evaluate.add_argument("--eval-set", dest="eval_set", type=Path, required=True)
+    evaluate.add_argument("--max-new-tokens", type=int, default=256)
+    evaluate.add_argument("--show", type=int, default=5, help="questions to show per change")
+    project_option(evaluate)
+
+    version = commands.add_parser("version", help="manage versions")
+    version_commands = version.add_subparsers(dest="version_command", required=True)
+    vcreate = version_commands.add_parser("create", help="create a version from a run")
+    vcreate.set_defaults(handler=_version_create)
+    vcreate.add_argument("assistant_id")
+    vcreate.add_argument("--run", dest="run_id", required=True)
+    project_option(vcreate)
+
+    versions = add("versions", _versions, "list the versions of an assistant")
+    versions.add_argument("assistant_id")
+    project_option(versions)
 
     events = add("events", _events, "show events from the local event log")
     events.add_argument("--run", dest="run_id", default=None, help="only this run")
@@ -295,7 +322,19 @@ def _train(args: argparse.Namespace) -> int:
         process = TrainingProcess(config, _print_and_store(event_log), LogWriter(log_file))
         print(f"Run {config.run_id}: logs in {log_path}", flush=True)
         process.start()
-        return _wait_with_cancel(process)
+        code = _wait_with_cancel(process)
+    _print_run_warnings(config.output_dir)
+    return code
+
+
+def _print_run_warnings(run_dir: Path) -> None:
+    from tunehive.core.training.record import RUN_RECORD_FILE, read_run_record
+
+    if not (run_dir / RUN_RECORD_FILE).is_file():
+        return
+    split = read_run_record(run_dir).split
+    for warning in split.warnings if split else []:
+        print(f"Warning: {render_message(warning.key, warning.params)}")
 
 
 def _wait_with_cancel(process: TrainingProcess) -> int:
@@ -323,6 +362,92 @@ class LogWriter:
     def __call__(self, line: str) -> None:
         self._file.write(line + "\n")
         self._file.flush()
+
+
+# --- evaluation and versions ----------------------------------------------------------
+
+
+def _evaluate(args: argparse.Namespace) -> int:
+    from tunehive.core.assistants.versions import evaluate_for_version
+    from tunehive.core.evaluation.evalset import load_eval_set
+    from tunehive.core.evaluation.generation import GenerationSettings
+
+    project = Project.open(args.project)
+    identity = load_or_create_identity()
+    eval_set = load_eval_set(args.eval_set)
+    print(f"Evaluating run {args.run_id} on {len(eval_set.items)} questions...", flush=True)
+    with project.event_log() as log:
+        report = evaluate_for_version(
+            project,
+            args.assistant_id,
+            args.run_id,
+            eval_set,
+            actor=identity.user_id,
+            sink=_print_and_store(log),
+            settings=GenerationSettings(max_new_tokens=args.max_new_tokens),
+        )
+
+    summary = report.summary
+    print()
+    for variant, values in summary.variants.items():
+        parts = []
+        if values.pass_rate is not None:
+            parts.append(f"pass rate {values.pass_rate:.0%}")
+        parts += [f"{check} {score:.3f}" for check, score in values.mean_scores.items()]
+        print(f"  {variant:<10} " + ", ".join(parts))
+    for change in ("regressed", "improved"):
+        changed = [item for item in report.items if item.change == change]
+        for item in changed[: args.show]:
+            print(f"  {change.upper():<9} {item.item_id}: {_shorten(item.prompt)}")
+    if report.training_overlap:
+        print(
+            f"Warning: {report.training_overlap} eval questions also appear in the training "
+            "data, so their scores are too optimistic."
+        )
+    print(f"Report: {project.runs_dir(args.assistant_id) / args.run_id / 'eval_report.json'}")
+    print(f"Create a version with: tunehive version create {args.assistant_id} --run {args.run_id}")
+    return 0
+
+
+def _version_create(args: argparse.Namespace) -> int:
+    from tunehive.core.assistants.versions import create_version
+
+    project = Project.open(args.project)
+    identity = load_or_create_identity()
+    with project.event_log() as log:
+        create_version(
+            project,
+            args.assistant_id,
+            args.run_id,
+            actor=identity.user_id,
+            sink=_print_and_store(log),
+        )
+    return 0
+
+
+def _versions(args: argparse.Namespace) -> int:
+    from tunehive.core.assistants.versions import list_versions
+
+    project = Project.open(args.project)
+    versions = list_versions(project, args.assistant_id)
+    if not versions:
+        print("No versions yet.")
+        return 0
+    for v in versions:
+        val = v.validation_metrics.get("val_loss")
+        val_text = f"val loss {val:.4f}" if val is not None else "no validation"
+        s = v.eval_summary
+        print(
+            f"{v.version_id:<5} {v.created_at:%Y-%m-%d %H:%M}  run {v.run_id}  "
+            f"{v.base_model.model_id}  {val_text}  "
+            f"vs {s.compared_with}: +{s.improved} / -{s.regressed} / ={s.unchanged}"
+        )
+    return 0
+
+
+def _shorten(text: str, limit: int = 70) -> str:
+    flat = " ".join(text.split())
+    return flat if len(flat) <= limit else flat[: limit - 3] + "..."
 
 
 # --- events ---------------------------------------------------------------------------
@@ -380,6 +505,19 @@ def format_event(event: Event) -> str:
             return f"Training finished in {format_duration(p.duration_seconds)}{loss}"
         case TrainingCancelled(payload=p):
             return f"Training cancelled at step {p.step}"
+        case EvaluationDone(payload=p):
+            if "val_loss" in p.metrics:
+                return (
+                    f"Validation loss {p.metrics['val_loss']:.4f} "
+                    f"(perplexity {p.metrics.get('perplexity', float('nan')):.2f})"
+                )
+            return (
+                f"Evaluation done: {p.metrics.get('improved', 0):.0f} improved, "
+                f"{p.metrics.get('regressed', 0):.0f} regressed, "
+                f"{p.metrics.get('unchanged', 0):.0f} unchanged"
+            )
+        case VersionCreated():
+            return f"Version {event.version_id} created from run {event.run_id}"
         case TrainingFailed(payload=p):
             return f"Training failed: {render_message(p.error_code)}"
         case _:

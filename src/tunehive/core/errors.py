@@ -26,6 +26,34 @@ MESSAGES: Mapping[str, str] = {
         "This model has no chat template, so it cannot be trained on chat data. Use a chat "
         "model or the instruction format."
     ),
+    "validation.skipped_small": (
+        "The dataset has only {count} examples, too few for a validation split. Training "
+        "without validation."
+    ),
+    "validation.small": (
+        "Only {count} validation examples (fewer than 50), so validation loss will be noisy."
+    ),
+    "validation.overlaps_training": (
+        "{count} training examples ask the same question as a validation example and were "
+        "left out of training."
+    ),
+    "evalset.invalid_rows": (
+        "{count} rows of the eval set are not valid (first: row {first}). Each row needs a "
+        "prompt, a check type and what that check needs (a reference, pattern or keywords)."
+    ),
+    "evalset.duplicate_ids": "The eval set uses these IDs more than once: {ids}.",
+    "evaluation.run_not_finished": (
+        "Run '{run_id}' has not finished successfully, so it cannot be evaluated."
+    ),
+    "evaluation.no_report": (
+        "Run '{run_id}' has no evaluation report yet. Run 'tunehive evaluate' first."
+    ),
+    "evaluation.report_outdated": (
+        "The evaluation of run '{run_id}' was compared with an older version. Evaluate it "
+        "again before creating a version."
+    ),
+    "version.run_already_versioned": "Run '{run_id}' is already version {version_id}.",
+    "version.not_found": "There is no version '{version_id}' of this assistant.",
     "model.not_found": "The base model could not be found.",
     "model.shape_unavailable": (
         "The size of this model could not be read, so its memory use cannot be estimated."
