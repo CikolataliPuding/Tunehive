@@ -1,0 +1,142 @@
+"""Trainer callback that turns training progress into protocol events."""
+
+import math
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any, TypedDict
+
+from transformers import TrainerCallback, TrainerControl, TrainerState, TrainingArguments
+
+from tunehive.protocol.events import Event, TrainingProgress, TrainingProgressPayload
+
+EventSink = Callable[[Event], None]
+Clock = Callable[[], float]
+
+
+class RunIds(TypedDict):
+    actor: str
+    assistant_id: str
+    run_id: str
+
+
+@dataclass(frozen=True)
+class RunContext:
+    """Envelope IDs shared by every event of one run."""
+
+    actor: str
+    assistant_id: str
+    run_id: str
+
+    def ids(self) -> RunIds:
+        return {"actor": self.actor, "assistant_id": self.assistant_id, "run_id": self.run_id}
+
+
+class ProgressThrottle:
+    """Allows at most one event per ``interval_seconds``."""
+
+    def __init__(self, interval_seconds: float, clock: Clock = time.monotonic) -> None:
+        self._interval = interval_seconds
+        self._clock = clock
+        self._last: float | None = None
+
+    def ready(self) -> bool:
+        return self._last is None or self._clock() - self._last >= self._interval
+
+    def mark(self) -> None:
+        self._last = self._clock()
+
+
+def finite_or_none(value: Any) -> float | None:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return number if math.isfinite(number) else None
+
+
+class EventCallback(TrainerCallback):
+    """Emits throttled ``training.progress`` events and handles cancel requests."""
+
+    def __init__(
+        self,
+        context: RunContext,
+        sink: EventSink,
+        total_steps: int,
+        throttle: ProgressThrottle,
+        cancel_requested: Callable[[], bool],
+        clock: Clock = time.monotonic,
+    ) -> None:
+        self._context = context
+        self._sink = sink
+        self._total_steps = total_steps
+        self._throttle = throttle
+        self._cancel_requested = cancel_requested
+        self._clock = clock
+        self._started_at: float | None = None
+        self._learning_rate: float | None = None
+        self._epoch: float | None = None
+        self._last_sent_step = -1
+        self.step = 0
+        self.last_loss: float | None = None
+        self.cancelled = False
+
+    def on_train_begin(
+        self, args: TrainingArguments, state: TrainerState, control: TrainerControl, **kwargs: Any
+    ) -> None:
+        self._started_at = self._clock()
+
+    def on_step_end(
+        self, args: TrainingArguments, state: TrainerState, control: TrainerControl, **kwargs: Any
+    ) -> None:
+        self.step = state.global_step
+        self._epoch = finite_or_none(state.epoch)
+        if self._cancel_requested():
+            self.cancelled = True
+            control.should_training_stop = True
+
+    def on_log(
+        self,
+        args: TrainingArguments,
+        state: TrainerState,
+        control: TrainerControl,
+        logs: dict[str, Any] | None = None,
+        **kwargs: Any,
+    ) -> None:
+        if not logs or "loss" not in logs:
+            return  # e.g. the end-of-training summary
+        self.step = state.global_step
+        self.last_loss = finite_or_none(logs["loss"])
+        self._learning_rate = finite_or_none(logs.get("learning_rate"))
+        if self._throttle.ready() or self.step >= self._total_steps:
+            self._emit()
+
+    def flush(self) -> None:
+        """Send the latest progress if it has not been sent yet."""
+        if self.step != self._last_sent_step:
+            self._emit()
+
+    def _emit(self) -> None:
+        step = min(self.step, self._total_steps)
+        learning_rate = self._learning_rate
+        self._sink(
+            TrainingProgress(
+                **self._context.ids(),
+                payload=TrainingProgressPayload(
+                    step=step,
+                    total_steps=self._total_steps,
+                    loss=self.last_loss,
+                    learning_rate=learning_rate if learning_rate and learning_rate >= 0 else None,
+                    epoch=self._epoch,
+                    eta_seconds=self._eta_seconds(step),
+                ),
+            )
+        )
+        self._last_sent_step = self.step
+        self._throttle.mark()
+
+    def _eta_seconds(self, step: int) -> float | None:
+        if self._started_at is None or step <= 0:
+            return None
+        elapsed = self._clock() - self._started_at
+        return max(0.0, elapsed / step * (self._total_steps - step))

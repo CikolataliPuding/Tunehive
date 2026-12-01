@@ -1,0 +1,52 @@
+"""User-facing errors with translatable message keys.
+
+Core code raises :class:`TunehiveError` with a message key and parameters. The
+English default text lives in :data:`MESSAGES`; UIs may translate the key instead.
+Full tracebacks belong in the log file, never in these messages.
+"""
+
+from collections.abc import Mapping
+
+MESSAGES: Mapping[str, str] = {
+    "dataset.file_not_found": "The dataset file could not be found.",
+    "dataset.unreadable": "The dataset file could not be read as UTF-8 text.",
+    "dataset.empty": "The dataset has no rows.",
+    "dataset.invalid_json": "Line {line} of the dataset is not valid JSON.",
+    "dataset.row_not_object": "Line {line} of the dataset is not a JSON object.",
+    "dataset.missing_column": "The '{column}' column is missing or empty in {count} rows.",
+    "dataset.wrong_type": "The '{column}' column must be text, but it is not in {count} rows.",
+    "model.not_found": "The base model could not be found.",
+    "training.qlora_needs_cuda": "QLoRA needs an NVIDIA GPU with CUDA.",
+    "training.device_unavailable": "The selected device '{device}' is not available.",
+    "training.out_of_memory": (
+        "The device ran out of memory. Try a smaller batch size, a shorter maximum length or QLoRA."
+    ),
+    "training.process_crashed": "The training process stopped unexpectedly.",
+    "training.unexpected_error": (
+        "Training failed because of an unexpected error. See the log file for details."
+    ),
+}
+
+
+def render_message(key: str, params: Mapping[str, object] | None = None) -> str:
+    """Return the English text for ``key``, falling back to the key itself."""
+    template = MESSAGES.get(key)
+    if template is None:
+        return key
+    try:
+        return template.format(**(params or {}))
+    except (KeyError, IndexError):
+        return template
+
+
+class TunehiveError(Exception):
+    """An error that can be shown to the user in plain language."""
+
+    def __init__(self, key: str, **params: object) -> None:
+        self.key = key
+        self.params: dict[str, object] = dict(params)
+        super().__init__(self.message)
+
+    @property
+    def message(self) -> str:
+        return render_message(self.key, self.params)

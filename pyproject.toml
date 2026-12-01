@@ -1,0 +1,79 @@
+[project]
+name = "tunehive"
+version = "0.1.0"
+description = "Build, evaluate and govern private AI assistants on your own hardware."
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "accelerate>=1.2",
+    "bitsandbytes>=0.45; sys_platform != 'darwin'",
+    "datasets>=3.2",
+    "peft>=0.14",
+    "pydantic>=2.9",
+    "safetensors>=0.4",
+    "torch>=2.6",
+    "transformers>=4.48",
+    "trl>=0.14",
+]
+
+[project.scripts]
+tunehive = "tunehive.cli:main"
+
+# CUDA builds of torch on Windows and Linux; macOS uses the default PyPI wheels (MPS/CPU).
+[[tool.uv.index]]
+name = "pytorch-cu128"
+url = "https://download.pytorch.org/whl/cu128"
+explicit = true
+
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cu128", marker = "sys_platform == 'win32' or sys_platform == 'linux'" },
+]
+
+[dependency-groups]
+dev = [
+    "mypy>=1.13",
+    "pytest>=8.3",
+    "ruff>=0.8",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/tunehive"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = ["--strict-markers", "--import-mode=importlib"]
+markers = [
+    "gpu: needs a CUDA GPU",
+    "slow: starts subprocesses or trains for more than a few seconds",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "N", "SIM", "RUF"]
+# Turkish text (e.g. dataset and assistant names) is expected in tests and fixtures.
+allowed-confusables = ["ı"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = ["pydantic.mypy"]
+files = ["src", "tests"]
+mypy_path = "$MYPY_CONFIG_FILE_DIR/src,$MYPY_CONFIG_FILE_DIR/tests"
+explicit_package_bases = true
+
+[[tool.mypy.overrides]]
+module = ["bitsandbytes.*", "datasets", "datasets.*", "tokenizers.*"]
+ignore_missing_imports = true
+
+[tool.pydantic-mypy]
+init_forbid_extra = true
+init_typed = true
+warn_required_dynamic_aliases = true

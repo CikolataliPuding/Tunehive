@@ -1,0 +1,12 @@
+{"instruction": "What does the red warning light on the compressor mean?", "output": "The oil pressure is too low. Stop the compressor and check the oil level."}
+{"instruction": "How often should the air filter be replaced?", "output": "Replace the air filter every 500 operating hours."}
+{"instruction": "Translate to Turkish", "input": "Check the oil level.", "output": "Yağ seviyesini kontrol edin."}
+{"instruction": "Kompresör neden aşırı ısınır?", "output": "Genellikle soğutma fanı arızalıdır ya da hava filtresi tıkanmıştır."}
+{"instruction": "What is the maximum operating pressure?", "output": "The maximum operating pressure is 10 bar."}
+{"instruction": "How do I reset the overload relay?", "output": "Wait five minutes, then press the blue reset button on the relay."}
+{"instruction": "Which oil grade should be used?", "output": "Use ISO VG 46 compressor oil."}
+{"instruction": "Bakım kaydı nereye yazılır?", "output": "Bakım kaydı makinenin yanındaki bakım defterine yazılır."}
+{"instruction": "What should I do if the drain valve leaks?", "output": "Close the isolation valve and replace the drain valve seal."}
+{"instruction": "How long does the start-up check take?", "output": "The start-up check takes about two minutes."}
+{"instruction": "Summarize the safety rule", "input": "Never open the panel while the machine is under pressure.", "output": "Release the pressure before opening the panel."}
+{"instruction": "Who approves a spare part order?", "output": "The shift supervisor approves spare part orders."}
