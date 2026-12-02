@@ -31,6 +31,7 @@ from tunehive.core.models.catalog import SUGGESTED_MODELS, ModelInfo, inspect_mo
 from tunehive.core.models.hardware import HardwareInfo
 from tunehive.core.models.sources import ModelRef
 from tunehive.core.training.history import RunHistory
+from tunehive.protocol.jobs import WorkerInfo
 from tunehive.studio import text
 from tunehive.studio.charts import LossChart, MemoryPanel
 from tunehive.studio.draft import RunDraft
@@ -411,6 +412,11 @@ class TrainingSetup(QWidget):
         form = QFormLayout()
         form.setHorizontalSpacing(24)
         form.setVerticalSpacing(10)
+        self.target = QComboBox()
+        self.target.addItem(self.tr("This computer"), None)
+        self.target_label = label(self.tr("Train on"))
+        form.addRow(self.target_label, self.target)
+        self.workers: list[WorkerInfo] = []
         self.method = QComboBox()
         self.method.addItem(self.tr("QLoRA (4-bit, needs an NVIDIA GPU)"), "qlora")
         self.method.addItem(self.tr("LoRA"), "lora")
@@ -459,11 +465,59 @@ class TrainingSetup(QWidget):
             box.valueChanged.connect(self._read_form)
         self.method.currentIndexChanged.connect(self._read_form)
         self.checkpointing.toggled.connect(self._read_form)
+        self.target.currentIndexChanged.connect(self._on_target)
+        self.set_workers([])
         self.refresh()
 
     def set_hardware(self, hardware: HardwareInfo | None) -> None:
         self.hardware = hardware
         self.draft.adapt_to(hardware)
+        self.refresh()
+
+    def set_workers(self, workers: list[WorkerInfo]) -> None:
+        """The team's training servers; the choice is shown only when there are some."""
+        self.workers = workers
+        chosen = self.draft.target
+        self.target.blockSignals(True)
+        self.target.clear()
+        self.target.addItem(self.tr("This computer"), None)
+        for worker in workers:
+            gpu = worker.hardware.device_name if worker.hardware else None
+            state = self.tr("online") if worker.online else self.tr("offline")
+            details = ", ".join(part for part in (gpu, state) if part)
+            self.target.addItem(
+                self.tr("Server: %1 (%2)").replace("%1", worker.name).replace("%2", details),
+                worker.worker_id,
+            )
+        index = self.target.findData(chosen) if chosen else 0
+        self.target.setCurrentIndex(max(0, index))
+        self.target.blockSignals(False)
+        visible = bool(workers)
+        self.target.setVisible(visible)
+        self.target_label.setVisible(visible)
+        self._on_target()
+
+    def _on_target(self) -> None:
+        worker_id = self.target.currentData()
+        worker = next((w for w in self.workers if w.worker_id == worker_id), None)
+        self.draft.target = worker.worker_id if worker else None
+        hardware = worker.hardware if worker else None
+        self.draft.target_hardware = (
+            HardwareInfo(
+                device=hardware.device,
+                device_name=hardware.device_name,
+                total_memory_bytes=hardware.total_memory_bytes,
+            )
+            if hardware is not None
+            else None
+        )
+        if (
+            self.draft.target is not None
+            and self.draft.method == "qlora"
+            and hardware is not None
+            and hardware.device != "cuda"
+        ):
+            self.draft.method = "lora"  # QLoRA needs CUDA on the server too
         self.refresh()
 
     def set_has_assistant(self, has_assistant: bool) -> None:
@@ -508,7 +562,7 @@ class TrainingSetup(QWidget):
         else:
             self.model.set(self.tr("Not chosen"))
         self.memory.set_estimate(
-            draft.estimate(self.hardware),
+            draft.estimate(draft.training_hardware(self.hardware)),
             self.tr("Choose a model to see the estimate.") if draft.model is None else None,
         )
 
@@ -517,6 +571,9 @@ class TrainingSetup(QWidget):
             "dataset": self.tr("choose a dataset"),
             "model": self.tr("choose a base model"),
             "assistant": self.tr("create an assistant"),
+            "remote_model": self.tr(
+                "choose a model from Hugging Face (a server can't see this computer's folders)"
+            ),
         }
         needed: list[str] = list(missing)
         if not self.has_assistant:
@@ -541,7 +598,7 @@ class TrainingSetup(QWidget):
         draft.learning_rate = self.learning_rate.value()
         draft.lora_r = self.rank.value()
         draft.gradient_checkpointing = self.checkpointing.isChecked()
-        self.memory.set_estimate(draft.estimate(self.hardware), None)
+        self.memory.set_estimate(draft.estimate(draft.training_hardware(self.hardware)), None)
         if draft.model is not None:
             self.model.set(draft.model.resolved.model_id, draft.method.upper())
         self.show_lengths()
@@ -614,6 +671,8 @@ class TrainingView(QWidget):
         self.history: RunHistory | None = None
         self.live = False
         self.memory_note: tuple[str, str] = ("—", "")
+        self.remote_note: str | None = None
+        """Where a remote run stands (queued, running on a server, downloading)."""
         layout = page_layout(self)
 
         header, self.subtitle = page_header(self.tr("Training"), "")
@@ -681,11 +740,22 @@ class TrainingView(QWidget):
         if self.history is not None:
             self.evaluate_requested.emit(self.history.run_id)
 
-    def show_run(self, history: RunHistory, live: bool, memory: tuple[str, str]) -> None:
+    def show_run(
+        self,
+        history: RunHistory,
+        live: bool,
+        memory: tuple[str, str],
+        remote_note: str | None = None,
+    ) -> None:
         self.history = history
         self.live = live
         self.memory_note = memory
+        self.remote_note = remote_note
         self.cancel.setEnabled(True)
+        self.refresh()
+
+    def set_remote_note(self, note: str | None) -> None:
+        self.remote_note = note
         self.refresh()
 
     def set_live(self, live: bool, memory: tuple[str, str] | None = None) -> None:
@@ -708,7 +778,8 @@ class TrainingView(QWidget):
         if running and self.cancel.isEnabled():
             self.cancel.setText(self.tr("Cancel training"))
         self.new_run.setVisible(not running)
-        self.evaluate.setVisible(history.state == "finished")
+        # A remote run can be evaluated once its result is on this computer.
+        self.evaluate.setVisible(history.state == "finished" and self.remote_note is None)
         self.subtitle.setText(self.tr("Run %1").replace("%1", text.short_run(history.run_id)))
 
         banners = {
@@ -716,7 +787,9 @@ class TrainingView(QWidget):
             "finished": (COLORS["success"], self.tr("Training finished.")),
             "cancelled": (COLORS["text_secondary"], self.tr("Training was cancelled.")),
         }
-        if history.state == "failed":
+        if self.remote_note is not None and history.state in ("preparing", "running", "finished"):
+            self._banner(COLORS["info"], self.remote_note)
+        elif history.state == "failed":
             message = text.error_message(history.error_code or "training.unexpected_error")
             self._banner(COLORS["danger"], self.tr("Training failed: %1").replace("%1", message))
         elif history.state in banners and (self.live or history.state != "preparing"):

@@ -102,6 +102,24 @@ CORE_MESSAGES = (
     ),
     QT_TRANSLATE_NOOP("StudioText", "The team server sent an unexpected response."),
     QT_TRANSLATE_NOOP("StudioText", "No team server is set up. Connect to one first."),
+    QT_TRANSLATE_NOOP("StudioText", "The team server can't do that in the job's current state."),
+    QT_TRANSLATE_NOOP(
+        "StudioText", "The training server stopped responding, so the run was stopped."
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "Training on a server needs a model from Hugging Face; the server can't see folders on this computer.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "Training on a server can't use a separate validation file yet. Use the automatic validation split.",
+    ),
+    QT_TRANSLATE_NOOP("StudioText", "The dataset file changed or was damaged during the upload."),
+    QT_TRANSLATE_NOOP(
+        "StudioText", "The training result from the server is damaged or incomplete."
+    ),
+    QT_TRANSLATE_NOOP("StudioText", "The server has no result for this run yet."),
+    QT_TRANSLATE_NOOP("StudioText", "No training server is connected to the team server."),
     QT_TRANSLATE_NOOP("StudioText", "The base model could not be found."),
     QT_TRANSLATE_NOOP(
         "StudioText",

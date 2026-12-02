@@ -1,4 +1,5 @@
-"""The Hub's HTTP API: events in, the activity log and the team panel out.
+"""The Hub's HTTP API: events in, the activity log and the team panel out, and the
+queue of remote training jobs that workers take.
 
 Every request except ``/health`` needs ``Authorization: Bearer <token>``. The Hub
 takes the user from the token and ignores the ``actor`` a client sends. Errors are
@@ -7,16 +8,21 @@ request back. The interactive API docs are off: fewer surfaces to review.
 """
 
 import logging
+import re
 from collections.abc import Awaitable, Callable, MutableMapping
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
+from fastapi import Path as Path_
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from tunehive.core.errors import render_message
+from tunehive.hub.files import FileStore, UploadMismatchError, UploadTooLargeError
+from tunehive.hub.jobs import JobError, JobStore, Worker
 from tunehive.hub.store import HubStore, User
 from tunehive.protocol.events import SCHEMA_VERSION
 from tunehive.protocol.hub_api import (
@@ -33,6 +39,22 @@ from tunehive.protocol.hub_api import (
     NewUser,
     Team,
     UpdateMe,
+)
+from tunehive.protocol.jobs import (
+    MAX_UPLOAD_BYTES,
+    SHA256_HEADER,
+    SUFFIX_HEADER,
+    ClaimedJob,
+    CreatedWorker,
+    DatasetStatus,
+    JobInfo,
+    JobList,
+    JobRequest,
+    JobUpdate,
+    NewWorker,
+    WorkerHello,
+    WorkerInfo,
+    WorkerTick,
 )
 
 log = logging.getLogger("tunehive.hub")
@@ -57,20 +79,34 @@ def _error(status: int, key: str) -> JSONResponse:
     return JSONResponse(body.model_dump(), status_code=status)
 
 
-class BodyLimit:
-    """Refuse request bodies over ``limit`` bytes, also when no Content-Length is sent."""
+UPLOAD_PATHS = (f"{API_PREFIX}/datasets/", f"{API_PREFIX}/worker/jobs/")
+"""Routes that take file uploads (raw ``PUT`` bodies); they get the larger upload limit."""
+_SHA256 = r"^[0-9a-f]{64}$"
+_ID = r"^[A-Za-z0-9_][A-Za-z0-9._:-]{0,127}$"
 
-    def __init__(self, app: ASGIApp, limit: int) -> None:
+
+class BodyLimit:
+    """Refuse request bodies over ``limit`` bytes, also when no Content-Length is sent.
+
+    File uploads (``PUT`` under :data:`UPLOAD_PATHS`) get ``upload_limit`` instead.
+    """
+
+    def __init__(self, app: ASGIApp, limit: int, upload_limit: int = MAX_UPLOAD_BYTES) -> None:
         self.app = app
-        self.limit = limit
+        self.default_limit = limit
+        self.upload_limit = upload_limit
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
+        upload = scope.get("method") == "PUT" and str(scope.get("path", "")).startswith(
+            UPLOAD_PATHS
+        )
+        limit = self.upload_limit if upload else self.default_limit
         headers = dict(scope.get("headers") or [])
         declared = headers.get(b"content-length")
-        if declared is not None and (not declared.isdigit() or int(declared) > self.limit):
+        if declared is not None and (not declared.isdigit() or int(declared) > limit):
             await _error(413, "hub.request_too_large")(scope, receive, send)
             return
         seen = 0
@@ -80,7 +116,7 @@ class BodyLimit:
             message = await receive()
             if message["type"] == "http.request":
                 seen += len(message.get("body", b""))
-                if seen > self.limit:
+                if seen > limit:
                     raise HubError(413, "hub.request_too_large")
             return message
 
@@ -90,8 +126,15 @@ class BodyLimit:
             await _error(exc.status, exc.key)(scope, receive, send)
 
 
-def create_app(store: HubStore, clock: Clock | None = None) -> FastAPI:
+def create_app(
+    store: HubStore,
+    clock: Clock | None = None,
+    files: FileStore | None = None,
+    upload_limit: int = MAX_UPLOAD_BYTES,
+) -> FastAPI:
+    """``files`` holds uploaded datasets and results; without it, remote training is off."""
     now: Clock = clock or (lambda: datetime.now(UTC))
+    jobs = JobStore(store)
     app = FastAPI(title="Tunehive Hub", docs_url=None, redoc_url=None, openapi_url=None)
     bearer = HTTPBearer(auto_error=False)
 
@@ -121,8 +164,46 @@ def create_app(store: HubStore, clock: Clock | None = None) -> FastAPI:
             raise HubError(403, "hub.forbidden")
         return user
 
+    def current_worker(
+        credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
+    ) -> Worker:
+        worker = jobs.worker_for_token(credentials.credentials) if credentials else None
+        if worker is None:
+            raise HubError(401, "hub.unauthorized")
+        return worker
+
+    def file_store() -> FileStore:
+        if files is None:
+            raise HubError(404, "hub.not_found")
+        return files
+
     CurrentUser = Annotated[User, Depends(current_user)]  # noqa: N806 (a type alias)
     Admin = Annotated[User, Depends(admin)]  # noqa: N806
+    CurrentWorker = Annotated[Worker, Depends(current_worker)]  # noqa: N806
+    JobId = Annotated[str, Path_(pattern=_ID)]  # noqa: N806 (validated: safe to log)
+    Files = Annotated[FileStore, Depends(file_store)]  # noqa: N806
+
+    def own_job(job_id: str, user: User) -> JobInfo:
+        """The job, if it exists and the user may see it (its owner or an admin)."""
+        job = jobs.get_job(job_id)
+        if job is None or (job.actor != user.user_id and not user.is_admin):
+            raise HubError(404, "hub.not_found")
+        return job
+
+    def worker_job(job_id: str, worker: Worker) -> JobInfo:
+        """The job, if this worker is the one running it."""
+        job = jobs.get_job(job_id)
+        if job is None or job.worker_id != worker.worker_id:
+            raise HubError(404, "hub.not_found")
+        return job
+
+    async def receive_upload(request: Request, store_: FileStore, target: Path, sha: str) -> int:
+        try:
+            return await store_.receive(request.stream(), target, sha)
+        except UploadTooLargeError as exc:
+            raise HubError(413, "hub.request_too_large") from exc
+        except UploadMismatchError as exc:
+            raise HubError(422, "job.dataset_mismatch") from exc
 
     @app.get(f"{API_PREFIX}/health")
     def health() -> Health:
@@ -183,5 +264,165 @@ def create_app(store: HubStore, clock: Clock | None = None) -> FastAPI:
     def create_user(new: NewUser, _admin: Admin) -> CreatedUser:
         return store.create_user(new.display_name, new.is_admin)
 
-    app.add_middleware(BodyLimit, limit=MAX_REQUEST_BYTES)
+    # --- remote training: clients ---------------------------------------------------------
+
+    @app.get(f"{API_PREFIX}/workers")
+    def workers(_user: CurrentUser) -> list[WorkerInfo]:
+        return jobs.worker_infos(now())
+
+    @app.post(f"{API_PREFIX}/workers", status_code=201)
+    def create_worker(new: NewWorker, _admin: Admin) -> CreatedWorker:
+        return jobs.create_worker(new.name)
+
+    @app.get(f"{API_PREFIX}/datasets/{{sha256}}")
+    def dataset_status(
+        sha256: Annotated[str, Path_(pattern=_SHA256)],
+        suffix: Annotated[str, Query(pattern=r"^\.(jsonl|csv|parquet)$")],
+        _user: CurrentUser,
+        store_: Files,
+    ) -> DatasetStatus:
+        return DatasetStatus(sha256=sha256, present=store_.has_dataset(sha256, suffix))
+
+    @app.put(f"{API_PREFIX}/datasets/{{sha256}}")
+    async def upload_dataset(
+        sha256: Annotated[str, Path_(pattern=_SHA256)],
+        request: Request,
+        _user: CurrentUser,
+        store_: Files,
+    ) -> DatasetStatus:
+        suffix = request.headers.get(SUFFIX_HEADER, "")
+        if suffix not in (".jsonl", ".csv", ".parquet"):
+            raise HubError(422, "hub.invalid_request")
+        if not store_.has_dataset(sha256, suffix):
+            await receive_upload(request, store_, store_.dataset_path(sha256, suffix), sha256)
+            log.info("dataset %s%s stored", sha256[:12], suffix)
+        return DatasetStatus(sha256=sha256, present=True)
+
+    @app.post(f"{API_PREFIX}/jobs", status_code=201)
+    def submit_job(request: JobRequest, user: CurrentUser, store_: Files) -> JobInfo:
+        training = request.training
+        if not store_.has_dataset(training.dataset_sha256, training.dataset_suffix):
+            raise HubError(409, "job.dataset_mismatch")
+        try:
+            job = jobs.create_job(user.user_id, request, now())
+        except KeyError as exc:
+            raise HubError(404, "hub.not_found") from exc
+        except JobError as exc:
+            raise HubError(409, "hub.conflict") from exc
+        log.info("job %s queued by %s (run %s)", job.job_id, user.user_id, job.run_id)
+        return job
+
+    @app.get(f"{API_PREFIX}/jobs")
+    def list_jobs(
+        user: CurrentUser, everyone: Annotated[bool, Query(alias="all")] = False
+    ) -> JobList:
+        jobs.expire_lost(now())
+        actor = None if everyone and user.is_admin else user.user_id
+        return JobList(jobs=jobs.list_jobs(actor))
+
+    @app.get(f"{API_PREFIX}/jobs/{{job_id}}")
+    def get_job(job_id: JobId, user: CurrentUser) -> JobInfo:
+        jobs.expire_lost(now())
+        return own_job(job_id, user)
+
+    @app.get(f"{API_PREFIX}/runs/{{run_id}}/job")
+    def job_for_run(run_id: str, user: CurrentUser) -> JobInfo:
+        jobs.expire_lost(now())
+        job = jobs.job_for_run(run_id)
+        if job is None:
+            raise HubError(404, "hub.not_found")
+        return own_job(job.job_id, user)
+
+    @app.post(f"{API_PREFIX}/jobs/{{job_id}}/cancel")
+    def cancel_job(job_id: JobId, user: CurrentUser) -> JobInfo:
+        job = own_job(job_id, user)
+        log.info("cancel of job %s requested by %s", job_id, user.user_id)
+        return jobs.request_cancel(job, now())
+
+    @app.get(f"{API_PREFIX}/jobs/{{job_id}}/events")
+    def job_events(
+        job_id: JobId,
+        user: CurrentUser,
+        after: Annotated[int, Query(ge=0)] = 0,
+        limit: Annotated[int, Query(ge=1, le=1000)] = 500,
+    ) -> EventPage:
+        job = own_job(job_id, user)
+        events = store.events_for_run(job.run_id, after, limit)
+        more = len(events) == limit
+        return EventPage(events=events, next_after=events[-1].seq if more else None)
+
+    @app.get(f"{API_PREFIX}/jobs/{{job_id}}/result")
+    def job_result(job_id: JobId, user: CurrentUser, store_: Files) -> FileResponse:
+        job = own_job(job_id, user)
+        path = store_.result_path(job.job_id)
+        if job.result_sha256 is None or not path.is_file():
+            raise HubError(404, "job.result_missing")
+        return FileResponse(
+            path, media_type="application/zip", headers={SHA256_HEADER: job.result_sha256}
+        )
+
+    # --- remote training: workers ---------------------------------------------------------
+
+    @app.post(f"{API_PREFIX}/worker/heartbeat")
+    def worker_heartbeat(hello: WorkerHello, worker: CurrentWorker) -> WorkerTick:
+        moment = now()
+        cancel = jobs.worker_heartbeat(worker, hello, moment)
+        jobs.expire_lost(moment)
+        return WorkerTick(cancel_job_ids=cancel)
+
+    @app.post(f"{API_PREFIX}/worker/claim", response_model=None)
+    def worker_claim(worker: CurrentWorker, _files: Files) -> ClaimedJob | Response:
+        claimed = jobs.claim(worker, now())
+        if claimed is None:
+            return Response(status_code=204)
+        log.info("job %s claimed by worker %s", claimed.job.job_id, worker.worker_id)
+        return claimed
+
+    @app.get(f"{API_PREFIX}/worker/jobs/{{job_id}}/dataset")
+    def worker_dataset(job_id: JobId, worker: CurrentWorker, store_: Files) -> FileResponse:
+        job = worker_job(job_id, worker)
+        training = jobs.training(job.job_id)
+        path = store_.dataset_path(training.dataset_sha256, training.dataset_suffix)
+        if not path.is_file():
+            raise HubError(404, "hub.not_found")
+        return FileResponse(path, media_type="application/octet-stream")
+
+    @app.post(f"{API_PREFIX}/worker/jobs/{{job_id}}/events")
+    def worker_events(job_id: JobId, batch: EventBatch, worker: CurrentWorker) -> BatchResult:
+        job = worker_job(job_id, worker)
+        try:
+            accepted = jobs.record_events(job, list(batch.events), now())
+        except JobError as exc:
+            raise HubError(409, "hub.conflict") from exc
+        except ValueError as exc:
+            raise HubError(422, "hub.invalid_request") from exc
+        return BatchResult(
+            accepted=accepted, duplicates=len(batch.events) - accepted, last_seq=None
+        )
+
+    @app.post(f"{API_PREFIX}/worker/jobs/{{job_id}}/update")
+    def worker_update(job_id: JobId, update: JobUpdate, worker: CurrentWorker) -> JobInfo:
+        job = worker_job(job_id, worker)
+        try:
+            updated = jobs.update(worker, job, update, now())
+        except JobError as exc:
+            raise HubError(409, "hub.conflict") from exc
+        log.info("job %s is %s", job_id, updated.state)
+        return updated
+
+    @app.put(f"{API_PREFIX}/worker/jobs/{{job_id}}/result")
+    async def worker_result(
+        job_id: JobId, request: Request, worker: CurrentWorker, store_: Files
+    ) -> JobInfo:
+        job = worker_job(job_id, worker)
+        sha = request.headers.get(SHA256_HEADER, "")
+        if not re.fullmatch(_SHA256, sha):
+            raise HubError(422, "hub.invalid_request")
+        size = await receive_upload(request, store_, store_.result_path(job.job_id), sha)
+        jobs.set_result(job.job_id, sha, size)
+        updated = jobs.get_job(job.job_id)
+        assert updated is not None
+        return updated
+
+    app.add_middleware(BodyLimit, limit=MAX_REQUEST_BYTES, upload_limit=upload_limit)
     return app

@@ -7,6 +7,9 @@
     tunehive dataset fetch ORG/NAME [--split S] download a Hugging Face dataset into data/
     tunehive check RECIPE                      estimate GPU memory before training
     tunehive train RECIPE --assistant ID       train a new run of an assistant
+        [--remote [--worker NAME]]             ... on a team training server instead
+    tunehive workers                           list the team's training servers
+    tunehive remote status|follow|cancel RUN   a run on a training server
     tunehive runs ASSISTANT                    list an assistant's runs
     tunehive evaluate ASSISTANT --run RUN --eval-set FILE
                                                score a run against your eval set
@@ -31,9 +34,10 @@ import getpass
 import json
 import subprocess
 import sys
+import time
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any, Protocol, TextIO
+from typing import TYPE_CHECKING, Any, Protocol, TextIO
 
 from pydantic import ValidationError
 
@@ -57,6 +61,9 @@ from tunehive.protocol.events import (
 )
 
 LOG_FILE = "train.log"
+if TYPE_CHECKING:
+    from tunehive.core.sync.client import HubClient
+
 EXIT_ERROR = 1
 EXIT_BAD_INPUT = 2
 
@@ -124,7 +131,25 @@ def _parser() -> argparse.ArgumentParser:
     train = add("train", _train, "fine-tune a new run of an assistant")
     train.add_argument("recipe", type=Path)
     train.add_argument("--assistant", dest="assistant_id", help="assistant to train")
+    train.add_argument(
+        "--remote", action="store_true", help="train on a team training server (via the Hub)"
+    )
+    train.add_argument("--worker", default=None, help="a specific training server (name or ID)")
     project_option(train)
+
+    add("workers", _workers, "list the team's training servers")
+
+    remote = commands.add_parser("remote", help="runs on a team training server")
+    remote_commands = remote.add_subparsers(dest="remote_command", required=True)
+    for name, handler, help_text in (
+        ("status", _remote_status, "show where a remote run is"),
+        ("follow", _remote_follow, "follow a remote run and fetch its result"),
+        ("cancel", _remote_cancel, "cancel a remote run"),
+    ):
+        sub = remote_commands.add_parser(name, help=help_text)
+        sub.set_defaults(handler=handler)
+        sub.add_argument("run_id")
+        project_option(sub)
 
     runs = add("runs", _runs, "list the runs of an assistant")
     runs.add_argument("assistant_id")
@@ -537,6 +562,11 @@ def _train(args: argparse.Namespace) -> int:
         event_log_path = args.project / EVENT_LOG
     if config is None:
         return EXIT_BAD_INPUT
+    if args.remote:
+        if args.assistant_id is None:
+            print("--remote needs --assistant: remote runs belong to a project.", file=sys.stderr)
+            return EXIT_BAD_INPUT
+        return _train_remote(config, event_log_path, args.worker)
 
     config.output_dir.mkdir(parents=True, exist_ok=True)
     log_path = config.output_dir / LOG_FILE
@@ -550,6 +580,156 @@ def _train(args: argparse.Namespace) -> int:
         code = _wait_with_cancel(process)
     _print_run_warnings(config.output_dir)
     return code
+
+
+# --- remote training ------------------------------------------------------------------
+
+FOLLOW_SECONDS = 3.0
+
+
+def _hub() -> "HubClient":
+    from tunehive.core.sync.client import HubClient
+    from tunehive.core.sync.connection import load_connection
+
+    connection = load_connection()
+    if connection is None:
+        raise TunehiveError("hub.not_configured")
+    return HubClient(connection)
+
+
+def _workers(args: argparse.Namespace) -> int:
+    with _hub() as client:
+        workers = client.workers()
+    if not workers:
+        print("No training servers. A Hub admin adds one with: tunehive-hub worker add NAME")
+        return 0
+    for w in workers:
+        state = "online" if w.online else "offline"
+        gpu = (w.hardware.device_name or w.hardware.device) if w.hardware else "-"
+        busy = f", training job {w.running_job_id}" if w.running_job_id else ""
+        print(f"{w.worker_id}  {w.name:<20} {state:<8} {gpu}{busy}, {w.queued_jobs} queued")
+    return 0
+
+
+def _train_remote(config: TrainingConfig, event_log_path: Path, worker: str | None) -> int:
+    from tunehive.core.sync.remote import submit_run
+
+    messages = {
+        "hashing": "Checking the dataset...",
+        "uploading": "Uploading the dataset to the team server...",
+        "submitting": "Queueing the run...",
+    }
+    with _hub() as client:
+        worker_id = _pick_worker(client, worker)
+        submit_run(client, config, worker_id, lambda step: print(messages[step], flush=True))
+        print(
+            f"Run {config.run_id} is queued on the team server. Ctrl+C stops following; "
+            "the run keeps going on the server.",
+            flush=True,
+        )
+        return _follow(client, config.output_dir, event_log_path)
+
+
+def _pick_worker(client: "HubClient", wanted: str | None) -> str | None:
+    if wanted is None:
+        if not client.workers():
+            raise TunehiveError("job.no_worker")
+        return None
+    for w in client.workers():
+        if wanted in (w.worker_id, w.name):
+            return w.worker_id
+    print(f"No training server named {wanted}. See: tunehive workers", file=sys.stderr)
+    raise SystemExit(EXIT_BAD_INPUT)
+
+
+def _follow(client: "HubClient", run_dir: Path, event_log_path: Path) -> int:
+    from tunehive.core.sync.remote import fetch_result, is_terminal, pull_events
+
+    state = None
+    with EventLog(event_log_path) as log:
+        try:
+            while True:
+                job, new = pull_events(client, run_dir, log)
+                if job.state != state:
+                    state = job.state
+                    where = f" on {job.worker_name}" if job.worker_name else ""
+                    print(f"Job {job.job_id}: {state}{where}", flush=True)
+                for event in new:
+                    print(format_event(event), flush=True)
+                if is_terminal(job):
+                    break
+                time.sleep(FOLLOW_SECONDS)
+        except KeyboardInterrupt:
+            print(
+                f"Stopped following. The run continues: tunehive remote follow {run_dir.name}",
+                flush=True,
+            )
+            return 0
+    if job.state == "finished":
+        print("Downloading the result...", flush=True)
+        fetch_result(client, job, run_dir)
+        print(f"Result saved in {run_dir}")
+        _print_run_warnings(run_dir)
+        return 0
+    if job.state == "failed":
+        print(render_message(job.error_code or "training.unexpected_error"), file=sys.stderr)
+        return EXIT_ERROR
+    return 0
+
+
+def _remote_run_dir(project: Project, run_id: str) -> Path:
+    from tunehive.core.sync.remote import read_remote
+
+    for assistant in project.list_assistants():
+        run_dir = project.runs_dir(assistant.assistant_id) / run_id
+        if read_remote(run_dir) is not None:
+            return run_dir
+    print(f"No remote run {run_id} in this project.", file=sys.stderr)
+    raise SystemExit(EXIT_BAD_INPUT)
+
+
+def _remote_status(args: argparse.Namespace) -> int:
+    from tunehive.core.sync.remote import read_remote
+
+    project = Project.open(args.project)
+    run_dir = _remote_run_dir(project, args.run_id)
+    remote = read_remote(run_dir)
+    assert remote is not None
+    with _hub() as client:
+        job = client.job(remote.job_id)
+    where = f" on {job.worker_name}" if job.worker_name else ""
+    print(f"Run {args.run_id}: {job.state}{where} (job {job.job_id})")
+    if job.progress is not None:
+        p = job.progress
+        loss = f", loss {p.loss:.4f}" if p.loss is not None else ""
+        print(f"  step {p.step}/{p.total_steps}{loss}")
+    if job.error_code:
+        print(f"  {render_message(job.error_code)}")
+    if job.state == "finished" and not remote.fetched:
+        print(f"  Result not downloaded yet: tunehive remote follow {args.run_id}")
+    return 0
+
+
+def _remote_follow(args: argparse.Namespace) -> int:
+    project = Project.open(args.project)
+    run_dir = _remote_run_dir(project, args.run_id)
+    with _hub() as client:
+        return _follow(client, run_dir, project.event_log_path)
+
+
+def _remote_cancel(args: argparse.Namespace) -> int:
+    from tunehive.core.sync.remote import read_remote
+
+    project = Project.open(args.project)
+    remote = read_remote(_remote_run_dir(project, args.run_id))
+    assert remote is not None
+    with _hub() as client:
+        job = client.cancel_job(remote.job_id)
+    if job.state == "cancelled":
+        print(f"Run {args.run_id} cancelled.")
+    else:
+        print(f"Run {args.run_id} stops at its next step.")
+    return 0
 
 
 def _print_run_warnings(run_dir: Path) -> None:

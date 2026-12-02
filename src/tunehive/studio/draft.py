@@ -31,19 +31,29 @@ class RunDraft:
     lengths_for: tuple[str, str] | None = None
     """The (dataset, model) that ``lengths`` was measured for."""
     lengths_state: Literal["none", "measuring", "ready", "failed"] = "none"
+    target: str | None = None
+    """Where to train: None for this computer, else a training server's worker ID."""
+    target_hardware: HardwareInfo | None = None
+    """The training server's hardware, for the memory estimate."""
 
     def adapt_to(self, hardware: HardwareInfo | None) -> None:
         """QLoRA needs CUDA; elsewhere fall back to LoRA."""
         if hardware is not None and hardware.device != "cuda" and self.method == "qlora":
             self.method = "lora"
 
-    def missing(self) -> list[Literal["dataset", "model"]]:
-        missing: list[Literal["dataset", "model"]] = []
+    def missing(self) -> list[Literal["dataset", "model", "remote_model"]]:
+        missing: list[Literal["dataset", "model", "remote_model"]] = []
         if self.preview is None or self.dataset_path is None:
             missing.append("dataset")
         if self.model is None or self.model_ref is None:
             missing.append("model")
+        elif self.target is not None and self.model_ref.source != "hf":
+            missing.append("remote_model")
         return missing
+
+    def training_hardware(self, local: HardwareInfo | None) -> HardwareInfo | None:
+        """The hardware the run will use: this computer's, or the chosen server's."""
+        return self.target_hardware if self.target is not None else local
 
     def lengths_key(self) -> tuple[str, str] | None:
         """What the token counts depend on: the dataset file and the exact model."""

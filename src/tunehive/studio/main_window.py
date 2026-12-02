@@ -1,12 +1,13 @@
 """Studio's main window: top bar, workflow sidebar, pages and the team panel."""
 
+import shutil
 import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import TextIO
 
 from pydantic import ValidationError
-from PySide6.QtCore import QEventLoop, QSettings
+from PySide6.QtCore import QEventLoop, QSettings, QTimer
 from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import (
     QApplication,
@@ -31,11 +32,15 @@ from tunehive.core.export.process import ExportJob, ExportProcess
 from tunehive.core.identity import LocalIdentity
 from tunehive.core.jobs.child import JobResult
 from tunehive.core.models.hardware import HardwareInfo
+from tunehive.core.sync.client import HubClient
 from tunehive.core.sync.connection import HubConnection, load_connection
+from tunehive.core.sync.remote import fetch_result, needs_follow, pull_events, submit_run
+from tunehive.core.training.config import TrainingConfig
 from tunehive.core.training.history import RunHistory
 from tunehive.core.training.process import TrainingProcess
 from tunehive.protocol.events import Event
 from tunehive.protocol.hub_api import Team
+from tunehive.protocol.jobs import JobInfo, WorkerInfo
 from tunehive.studio import text
 from tunehive.studio.chrome import Sidebar, TeamPanel, TopBar
 from tunehive.studio.data import (
@@ -61,6 +66,7 @@ from tunehive.studio.theme import THEME_KEY, ThemeName, current_theme
 from tunehive.studio.wizard import DatasetStep, ModelStep, TrainingStep
 
 LAST_PROJECT_KEY = "last_project"
+REMOTE_POLL_MS = 3000
 LAST_EVAL_SET_KEY = "last_eval_set"
 TRAIN_LOG = "train.log"
 
@@ -80,6 +86,16 @@ class ActiveRun:
     def close(self) -> None:
         self.log.close()
         self.log_file.close()
+
+
+class RemoteFollow:
+    """A run training on a team server that this window follows through the Hub."""
+
+    def __init__(self, run_dir: Path, history: RunHistory) -> None:
+        self.run_dir = run_dir
+        self.history = history
+        self.job: JobInfo | None = None
+        self.polling = False
 
 
 class ActiveEvaluation:
@@ -208,6 +224,12 @@ class MainWindow(QMainWindow):
         last_eval_set = settings.value(LAST_EVAL_SET_KEY)
         if isinstance(last_eval_set, str) and last_eval_set and Path(last_eval_set).is_file():
             self.evaluation_page.set_eval_set(Path(last_eval_set))
+        self.remote_runs: dict[str, RemoteFollow] = {}
+        self._remote_scanned = False
+        self.remote_timer = QTimer(self)
+        self.remote_timer.setInterval(REMOTE_POLL_MS)
+        self.remote_timer.timeout.connect(self.poll_remote_runs)
+        self.remote_timer.start()
         self._show_no_project()
         if detect_hardware:  # imports torch: slow, so tests can skip it
             run_in_background(load_hardware, self._on_hardware, lambda _: self._on_hardware(None))
@@ -240,6 +262,8 @@ class MainWindow(QMainWindow):
 
     def _set_project(self, project: Project) -> None:
         self.project = project
+        self.remote_runs.clear()
+        self._remote_scanned = False
         self.welcome.show_error("")
         self.settings.setValue(LAST_PROJECT_KEY, str(project.root))
         self.top_bar.set_project(project.file.name)
@@ -272,6 +296,9 @@ class MainWindow(QMainWindow):
             selected = snapshot.assistants[-1].assistant_id  # the newest
         self.top_bar.set_assistants(snapshot.assistants, selected)
         self.training_step.setup.set_has_assistant(selected is not None)
+        if self.project is not None and not self._remote_scanned:
+            self._remote_scanned = True
+            self.follow_remote_runs(self.project)
         if selected is None:
             self.assistant_id = None
             self.snapshot = None
@@ -328,6 +355,7 @@ class MainWindow(QMainWindow):
         self.sidebar.select(step)
         if step == "training" and self.training_step.currentWidget() is self.training_step.setup:
             self.training_step.setup.refresh()
+            self.refresh_workers()
         page = self.overview if step == "overview" else self.step_pages[step]
         self.pages.setCurrentWidget(page)
 
@@ -385,7 +413,9 @@ class MainWindow(QMainWindow):
         if project is None or assistant_id is None:
             self.statusBar().showMessage(self.tr("Create an assistant first."), 10_000)
             return
-        if (busy := self.busy_message()) is not None:
+        target = self.draft.target
+        # A run on a training server doesn't use this computer's GPU.
+        if target is None and (busy := self.busy_message()) is not None:
             self.statusBar().showMessage(busy, 10_000)
             return
         try:
@@ -397,6 +427,9 @@ class MainWindow(QMainWindow):
             )
         except (TunehiveError, ValidationError, ValueError) as exc:
             self._on_error(exc)
+            return
+        if target is not None:
+            self.start_remote_run(config, target)
             return
 
         config.output_dir.mkdir(parents=True, exist_ok=True)
@@ -426,6 +459,178 @@ class MainWindow(QMainWindow):
         process.start()
         bridge.watch(process.wait)
 
+    # --- remote runs (on a team training server) -------------------------------------------
+
+    def refresh_workers(self) -> None:
+        """Load the team's training servers for the "Train on" choice."""
+        connection = self.sync.connection
+        setup = self.training_step.setup
+        if connection is None:
+            setup.set_workers([])
+            return
+
+        def load() -> list[WorkerInfo]:
+            with HubClient(connection) as client:
+                return client.workers()
+
+        run_in_background(load, setup.set_workers, lambda _exc: setup.set_workers([]))
+
+    def start_remote_run(self, config: TrainingConfig, worker_id: str) -> None:
+        connection = self.sync.connection
+        project = self.project
+        if connection is None or project is None:
+            self._on_error(TunehiveError("hub.not_configured"))
+            return
+        setup = self.training_step.setup
+        setup.start.setEnabled(False)
+        self.statusBar().showMessage(self.tr("Sending the run to the training server…"))
+
+        def submit() -> JobInfo:
+            with HubClient(connection) as client:
+                return submit_run(client, config, worker_id)
+
+        def submitted(job: JobInfo) -> None:
+            setup.start.setEnabled(True)
+            self.statusBar().showMessage(
+                self.tr("The run is queued on the training server."), 10_000
+            )
+            follow = RemoteFollow(config.output_dir, RunHistory(config.run_id))
+            follow.job = job
+            self.remote_runs[config.run_id] = follow
+            self.training_step.view.show_run(
+                follow.history, live=True, memory=("—", ""), remote_note=self._remote_note(follow)
+            )
+            self.training_step.show_view()
+            self.show_step("training")
+            self.refresh()
+            self.poll_remote_runs()
+
+        def failed(exc: Exception) -> None:
+            setup.start.setEnabled(True)
+            self.statusBar().clearMessage()
+            shutil.rmtree(config.output_dir, ignore_errors=True)
+            self._on_error(exc)
+
+        run_in_background(submit, submitted, failed)
+
+    def follow_remote_runs(self, project: Project) -> None:
+        """Pick up remote runs whose result isn't here yet (after Studio restarted)."""
+
+        def find() -> list[tuple[Path, RunHistory]]:
+            found: list[tuple[Path, RunHistory]] = []
+            with project.event_log() as log:
+                for assistant in project.list_assistants():
+                    runs_dir = project.runs_dir(assistant.assistant_id)
+                    if not runs_dir.is_dir():
+                        continue
+                    for run_dir in runs_dir.iterdir():
+                        if run_dir.is_dir() and needs_follow(run_dir):
+                            events = log.events(run_id=run_dir.name)
+                            found.append((run_dir, RunHistory.from_events(run_dir.name, events)))
+            return found
+
+        def add(found: list[tuple[Path, RunHistory]]) -> None:
+            for run_dir, history in found:
+                self.remote_runs.setdefault(run_dir.name, RemoteFollow(run_dir, history))
+            self.poll_remote_runs()
+
+        run_in_background(find, add, self._on_error)
+
+    def poll_remote_runs(self) -> None:
+        connection, project = self.sync.connection, self.project
+        if connection is None or project is None:
+            return
+        for run_id, follow in list(self.remote_runs.items()):
+            if follow.polling:
+                continue
+            follow.polling = True
+
+            def poll(follow: RemoteFollow = follow) -> tuple[JobInfo, list[Event], bool]:
+                with HubClient(connection) as client, project.event_log() as log:
+                    job, new = pull_events(client, follow.run_dir, log)
+                    fetched = False
+                    if job.state == "finished":
+                        fetch_result(client, job, follow.run_dir)
+                        fetched = True
+                    return job, new, fetched
+
+            def done(result: tuple[JobInfo, list[Event], bool], run_id: str = run_id) -> None:
+                self._on_remote_polled(run_id, *result)
+
+            def failed(exc: Exception, run_id: str = run_id) -> None:
+                follow = self.remote_runs.get(run_id)
+                if follow is not None:
+                    follow.polling = False
+                if isinstance(exc, TunehiveError) and exc.key.startswith("job."):
+                    self.remote_runs.pop(run_id, None)
+                    self._on_error(exc)
+
+            run_in_background(poll, done, failed)
+
+    def _on_remote_polled(self, run_id: str, job: JobInfo, new: list[Event], fetched: bool) -> None:
+        follow = self.remote_runs.get(run_id)
+        if follow is None:
+            return
+        follow.polling = False
+        follow.job = job
+        state_before = follow.history.state
+        for event in new:
+            follow.history.add(event)
+        view = self.training_step.view
+        showing = view.history is not None and view.history.run_id == run_id
+        ended = job.state in ("finished", "failed", "cancelled")
+        if ended and (fetched or job.state != "finished"):
+            self.remote_runs.pop(run_id, None)
+            if showing:
+                view.set_remote_note(None)
+                view.set_live(False)
+                if fetched:
+                    self._show_peak_memory(run_id, follow.run_dir)
+            self.refresh()
+            if job.state == "finished":
+                self.statusBar().showMessage(
+                    self.tr("Run %1 finished on the training server; its result is here.").replace(
+                        "%1", text.short_run(run_id)
+                    ),
+                    10_000,
+                )
+            return
+        if showing:
+            view.remote_note = self._remote_note(follow)
+            view.refresh()
+        if follow.history.state != state_before:
+            self.refresh()  # the run list shows the new state
+
+    def _remote_note(self, follow: RemoteFollow) -> str:
+        job = follow.job
+        server = job.worker_name if job is not None and job.worker_name else self.tr("a server")
+        if job is None or job.state == "queued":
+            return self.tr("Queued on the training server; it starts when a server is free.")
+        if job.state == "finished":
+            return self.tr("Finished on %1. Downloading the result…").replace("%1", server)
+        if job.cancel_requested:
+            return self.tr("Cancelling on %1…").replace("%1", server)
+        return self.tr("Training on %1. Studio can be closed; the run continues.").replace(
+            "%1", server
+        )
+
+    def cancel_remote_run(self, run_id: str) -> None:
+        connection = self.sync.connection
+        follow = self.remote_runs.get(run_id)
+        if connection is None or follow is None or follow.job is None:
+            return
+        job_id = follow.job.job_id
+
+        def cancel() -> JobInfo:
+            with HubClient(connection) as client:
+                return client.cancel_job(job_id)
+
+        def cancelled(job: JobInfo) -> None:
+            follow.job = job
+            self.poll_remote_runs()
+
+        run_in_background(cancel, cancelled, self._on_error)
+
     def _on_run_event(self, event: Event) -> None:
         active = self.active
         if active is None:
@@ -444,11 +649,16 @@ class MainWindow(QMainWindow):
         self.training_step.view.set_live(False)
         self.refresh()
 
+        self._show_peak_memory(run_id, record_path)
+
+    def _show_peak_memory(self, run_id: str, run_dir: Path) -> None:
+        """After a run: the peak GPU memory from its run record, if it is still shown."""
+
         def peak() -> int | None:
             from tunehive.core.training.record import read_run_record
 
             try:
-                return read_run_record(record_path).peak_memory_bytes
+                return read_run_record(run_dir).peak_memory_bytes
             except (OSError, ValueError):
                 return None
 
@@ -457,15 +667,26 @@ class MainWindow(QMainWindow):
             if value is not None and view.history is not None and view.history.run_id == run_id:
                 view.set_live(False, (text.gigabytes(value), self.tr("peak during training")))
 
-        run_in_background(peak, show_peak)
+        run_in_background(peak, show_peak, lambda _exc: None)
 
     def cancel_run(self) -> None:
-        if self.active is not None:
+        view = self.training_step.view
+        if view.history is not None and view.history.run_id in self.remote_runs:
+            self.cancel_remote_run(view.history.run_id)
+        elif self.active is not None:
             self.active.process.cancel()
 
     def open_run(self, run_id: str) -> None:
         """Show a run in the training view: live if it is the active one."""
         if self.active is not None and self.active.history.run_id == run_id:
+            self.training_step.show_view()
+            self.show_step("training")
+            return
+        follow = self.remote_runs.get(run_id)
+        if follow is not None:
+            self.training_step.view.show_run(
+                follow.history, live=True, memory=("—", ""), remote_note=self._remote_note(follow)
+            )
             self.training_step.show_view()
             self.show_step("training")
             return
@@ -705,6 +926,8 @@ class MainWindow(QMainWindow):
         )
 
     def _on_hub_status(self, state: str, error_key: str) -> None:
+        if state == "connected" and self.top_bar.hub.property("state") != "connected":
+            self.refresh_workers()
         self.top_bar.set_hub_state(state)
         if state != "connected":
             self.team.set_team(None, state, error_key)

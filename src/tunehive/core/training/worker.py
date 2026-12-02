@@ -9,6 +9,7 @@ import traceback
 from pathlib import Path
 
 from tunehive.core.errors import TunehiveError
+from tunehive.core.jobs.awake import stay_awake
 from tunehive.core.jobs.child import ChildChannel, JobResult
 from tunehive.protocol.events import TrainingFailed, TrainingFailedPayload
 
@@ -23,6 +24,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     channel = ChildChannel()
+    stay_awake()  # a long job must not stop because the computer went to sleep
     cancel_file: Path = args.cancel_file
 
     from tunehive.core.training.config import TrainingConfig
