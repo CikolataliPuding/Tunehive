@@ -1470,282 +1470,287 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
 <context>
     <name>StudioText</name>
     <message>
-        <location filename="../text.py" line="56"/>
+        <location filename="../text.py" line="57"/>
         <source>%1 MB</source>
         <translation>%1 MB</translation>
     </message>
     <message>
-        <location filename="../text.py" line="57"/>
+        <location filename="../text.py" line="58"/>
         <source>%1 KB</source>
         <translation>%1 KB</translation>
     </message>
     <message>
-        <location filename="../text.py" line="61"/>
+        <location filename="../text.py" line="62"/>
         <source>%1 GB</source>
         <translation>%1 GB</translation>
     </message>
     <message>
-        <location filename="../text.py" line="68"/>
+        <location filename="../text.py" line="69"/>
         <source>just now</source>
         <translation>az önce</translation>
     </message>
     <message>
-        <location filename="../text.py" line="70"/>
+        <location filename="../text.py" line="71"/>
         <source>%1 min ago</source>
         <translation>%1 dk önce</translation>
     </message>
     <message>
-        <location filename="../text.py" line="72"/>
+        <location filename="../text.py" line="73"/>
         <source>%1 h ago</source>
         <translation>%1 sa önce</translation>
     </message>
     <message>
-        <location filename="../text.py" line="73"/>
+        <location filename="../text.py" line="74"/>
         <source>%1 d ago</source>
         <translation>%1 gün önce</translation>
     </message>
     <message>
-        <location filename="../text.py" line="78"/>
+        <location filename="../text.py" line="79"/>
         <source>Running</source>
         <translation>Çalışıyor</translation>
     </message>
     <message>
-        <location filename="../text.py" line="79"/>
+        <location filename="../text.py" line="80"/>
         <source>Finished</source>
         <translation>Tamamlandı</translation>
     </message>
     <message>
-        <location filename="../text.py" line="80"/>
+        <location filename="../text.py" line="81"/>
         <source>Failed</source>
         <translation>Başarısız</translation>
     </message>
     <message>
-        <location filename="../text.py" line="81"/>
+        <location filename="../text.py" line="82"/>
         <source>Cancelled</source>
         <translation>İptal edildi</translation>
     </message>
     <message>
-        <location filename="../text.py" line="83"/>
+        <location filename="../text.py" line="84"/>
         <source>Unknown</source>
         <translation>Bilinmiyor</translation>
     </message>
     <message>
-        <location filename="../text.py" line="89"/>
+        <location filename="../text.py" line="90"/>
         <source>Not submitted</source>
         <translation>Gönderilmedi</translation>
     </message>
     <message>
-        <location filename="../text.py" line="90"/>
+        <location filename="../text.py" line="91"/>
         <source>Submitted</source>
         <translation>Gönderildi</translation>
     </message>
     <message>
-        <location filename="../text.py" line="91"/>
+        <location filename="../text.py" line="92"/>
         <source>Approved</source>
         <translation>Onaylandı</translation>
     </message>
     <message>
-        <location filename="../text.py" line="92"/>
+        <location filename="../text.py" line="93"/>
         <source>Rejected</source>
         <translation>Reddedildi</translation>
     </message>
     <message>
-        <location filename="../text.py" line="93"/>
+        <location filename="../text.py" line="94"/>
         <source>Published</source>
         <translation>Yayında</translation>
     </message>
     <message>
-        <location filename="../text.py" line="94"/>
+        <location filename="../text.py" line="95"/>
         <source>Retired</source>
         <translation>Emekli</translation>
     </message>
     <message>
-        <location filename="../text.py" line="95"/>
+        <location filename="../text.py" line="96"/>
         <source>Rolled back</source>
         <translation>Geri alındı</translation>
     </message>
     <message>
-        <location filename="../text.py" line="102"/>
+        <location filename="../text.py" line="103"/>
         <source>admin</source>
         <translation>yönetici</translation>
     </message>
     <message>
-        <location filename="../text.py" line="103"/>
+        <location filename="../text.py" line="104"/>
         <source>reviewer</source>
         <translation>gözden geçiren</translation>
     </message>
     <message>
-        <location filename="../text.py" line="104"/>
+        <location filename="../text.py" line="105"/>
         <source>builder</source>
         <translation>geliştirici</translation>
     </message>
     <message>
-        <location filename="../text.py" line="105"/>
+        <location filename="../text.py" line="106"/>
         <source>member</source>
         <translation>üye</translation>
     </message>
     <message>
-        <location filename="../text.py" line="113"/>
+        <location filename="../text.py" line="114"/>
         <source>Exact</source>
         <translation>Tam eşleşme</translation>
     </message>
     <message>
-        <location filename="../text.py" line="114"/>
+        <location filename="../text.py" line="115"/>
         <source>Contains</source>
         <translation>İçerir</translation>
     </message>
     <message>
-        <location filename="../text.py" line="115"/>
+        <location filename="../text.py" line="116"/>
         <source>Pattern</source>
         <translation>Desen</translation>
     </message>
     <message>
-        <location filename="../text.py" line="116"/>
+        <location filename="../text.py" line="117"/>
         <source>JSON</source>
         <translation>JSON</translation>
     </message>
     <message>
-        <location filename="../text.py" line="117"/>
+        <location filename="../text.py" line="118"/>
         <source>ROUGE-L</source>
         <translation>ROUGE-L</translation>
     </message>
     <message>
-        <location filename="../text.py" line="118"/>
+        <location filename="../text.py" line="119"/>
         <source>Meaning</source>
         <translation>Anlam</translation>
     </message>
     <message>
-        <location filename="../text.py" line="126"/>
+        <location filename="../text.py" line="127"/>
         <source>Improved</source>
         <translation>İyileşen</translation>
     </message>
     <message>
-        <location filename="../text.py" line="127"/>
+        <location filename="../text.py" line="128"/>
         <source>Regressed</source>
         <translation>Gerileyen</translation>
     </message>
     <message>
-        <location filename="../text.py" line="128"/>
+        <location filename="../text.py" line="129"/>
         <source>Unchanged</source>
         <translation>Değişmeyen</translation>
     </message>
     <message>
-        <location filename="../text.py" line="157"/>
+        <location filename="../text.py" line="158"/>
         <source>%1 h %2 min</source>
         <translation>%1 sa %2 dk</translation>
     </message>
     <message>
-        <location filename="../text.py" line="162"/>
+        <location filename="../text.py" line="163"/>
         <source>%1 min</source>
         <translation>%1 dk</translation>
     </message>
     <message>
-        <location filename="../text.py" line="163"/>
+        <location filename="../text.py" line="164"/>
         <source>%1 s</source>
         <translation>%1 sn</translation>
     </message>
     <message>
-        <location filename="../text.py" line="172"/>
+        <location filename="../text.py" line="173"/>
         <source>Created assistant %1</source>
         <translation>%1 asistanını oluşturdu</translation>
     </message>
     <message>
-        <location filename="../text.py" line="175"/>
+        <location filename="../text.py" line="176"/>
         <source>Loaded dataset %1 (%2 rows)</source>
         <translation>%1 veri setini yükledi (%2 satır)</translation>
     </message>
     <message>
-        <location filename="../text.py" line="176"/>
+        <location filename="../text.py" line="177"/>
         <source>unnamed</source>
         <translation>adsız</translation>
     </message>
     <message>
-        <location filename="../text.py" line="181"/>
+        <location filename="../text.py" line="182"/>
         <source>Started training %1 for %2</source>
         <translation>%2 için %1 eğitimini başlattı</translation>
     </message>
     <message>
-        <location filename="../text.py" line="187"/>
+        <location filename="../text.py" line="188"/>
         <source>Finished training %1</source>
         <translation>%1 eğitimini tamamladı</translation>
     </message>
     <message>
-        <location filename="../text.py" line="189"/>
+        <location filename="../text.py" line="190"/>
         <source>Finished training %1 · loss %2</source>
         <translation>%1 eğitimini tamamladı · kayıp %2</translation>
     </message>
     <message>
-        <location filename="../text.py" line="194"/>
+        <location filename="../text.py" line="195"/>
         <source>Training %1 failed</source>
         <translation>%1 eğitimi başarısız oldu</translation>
     </message>
     <message>
-        <location filename="../text.py" line="196"/>
+        <location filename="../text.py" line="197"/>
         <source>Cancelled training %1</source>
         <translation>%1 eğitimini iptal etti</translation>
     </message>
     <message>
-        <location filename="../text.py" line="199"/>
+        <location filename="../text.py" line="200"/>
         <source>Validated %1 · val loss %2</source>
         <translation>%1 doğrulandı · doğrulama kaybı %2</translation>
     </message>
     <message>
-        <location filename="../text.py" line="205"/>
+        <location filename="../text.py" line="206"/>
         <source>Evaluated %1: %2 improved, %3 regressed</source>
         <translation>%1 değerlendirildi: %2 iyileşen, %3 gerileyen</translation>
     </message>
     <message>
-        <location filename="../text.py" line="212"/>
+        <location filename="../text.py" line="213"/>
         <source>Created version %1 of %2</source>
         <translation>%2 için %1 sürümünü oluşturdu</translation>
     </message>
     <message>
-        <location filename="../text.py" line="218"/>
+        <location filename="../text.py" line="219"/>
         <source>Submitted version %1 of %2 for review</source>
         <translation>%2 için %1 versiyonunu gözden geçirmeye gönderdi</translation>
     </message>
     <message>
-        <location filename="../text.py" line="224"/>
+        <location filename="../text.py" line="225"/>
         <source>Approved their own version %1 of %2</source>
         <translation>%2 için kendi %1 versiyonunu onayladı</translation>
     </message>
     <message>
-        <location filename="../text.py" line="226"/>
+        <location filename="../text.py" line="227"/>
         <source>Approved version %1 of %2</source>
         <translation>%2 için %1 versiyonunu onayladı</translation>
     </message>
     <message>
-        <location filename="../text.py" line="231"/>
+        <location filename="../text.py" line="232"/>
         <source>Rejected version %1 of %2</source>
         <translation>%2 için %1 versiyonunu reddetti</translation>
     </message>
     <message>
-        <location filename="../text.py" line="237"/>
+        <location filename="../text.py" line="238"/>
         <source>Published version %1 of %2</source>
         <translation>%2 için %1 versiyonunu yayınladı</translation>
     </message>
     <message>
-        <location filename="../text.py" line="243"/>
+        <location filename="../text.py" line="244"/>
         <source>Rolled %2 back from %1 to %3</source>
         <translation>%2 asistanını %1 versiyonundan %3 versiyonuna geri aldı</translation>
     </message>
     <message>
-        <location filename="../text.py" line="250"/>
+        <location filename="../text.py" line="251"/>
         <source>Found an answer of %1 (%2) helpful</source>
         <translation>%1 (%2) cevabını faydalı buldu</translation>
     </message>
     <message>
-        <location filename="../text.py" line="252"/>
+        <location filename="../text.py" line="253"/>
         <source>Found an answer of %1 (%2) not helpful</source>
         <translation>%1 (%2) cevabını faydalı bulmadı</translation>
     </message>
     <message>
-        <location filename="../text.py" line="256"/>
+        <location filename="../text.py" line="258"/>
+        <source>Indexed %1 documents (%2 passages) for %3</source>
+        <translation>%3 için %1 belgeyi (%2 bölüm) dizinledi</translation>
+    </message>
+    <message>
+        <location filename="../text.py" line="264"/>
         <source>Came online</source>
         <translation>Çevrimiçi oldu</translation>
     </message>
     <message>
-        <location filename="../text.py" line="258"/>
+        <location filename="../text.py" line="266"/>
         <source>Went offline</source>
         <translation>Çevrimdışı oldu</translation>
     </message>
@@ -2051,76 +2056,131 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
     </message>
     <message>
         <location filename="../core_messages.py" line="145"/>
+        <source>Files ending in &apos;{suffix}&apos; can&apos;t be added. Use PDF, Word (.docx) or a text file (.txt, .md, .log).</source>
+        <translation>&apos;{suffix}&apos; uzantılı dosyalar eklenemiyor. PDF, Word (.docx) ya da bir metin dosyası (.txt, .md, .log) kullanın.</translation>
+    </message>
+    <message>
+        <location filename="../core_messages.py" line="149"/>
+        <source>The document &apos;{name}&apos; could not be found.</source>
+        <translation>&apos;{name}&apos; belgesi bulunamadı.</translation>
+    </message>
+    <message>
+        <location filename="../core_messages.py" line="150"/>
+        <source>The document &apos;{name}&apos; is larger than 200 MB.</source>
+        <translation>&apos;{name}&apos; belgesi 200 MB&apos;tan büyük.</translation>
+    </message>
+    <message>
+        <location filename="../core_messages.py" line="151"/>
+        <source>The document &apos;{name}&apos; could not be read.</source>
+        <translation>&apos;{name}&apos; belgesi okunamadı.</translation>
+    </message>
+    <message>
+        <location filename="../core_messages.py" line="152"/>
+        <source>The PDF &apos;{name}&apos; is password-protected. Remove the password first.</source>
+        <translation>&apos;{name}&apos; PDF&apos;i parola korumalı. Önce parolayı kaldırın.</translation>
+    </message>
+    <message>
+        <location filename="../core_messages.py" line="155"/>
+        <source>The PDF &apos;{name}&apos; has no text to read; it may be scanned pages. Reading text from images is not supported yet.</source>
+        <translation>&apos;{name}&apos; PDF&apos;inde okunacak metin yok; taranmış sayfalar olabilir. Görüntülerden metin okuma henüz desteklenmiyor.</translation>
+    </message>
+    <message>
+        <location filename="../core_messages.py" line="159"/>
+        <source>The document &apos;{name}&apos; has no text.</source>
+        <translation>&apos;{name}&apos; belgesinde metin yok.</translation>
+    </message>
+    <message>
+        <location filename="../core_messages.py" line="160"/>
+        <source>There is no document &apos;{name}&apos; in this assistant&apos;s knowledge.</source>
+        <translation>Bu asistanın bilgisinde &apos;{name}&apos; adlı bir belge yok.</translation>
+    </message>
+    <message>
+        <location filename="../core_messages.py" line="161"/>
+        <source>Add documents to the assistant&apos;s knowledge first.</source>
+        <translation>Önce asistanın bilgisine belge ekleyin.</translation>
+    </message>
+    <message>
+        <location filename="../core_messages.py" line="162"/>
+        <source>The documents are not indexed yet. Index them first.</source>
+        <translation>Belgeler henüz dizinlenmedi. Önce dizinleyin.</translation>
+    </message>
+    <message>
+        <location filename="../core_messages.py" line="163"/>
+        <source>The search index is damaged. Index the documents again.</source>
+        <translation>Arama dizini bozuk. Belgeleri yeniden dizinleyin.</translation>
+    </message>
+    <message>
+        <location filename="../core_messages.py" line="164"/>
         <source>The base model could not be found.</source>
         <translation>Temel model bulunamadı.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="146"/>
+        <location filename="../core_messages.py" line="165"/>
         <source>This model has no safetensors weights. Tunehive does not load pickle-based weight files, because they can run code.</source>
         <translation>Bu modelin safetensors ağırlıkları yok. Tunehive, kod çalıştırabildikleri için pickle tabanlı ağırlık dosyalarını yüklemez.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="150"/>
+        <location filename="../core_messages.py" line="169"/>
         <source>The size of this model could not be read, so its memory use cannot be estimated.</source>
         <translation>Bu modelin boyutu okunamadı, bu yüzden bellek kullanımı tahmin edilemiyor.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="154"/>
+        <location filename="../core_messages.py" line="173"/>
         <source>No Tunehive project found here. Run &apos;tunehive init&apos; first.</source>
         <translation>Burada bir Tunehive projesi bulunamadı. Önce &apos;tunehive init&apos; çalıştırın.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="155"/>
+        <location filename="../core_messages.py" line="174"/>
         <source>There is already a Tunehive project in this folder.</source>
         <translation>Bu klasörde zaten bir Tunehive projesi var.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="156"/>
+        <location filename="../core_messages.py" line="175"/>
         <source>There is no assistant &apos;{assistant_id}&apos; in this project.</source>
         <translation>Bu projede &apos;{assistant_id}&apos; adlı bir asistan yok.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="157"/>
+        <location filename="../core_messages.py" line="176"/>
         <source>An assistant with the ID &apos;{assistant_id}&apos; already exists.</source>
         <translation>&apos;{assistant_id}&apos; kimlikli bir asistan zaten var.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="158"/>
+        <location filename="../core_messages.py" line="177"/>
         <source>&apos;{field}&apos; is set by the project. Remove it from the recipe.</source>
         <translation>&apos;{field}&apos; alanını proje belirler. Tariften çıkarın.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="159"/>
+        <location filename="../core_messages.py" line="178"/>
         <source>The recipe is for a different assistant than &apos;{assistant_id}&apos;. Remove its &apos;assistant_id&apos; or use the matching assistant.</source>
         <translation>Bu tarif &apos;{assistant_id}&apos; dışında bir asistan için. &apos;assistant_id&apos; alanını çıkarın ya da eşleşen asistanı kullanın.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="163"/>
+        <location filename="../core_messages.py" line="182"/>
         <source>A run with the ID &apos;{run_id}&apos; already exists.</source>
         <translation>&apos;{run_id}&apos; kimlikli bir çalışma zaten var.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="164"/>
+        <location filename="../core_messages.py" line="183"/>
         <source>QLoRA needs an NVIDIA GPU with CUDA.</source>
         <translation>QLoRA, CUDA destekli bir NVIDIA GPU gerektirir.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="165"/>
+        <location filename="../core_messages.py" line="184"/>
         <source>The selected device &apos;{device}&apos; is not available.</source>
         <translation>Seçilen &apos;{device}&apos; cihazı kullanılamıyor.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="166"/>
+        <location filename="../core_messages.py" line="185"/>
         <source>The device ran out of memory. Try a smaller batch size, a shorter maximum length or QLoRA.</source>
         <translation>Cihazın belleği yetmedi. Daha küçük bir batch boyutu, daha kısa bir maksimum uzunluk ya da QLoRA deneyin.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="170"/>
+        <location filename="../core_messages.py" line="189"/>
         <source>The training process stopped unexpectedly.</source>
         <translation>Eğitim işlemi beklenmedik şekilde durdu.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="171"/>
+        <location filename="../core_messages.py" line="190"/>
         <source>Training failed because of an unexpected error. See the log file for details.</source>
         <translation>Eğitim beklenmeyen bir hata nedeniyle başarısız oldu. Ayrıntılar için günlük dosyasına bakın.</translation>
     </message>

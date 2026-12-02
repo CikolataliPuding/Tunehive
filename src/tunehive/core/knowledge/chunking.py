@@ -1,0 +1,110 @@
+"""Splitting documents into chunks that fit an embedding model and a prompt.
+
+Chunks follow paragraph boundaries where possible, are about ``size`` characters
+long, and overlap a little so a sentence cut at a border is still found. Every chunk
+knows its document and page, so answers can cite where they come from. Splitting is
+deterministic: the same document and settings always give the same chunks and IDs.
+"""
+
+import hashlib
+import re
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from tunehive.core.knowledge.documents import Document
+
+CHUNKING_ID = "paragraphs-v1"
+
+
+class ChunkSettings(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    size: int = Field(default=900, ge=200, le=4000)
+    """Target characters per chunk."""
+    overlap: int = Field(default=150, ge=0, le=1000)
+
+
+class Chunk(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    chunk_id: str
+    document_sha256: str
+    document_name: str
+    page: int
+    text: str
+
+
+def chunk_document(document: Document, settings: ChunkSettings | None = None) -> list[Chunk]:
+    settings = settings or ChunkSettings()
+    chunks: list[Chunk] = []
+    for page in document.pages:
+        for index, text in enumerate(split_text(page.text, settings)):
+            seed = f"{document.sha256}:{page.number}:{index}:{text}"
+            chunks.append(
+                Chunk(
+                    chunk_id=hashlib.sha256(seed.encode("utf-8")).hexdigest()[:20],
+                    document_sha256=document.sha256,
+                    document_name=document.name,
+                    page=page.number,
+                    text=text,
+                )
+            )
+    return chunks
+
+
+def split_text(text: str, settings: ChunkSettings) -> list[str]:
+    """Paragraphs packed into chunks of about ``settings.size`` characters."""
+    pieces: list[str] = []
+    for paragraph in re.split(r"\n\s*\n", text):
+        paragraph = paragraph.strip()
+        if not paragraph:
+            continue
+        if len(paragraph) <= settings.size:
+            pieces.append(paragraph)
+        else:
+            pieces.extend(_split_long(paragraph, settings.size))
+    chunks: list[str] = []
+    current = ""
+    for piece in pieces:
+        if current and len(current) + 2 + len(piece) > settings.size:
+            chunks.append(current)
+            tail = _tail(current, settings.overlap)
+            current = f"{tail}\n\n{piece}" if tail else piece
+        else:
+            current = f"{current}\n\n{piece}" if current else piece
+    if current:
+        chunks.append(current)
+    return chunks
+
+
+def _split_long(paragraph: str, size: int) -> list[str]:
+    """A paragraph longer than a chunk: split at sentence ends, then at spaces."""
+    sentences = re.split(r"(?<=[.!?…])\s+", paragraph)
+    parts: list[str] = []
+    current = ""
+    for sentence in sentences:
+        while len(sentence) > size:
+            cut = sentence.rfind(" ", 0, size)
+            cut = cut if cut > size // 2 else size
+            head, sentence = sentence[:cut].strip(), sentence[cut:].strip()
+            if current:
+                parts.append(current)
+                current = ""
+            parts.append(head)
+        if current and len(current) + 1 + len(sentence) > size:
+            parts.append(current)
+            current = sentence
+        else:
+            current = f"{current} {sentence}".strip()
+    if current:
+        parts.append(current)
+    return parts
+
+
+def _tail(text: str, overlap: int) -> str:
+    """The last ``overlap`` characters, starting at a word boundary."""
+    if overlap <= 0 or len(text) <= overlap:
+        return "" if overlap <= 0 else text
+    tail = text[-overlap:]
+    space = tail.find(" ")
+    return tail[space + 1 :] if 0 <= space < len(tail) - 1 else tail

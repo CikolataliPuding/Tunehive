@@ -32,6 +32,7 @@ Tunehive is a platform for building private AI assistants that specialize in an 
 | Events | Every action is a typed event (`training.progress`, `version.created`, ...), stored in a local log first and sent to the team server when one is connected. Offline, events wait and go out later. |
 | Hub | A small on-prem team server: per-user tokens issued by an admin, an append-only activity log, and a team panel (who is online, who is training what, step, loss, time left). Studio and the CLI connect to it. |
 | Registry and roles | Submit a version to the Hub; a reviewer (someone else) approves or rejects it, then publishes it; roll back to an earlier version at any time. Roles: admin, reviewer, builder, member. Every step is in the activity log with who did it. |
+| Knowledge (RAG, first step) | Add PDF, Word and text documents to an assistant; they are split into passages that remember their page, indexed with a local multilingual embedding model, and searched (`tunehive knowledge add/index/search`). Answering with these passages comes next. |
 | Answering and feedback | The Hub answers with published versions through an OpenAI-compatible API and Tunehive Chat (a small web page); users rate answers, and the team reads the rated questions and answers to improve the next version. |
 | Remote training | Train on a team GPU server: `tunehive-worker` takes queued runs from the Hub (outgoing connections only), streams progress back and returns the adapter. Choose the server in Studio or with `tunehive train --remote`. |
 | Studio | Desktop app: new-run wizard with data preview and memory check, live training view with loss and validation curves, evaluation screen with answers side by side and version creation, export as a merged model or an adapter, a team panel with your teammates' live training progress, English and Turkish UI. |
@@ -118,6 +119,21 @@ uv run tunehive-hub serve --answer [--models-dir DIR] [--device auto|cuda|mps|cp
 The Hub starts a separate serving process for the version asked for: the base model with the version's adapter, formatted like its training data, with the same loading code as evaluation. It listens on 127.0.0.1 only, with a fresh secret each start; a crash there never takes the Hub down, and it exits by itself if the Hub is gone. One version is loaded at a time. The engine behind this link is replaceable (llama.cpp, vLLM or Ollama are open options).
 
 Ratings become `feedback.received` events with the rating only. Questions, answers and comments stay in the Hub's database, where builders and reviewers can read them (`GET /api/v1/feedback`) for the assistant's next dataset.
+
+### Knowledge: an assistant's documents
+
+```bash
+uv run tunehive knowledge add maint-assistant manual.pdf procedures.docx notes.md
+uv run tunehive knowledge index maint-assistant          # embeds every passage (CPU)
+uv run tunehive knowledge search maint-assistant "How often is the oil filter changed?"
+uv run tunehive knowledge list maint-assistant
+```
+
+Documents are read locally (PDF page by page, Word with its tables, text files in UTF-8 or the Turkish Windows encoding) and kept as copies in the assistant's `knowledge/` folder. They are split into passages of about 900 characters along paragraph boundaries; every passage remembers its document and page. The index uses the same small multilingual model as `semantic` checks, pinned, on the CPU, with exact cosine search, enough for thousands of pages. Scanned PDFs without text are reported (OCR comes later).
+
+Like a dataset version, a **knowledge version** is derived from the documents' hashes, the passage settings and the embedding model: the same documents always give the same knowledge version. The `knowledge.indexed` event carries counts and that ID only, never document names or text.
+
+On 40 Turkish passages from WikiRAG-TR, the right document was in the top 5 results for 35 of 40 questions (top 1: 27).
 
 ### Training on a team server
 
