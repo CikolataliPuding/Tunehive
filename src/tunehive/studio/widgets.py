@@ -15,7 +15,7 @@ def label(text: str = "", object_name: str = "", word_wrap: bool = False) -> QLa
 
 
 class Card(QFrame):
-    """A white card with a hairline border. Add children to ``card.body``."""
+    """A card with a hairline border. Add children to ``card.body``."""
 
     def __init__(self, parent: QWidget | None = None, padding: int = 16) -> None:
         super().__init__(parent)

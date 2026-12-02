@@ -1,48 +1,143 @@
-"""Studio's light theme: warm light-gray canvas, white cards, one honey accent.
+"""Studio's themes: a navy dark theme (default) and a warm light theme.
 
 All colors live in :data:`COLORS` so widgets that paint by hand (charts, avatars,
-progress bars) use the same values as the stylesheet.
+progress bars) use the same values as the stylesheet. The theme is chosen once at
+startup (``$TUNEHIVE_THEME``, then the saved setting); switching needs a restart.
 """
+
+import os
+from typing import Literal
 
 from PySide6.QtGui import QColor, QFont, QPalette
 from PySide6.QtWidgets import QApplication
 
-COLORS: dict[str, str] = {
+ThemeName = Literal["dark", "light"]
+THEMES: tuple[ThemeName, ...] = ("dark", "light")
+THEME_ENV = "TUNEHIVE_THEME"
+THEME_KEY = "theme"
+"""QSettings key of the saved theme."""
+DEFAULT_THEME: ThemeName = "dark"
+
+LIGHT: dict[str, str] = {
     "canvas": "#F6F5F2",
     "card": "#FFFFFF",
     "border": "#E7E4DE",
     "border_strong": "#D6D1C8",
+    "hover": "#EFEDE8",
+    "pressed": "#E9E6E0",
     "text": "#1F1E1C",
     "text_secondary": "#6B6760",
     "text_muted": "#9A958C",
     "accent": "#B8551A",
     "accent_hover": "#A14A16",
     "accent_soft": "#F8E9DD",
+    "on_accent": "#FFFFFF",
     "topbar": "#1E1B17",
     "topbar_text": "#F4F1EC",
     "topbar_muted": "#B5AEA3",
     "topbar_control": "#2C2822",
+    "topbar_border": "#3B362E",
+    "topbar_hover": "#38332B",
+    "hub_connected": "#8FD3A8",
+    "hub_error": "#F0A39A",
+    "avatar": "#F2C14E",
+    "on_avatar": "#3D2B00",
     "success": "#2E7D4F",
     "success_soft": "#E4F3EA",
     "danger": "#B42318",
     "danger_soft": "#FCE9E7",
+    "danger_border": "#F0B8B2",
     "warning": "#9A6700",
     "warning_soft": "#FFF4D6",
     "info": "#1F5FBF",
     "info_soft": "#E5EEFB",
 }
 
-STATUS_COLORS: dict[str, tuple[str, str]] = {
-    "finished": (COLORS["success"], COLORS["success_soft"]),
-    "running": (COLORS["info"], COLORS["info_soft"]),
-    "failed": (COLORS["danger"], COLORS["danger_soft"]),
-    "cancelled": (COLORS["text_secondary"], COLORS["canvas"]),
-    "unknown": (COLORS["text_secondary"], COLORS["canvas"]),
-    # Evaluation: how the candidate answered a question compared with before.
-    "improved": (COLORS["success"], COLORS["success_soft"]),
-    "regressed": (COLORS["danger"], COLORS["danger_soft"]),
-    "unchanged": (COLORS["text_secondary"], COLORS["canvas"]),
+# Navy, not black: softer contrast for long sessions. Text is off-white, and the
+# accent is a muted amber that reads well on navy without glowing.
+DARK: dict[str, str] = {
+    "canvas": "#0F1B2D",
+    "card": "#16243A",
+    "border": "#22334F",
+    "border_strong": "#304566",
+    "hover": "#1C2C46",
+    "pressed": "#233654",
+    "text": "#DDE4EE",
+    "text_secondary": "#A2AFC3",
+    "text_muted": "#74839A",
+    "accent": "#D9904F",
+    "accent_hover": "#E3A066",
+    "accent_soft": "#283B5C",
+    "on_accent": "#1A1207",
+    "topbar": "#0A1424",
+    "topbar_text": "#DDE4EE",
+    "topbar_muted": "#8B99AF",
+    "topbar_control": "#14223A",
+    "topbar_border": "#263856",
+    "topbar_hover": "#1B2C48",
+    "hub_connected": "#8FD3A8",
+    "hub_error": "#F0A39A",
+    "avatar": "#E9B949",
+    "on_avatar": "#2B1F00",
+    "success": "#6CC995",
+    "success_soft": "#163527",
+    "danger": "#F08A7E",
+    "danger_soft": "#3C1F25",
+    "danger_border": "#6A3138",
+    "warning": "#E6BC5C",
+    "warning_soft": "#3A3119",
+    "info": "#7DB2F5",
+    "info_soft": "#182F4F",
 }
+
+PALETTES: dict[ThemeName, dict[str, str]] = {"dark": DARK, "light": LIGHT}
+
+COLORS: dict[str, str] = dict(DARK)
+"""The active palette. Updated in place by :func:`set_theme`, so importers see it."""
+
+STATUS_COLORS: dict[str, tuple[str, str]] = {}
+
+
+def _status_colors(c: dict[str, str]) -> dict[str, tuple[str, str]]:
+    return {
+        "finished": (c["success"], c["success_soft"]),
+        "running": (c["info"], c["info_soft"]),
+        "failed": (c["danger"], c["danger_soft"]),
+        "cancelled": (c["text_secondary"], c["canvas"]),
+        "unknown": (c["text_secondary"], c["canvas"]),
+        # Evaluation: how the candidate answered a question compared with before.
+        "improved": (c["success"], c["success_soft"]),
+        "regressed": (c["danger"], c["danger_soft"]),
+        "unchanged": (c["text_secondary"], c["canvas"]),
+    }
+
+
+_current: list[ThemeName] = [DEFAULT_THEME]
+
+
+def choose_theme(preferred: str | None = None) -> ThemeName:
+    """``$TUNEHIVE_THEME``, then ``preferred`` (the saved setting), else dark."""
+    for candidate in (os.environ.get(THEME_ENV), preferred):
+        for theme in THEMES:
+            if candidate == theme:
+                return theme
+    return DEFAULT_THEME
+
+
+def set_theme(name: ThemeName) -> None:
+    """Make ``name`` the active palette; call before building widgets."""
+    COLORS.clear()
+    COLORS.update(PALETTES[name])
+    STATUS_COLORS.clear()
+    STATUS_COLORS.update(_status_colors(COLORS))
+    _current[0] = name
+
+
+def current_theme() -> ThemeName:
+    return _current[0]
+
+
+set_theme(DEFAULT_THEME)
 
 
 def stylesheet() -> str:
@@ -59,13 +154,13 @@ QPushButton#HubButton {{
     background: transparent; border: none; padding: 4px 8px; border-radius: 6px;
     color: {c["topbar_muted"]};
 }}
-QPushButton#HubButton:hover {{ background: #38332B; color: {c["topbar_text"]}; }}
-QPushButton#HubButton[state="connected"] {{ color: #8FD3A8; }}
-QPushButton#HubButton[state="error"] {{ color: #F0A39A; }}
+QPushButton#HubButton:hover {{ background: {c["topbar_hover"]}; color: {c["topbar_text"]}; }}
+QPushButton#HubButton[state="connected"] {{ color: {c["hub_connected"]}; }}
+QPushButton#HubButton[state="error"] {{ color: {c["hub_error"]}; }}
 QLabel#Brand {{ font-size: 12pt; font-weight: 600; }}
 QComboBox#AssistantSelector {{
     background: {c["topbar_control"]}; color: {c["topbar_text"]};
-    border: 1px solid #3B362E; border-radius: 6px; padding: 4px 10px; min-width: 200px;
+    border: 1px solid {c["topbar_border"]}; border-radius: 6px; padding: 4px 10px; min-width: 200px;
 }}
 QComboBox#AssistantSelector QAbstractItemView {{
     background: {c["card"]}; color: {c["text"]}; selection-background-color: {c["accent_soft"]};
@@ -73,11 +168,11 @@ QComboBox#AssistantSelector QAbstractItemView {{
 }}
 QPushButton#TopBarButton {{
     background: {c["topbar_control"]}; color: {c["topbar_text"]};
-    border: 1px solid #3B362E; border-radius: 6px; padding: 4px 10px;
+    border: 1px solid {c["topbar_border"]}; border-radius: 6px; padding: 4px 10px;
 }}
-QPushButton#TopBarButton:hover {{ background: #38332B; }}
+QPushButton#TopBarButton:hover {{ background: {c["topbar_hover"]}; }}
 QLabel#Avatar {{
-    background: #F2C14E; color: #3D2B00; border-radius: 14px;
+    background: {c["avatar"]}; color: {c["on_avatar"]}; border-radius: 14px;
     font-weight: 600; font-size: 9pt;
 }}
 
@@ -89,7 +184,7 @@ QPushButton#StepButton {{
     text-align: left; padding: 8px 10px; border: none; border-radius: 8px;
     background: transparent; color: {c["text_secondary"]};
 }}
-QPushButton#StepButton:hover {{ background: #EFEDE8; }}
+QPushButton#StepButton:hover {{ background: {c["hover"]}; }}
 QPushButton#StepButton:checked {{
     background: {c["card"]}; color: {c["text"]}; font-weight: 600;
     border: 1px solid {c["border"]};
@@ -100,7 +195,7 @@ QPushButton#RecentRun {{
     text-align: left; padding: 3px 10px; border: none; border-radius: 6px;
     background: transparent; color: {c["text_secondary"]};
 }}
-QPushButton#RecentRun:hover {{ background: #EFEDE8; color: {c["text"]}; }}
+QPushButton#RecentRun:hover {{ background: {c["hover"]}; color: {c["text"]}; }}
 
 QFrame#Card {{ background: {c["card"]}; border: 1px solid {c["border"]}; border-radius: 10px; }}
 QLabel#PageTitle {{ font-size: 18pt; font-weight: 600; }}
@@ -112,6 +207,7 @@ QLabel#CardTitle {{ font-size: 11pt; font-weight: 600; }}
 QLabel#BigNumber {{ font-size: 22pt; font-weight: 600; }}
 QLabel#EmptyTitle {{ font-size: 12pt; font-weight: 600; }}
 QLabel#ErrorText {{ color: {c["danger"]}; }}
+QLabel#WarningText {{ color: {c["warning"]}; }}
 QLabel#Badge {{
     border-radius: 8px; padding: 2px 8px; font-size: 8pt; font-weight: 600;
 }}
@@ -120,11 +216,17 @@ QPushButton {{
     background: {c["card"]}; border: 1px solid {c["border_strong"]}; border-radius: 8px;
     padding: 6px 14px;
 }}
-QPushButton:hover {{ background: #F1EFEA; }}
-QPushButton:pressed {{ background: #E9E6E0; }}
-QPushButton#Primary {{ background: {c["accent"]}; color: white; border: 1px solid {c["accent"]}; }}
+QPushButton:hover {{ background: {c["hover"]}; }}
+QPushButton:pressed {{ background: {c["pressed"]}; }}
+QPushButton#Primary {{
+    background: {c["accent"]}; color: {c["on_accent"]}; border: 1px solid {c["accent"]};
+}}
 QPushButton#Primary:hover {{ background: {c["accent_hover"]}; }}
-QPushButton#Danger {{ color: {c["danger"]}; border: 1px solid #F0B8B2; }}
+QPushButton:disabled {{ color: {c["text_muted"]}; border-color: {c["border"]}; }}
+QPushButton#Primary:disabled {{
+    background: {c["border_strong"]}; color: {c["text_muted"]}; border-color: {c["border_strong"]};
+}}
+QPushButton#Danger {{ color: {c["danger"]}; border: 1px solid {c["danger_border"]}; }}
 
 QLineEdit, QPlainTextEdit {{
     background: {c["card"]}; border: 1px solid {c["border_strong"]}; border-radius: 8px;
@@ -142,7 +244,7 @@ QHeaderView::section {{
     border-bottom: 1px solid {c["border"]}; padding: 6px; font-size: 9pt; font-weight: 600;
 }}
 QProgressBar {{
-    background: #EFEDE8; border: none; border-radius: 4px; max-height: 8px; text-align: center;
+    background: {c["hover"]}; border: none; border-radius: 4px; max-height: 8px; text-align: center;
 }}
 QProgressBar::chunk {{ background: {c["accent"]}; border-radius: 4px; }}
 QScrollBar:vertical {{ background: transparent; width: 8px; margin: 0; }}
@@ -152,12 +254,18 @@ QScrollBar::handle:vertical {{
 QScrollBar::handle:vertical:hover {{ background: {c["text_muted"]}; }}
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0; }}
 QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{ background: transparent; }}
+QComboBox QAbstractItemView {{
+    background: {c["card"]}; color: {c["text"]}; border: 1px solid {c["border"]};
+    selection-background-color: {c["accent_soft"]}; selection-color: {c["text"]};
+}}
+QDialog, QMessageBox {{ background: {c["canvas"]}; }}
 QToolTip {{ background: {c["card"]}; color: {c["text"]}; border: 1px solid {c["border"]}; }}
 """
 
 
-def apply_theme(app: QApplication) -> None:
-    """Apply the light theme to the whole application."""
+def apply_theme(app: QApplication, name: ThemeName = DEFAULT_THEME) -> None:
+    """Apply a theme to the whole application; call before building widgets."""
+    set_theme(name)
     app.setStyle("Fusion")  # consistent rendering across Windows, macOS and Linux
     font = QFont("Segoe UI")
     font.setStyleHint(QFont.StyleHint.SansSerif)
@@ -173,7 +281,10 @@ def apply_theme(app: QApplication) -> None:
     palette.setColor(QPalette.ColorRole.Button, QColor(COLORS["card"]))
     palette.setColor(QPalette.ColorRole.ButtonText, QColor(COLORS["text"]))
     palette.setColor(QPalette.ColorRole.Highlight, QColor(COLORS["accent"]))
-    palette.setColor(QPalette.ColorRole.HighlightedText, QColor("#FFFFFF"))
+    palette.setColor(QPalette.ColorRole.HighlightedText, QColor(COLORS["on_accent"]))
     palette.setColor(QPalette.ColorRole.PlaceholderText, QColor(COLORS["text_muted"]))
+    palette.setColor(QPalette.ColorRole.ToolTipBase, QColor(COLORS["card"]))
+    palette.setColor(QPalette.ColorRole.ToolTipText, QColor(COLORS["text"]))
+    palette.setColor(QPalette.ColorRole.Link, QColor(COLORS["info"]))
     app.setPalette(palette)
     app.setStyleSheet(stylesheet())

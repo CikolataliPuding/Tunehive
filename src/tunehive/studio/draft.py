@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
+from tunehive.core.datasets.lengths import LengthStats
 from tunehive.core.datasets.preview import DatasetPreview
 from tunehive.core.models.catalog import ModelInfo
 from tunehive.core.models.hardware import HardwareInfo
@@ -25,6 +26,11 @@ class RunDraft:
     lora_r: int = 16
     gradient_checkpointing: bool = True
     device: Literal["auto", "cuda", "mps", "cpu"] = "auto"
+    lengths: LengthStats | None = None
+    """Token counts of the examples with the chosen model's tokenizer."""
+    lengths_for: tuple[str, str] | None = None
+    """The (dataset, model) that ``lengths`` was measured for."""
+    lengths_state: Literal["none", "measuring", "ready", "failed"] = "none"
 
     def adapt_to(self, hardware: HardwareInfo | None) -> None:
         """QLoRA needs CUDA; elsewhere fall back to LoRA."""
@@ -38,6 +44,13 @@ class RunDraft:
         if self.model is None or self.model_ref is None:
             missing.append("model")
         return missing
+
+    def lengths_key(self) -> tuple[str, str] | None:
+        """What the token counts depend on: the dataset file and the exact model."""
+        if self.dataset_path is None or self.model is None:
+            return None
+        resolved = self.model.resolved
+        return str(self.dataset_path.resolve()), f"{resolved.load_from}@{resolved.revision}"
 
     def estimate(self, hardware: HardwareInfo | None) -> MemoryEstimate | None:
         if self.model is None or hardware is None:

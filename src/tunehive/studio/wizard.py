@@ -377,6 +377,10 @@ class ModelStep(QWidget):
         self.refresh_memory()
 
 
+CUT_WARNING_SHARE = 0.1
+"""Warn (in color) when at least this share of examples is cut at the max length."""
+
+
 class TrainingSetup(QWidget):
     start_requested = Signal()
     go_to = Signal(str)
@@ -385,6 +389,7 @@ class TrainingSetup(QWidget):
         super().__init__(parent)
         self.draft = draft
         self.hardware: HardwareInfo | None = None
+        self.has_assistant = True
         layout = page_layout(self)
         header, _ = page_header(
             self.tr("Training"),
@@ -433,6 +438,9 @@ class TrainingSetup(QWidget):
         form.addRow(self.tr("LoRA rank"), self.rank)
         form.addRow(self.tr("Gradient checkpointing"), self.checkpointing)
         settings.body.addLayout(form)
+        self.length_note = label("", "Secondary", word_wrap=True)
+        self.length_note.hide()
+        settings.body.addWidget(self.length_note)
         layout.addWidget(settings)
 
         footer = QHBoxLayout()
@@ -456,6 +464,11 @@ class TrainingSetup(QWidget):
     def set_hardware(self, hardware: HardwareInfo | None) -> None:
         self.hardware = hardware
         self.draft.adapt_to(hardware)
+        self.refresh()
+
+    def set_has_assistant(self, has_assistant: bool) -> None:
+        """Runs belong to an assistant: without one, starting is not possible."""
+        self.has_assistant = has_assistant
         self.refresh()
 
     def refresh(self) -> None:
@@ -503,16 +516,21 @@ class TrainingSetup(QWidget):
         messages = {
             "dataset": self.tr("choose a dataset"),
             "model": self.tr("choose a base model"),
+            "assistant": self.tr("create an assistant"),
         }
-        if missing:
+        needed: list[str] = list(missing)
+        if not self.has_assistant:
+            needed.insert(0, "assistant")
+        if needed:
             self.missing.setText(
                 self.tr("Before you start: %1.").replace(
-                    "%1", ", ".join(messages[m] for m in missing)
+                    "%1", ", ".join(messages[m] for m in needed)
                 )
             )
         else:
             self.missing.setText("")
-        self.start.setEnabled(not missing)
+        self.start.setEnabled(not needed)
+        self.show_lengths()
 
     def _read_form(self) -> None:
         draft = self.draft
@@ -526,6 +544,56 @@ class TrainingSetup(QWidget):
         self.memory.set_estimate(draft.estimate(self.hardware), None)
         if draft.model is not None:
             self.model.set(draft.model.resolved.model_id, draft.method.upper())
+        self.show_lengths()
+
+    def show_lengths(self) -> None:
+        """How many examples the max length cuts, with the chosen model's tokenizer."""
+        draft = self.draft
+        stats = draft.lengths
+        warn = False
+        if draft.lengths_state == "measuring":
+            message = self.tr("Counting the tokens in each example…")
+        elif draft.lengths_state == "failed":
+            message = self.tr("The examples could not be measured with this model's tokenizer.")
+        elif draft.lengths_state == "ready" and stats is not None and stats.count:
+            limit = draft.max_length
+            cut = stats.cut(limit)
+            if cut == 0:
+                message = self.tr("All %1 examples fit in %2 tokens.")
+                message = message.replace("%1", text.integer(stats.count))
+                message = message.replace("%2", text.integer(limit))
+            else:
+                warn = cut / stats.count >= CUT_WARNING_SHARE
+                message = (
+                    self.tr(
+                        "%1 of %2 examples (%3%) are longer than %4 tokens: the end of "
+                        "their answer is cut off in training."
+                    )
+                    .replace("%1", text.integer(cut))
+                    .replace("%2", text.integer(stats.count))
+                    .replace("%3", text.number(100 * cut / stats.count, 0))
+                    .replace("%4", text.integer(limit))
+                )
+                lost = stats.answer_lost(limit)
+                if lost:
+                    message += " " + self.tr(
+                        "In %1 of them the question alone fills the limit, so the model "
+                        "learns nothing from them."
+                    ).replace("%1", text.integer(lost))
+                message += " " + self.tr("%1 tokens would keep 95% of the examples whole.").replace(
+                    "%1", text.integer(stats.needed_for(0.95))
+                )
+        else:
+            self.length_note.hide()
+            return
+        self.length_note.setText(message)
+        name = "WarningText" if warn else "Secondary"
+        if self.length_note.objectName() != name:
+            self.length_note.setObjectName(name)
+            # Qt applies object-name selectors when the widget is polished.
+            self.length_note.style().unpolish(self.length_note)
+            self.length_note.style().polish(self.length_note)
+        self.length_note.show()
 
     def _on_start(self) -> None:
         if self.draft.missing():

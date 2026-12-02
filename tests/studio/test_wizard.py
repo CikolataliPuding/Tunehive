@@ -120,6 +120,52 @@ def test_training_setup_reflects_and_updates_the_draft(qtbot: QtBot, ready_draft
     assert (ready_draft.batch_size, ready_draft.method) == (8, "lora")
 
 
+def test_training_setup_needs_an_assistant(qtbot: QtBot, ready_draft: RunDraft) -> None:
+    setup = TrainingSetup(ready_draft)
+    qtbot.addWidget(setup)
+    setup.set_has_assistant(False)
+    assert not setup.start.isEnabled()
+    assert setup.missing.text() == "Before you start: create an assistant."
+    setup.set_has_assistant(True)
+    assert setup.start.isEnabled()
+
+
+def test_training_setup_warns_when_examples_are_cut(qtbot: QtBot, ready_draft: RunDraft) -> None:
+    from tunehive.core.datasets.lengths import LengthStats
+
+    setup = TrainingSetup(ready_draft)
+    qtbot.addWidget(setup)
+    assert setup.length_note.isHidden()
+
+    ready_draft.lengths_state = "measuring"
+    setup.refresh()
+    assert "Counting" in setup.length_note.text()
+
+    ready_draft.lengths = LengthStats(totals=[100, 300, 600, 900], prompts=[50, 250, 550, 700])
+    ready_draft.lengths_state = "ready"
+    ready_draft.max_length = 512
+    setup.refresh()
+    note = setup.length_note.text()
+    assert "2 of 4 examples (50%) are longer than 512 tokens" in note
+    assert "In 2 of them the question alone fills the limit" in note
+    assert "900 tokens would keep 95% of the examples whole" in note
+    assert setup.length_note.objectName() == "WarningText"
+
+    setup.max_length.setValue(1024)  # the note follows the setting at once
+    assert setup.length_note.text() == "All 4 examples fit in 1,024 tokens."
+    assert setup.length_note.objectName() == "Secondary"
+
+
+def test_main_window_measures_the_chosen_dataset(qtbot: QtBot, window: MainWindow) -> None:
+    window.draft.lengths_for = None
+    window.measure_lengths()
+    assert window.draft.lengths_state == "measuring"
+    qtbot.waitUntil(lambda: window.draft.lengths_state == "ready", timeout=30_000)
+    lengths = window.draft.lengths
+    assert lengths is not None and lengths.count > 0
+    assert not window.training_step.setup.length_note.isHidden()
+
+
 def test_training_view_shows_a_finished_run(qtbot: QtBot, make_run_events: Any) -> None:
     view = TrainingView()
     qtbot.addWidget(view)
