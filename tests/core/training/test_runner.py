@@ -128,3 +128,17 @@ def test_missing_local_model_is_a_plain_error(make_config: MakeConfig, tmp_path:
     with pytest.raises(TunehiveError) as info:
         run_training(config, lambda e: None)
     assert info.value.key == "model.not_found"
+
+
+def test_trains_from_a_parquet_file(make_config: MakeConfig, tmp_path: Path) -> None:
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    rows = [{"question": f"Soru {i}?", "answer": f"Cevap {i}."} for i in range(12)]
+    path = tmp_path / "qa.parquet"
+    pq.write_table(pa.Table.from_pylist(rows), path)
+    events: list[Event] = []
+    run_training(make_config(dataset_path=path, max_steps=1), events.append)
+    loaded = next(e for e in events if isinstance(e, DatasetLoaded))
+    assert (loaded.payload.dataset_name, loaded.payload.num_rows) == ("qa", 12)
+    assert events[-1].type == "training.finished"

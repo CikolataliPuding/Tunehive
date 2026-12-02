@@ -51,6 +51,15 @@ def render_model_card(
         f"- Training: {version.method.upper()} supervised fine-tuning",
         f"- Dataset: {version.dataset.name or 'not shared'}, {version.dataset.num_rows} rows, "
         f"{version.dataset.format} format, `{version.dataset.version_id}`",
+        *(
+            [
+                f"- Dataset source: Hugging Face `{source.repo_id}` ({source.split})"
+                + (f" at revision `{source.revision}`" if source.revision else "")
+                + f", license {source.license or 'unknown'}"
+            ]
+            if (source := version.dataset.source) is not None
+            else []
+        ),
         f"- Adapter SHA-256: `{version.adapter_sha256}`",
         f"- Created: {version.created_at:%Y-%m-%d %H:%M} UTC",
     ]

@@ -7,6 +7,7 @@ from typing import Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
+from tunehive.core.datasets.sources import FetchedDataset
 from tunehive.core.datasets.splits import SplitInfo
 from tunehive.core.models.hardware import Device
 from tunehive.core.training.config import TrainingConfig
@@ -32,6 +33,8 @@ class DatasetRecord(BaseModel):
     version_id: str
     template_id: str
     num_rows: int
+    source: FetchedDataset | None = None
+    """Where the file came from, if Tunehive fetched it from the Hugging Face Hub."""
 
 
 class BaseModelRecord(BaseModel):

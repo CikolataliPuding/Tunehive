@@ -3,6 +3,8 @@
     tunehive init [DIR] [--name NAME]          create a project
     tunehive assistant create NAME             create an assistant
     tunehive assistant list                    list assistants
+    tunehive dataset preview FILE              check a JSONL, CSV or Parquet dataset
+    tunehive dataset fetch ORG/NAME [--split S] download a Hugging Face dataset into data/
     tunehive check RECIPE                      estimate GPU memory before training
     tunehive train RECIPE --assistant ID       train a new run of an assistant
     tunehive runs ASSISTANT                    list an assistant's runs
@@ -100,6 +102,21 @@ def _parser() -> argparse.ArgumentParser:
     listing = assistant_commands.add_parser("list", help="list assistants")
     listing.set_defaults(handler=_assistant_list)
     project_option(listing)
+
+    dataset = commands.add_parser("dataset", help="check or fetch datasets")
+    dataset_commands = dataset.add_subparsers(dest="dataset_command", required=True)
+    preview = dataset_commands.add_parser("preview", help="check a dataset file")
+    preview.set_defaults(handler=_dataset_preview)
+    preview.add_argument("file", type=Path)
+    fetch = dataset_commands.add_parser(
+        "fetch", help="download a Hugging Face dataset into the project's data/ folder"
+    )
+    fetch.set_defaults(handler=_dataset_fetch)
+    fetch.add_argument("repo_id", help="for example org/name")
+    fetch.add_argument("--split", default="train")
+    fetch.add_argument("--config", default=None, help="the dataset's subset, if it has several")
+    fetch.add_argument("--revision", default=None, help="a commit or tag (default: latest)")
+    project_option(fetch)
 
     check = add("check", _check, "estimate GPU memory for a recipe before training")
     check.add_argument("recipe", type=Path)
@@ -237,6 +254,63 @@ def _whoami(args: argparse.Namespace) -> int:
     identity = set_display_name(args.name) if args.name else load_or_create_identity()
     print(f"{identity.display_name} ({identity.user_id})")
     return 0
+
+
+# --- datasets ---------------------------------------------------------------------------
+
+
+def _dataset_preview(args: argparse.Namespace) -> int:
+    from tunehive.core.datasets.preview import preview_dataset
+    from tunehive.core.datasets.sources import read_provenance
+
+    preview = preview_dataset(args.file)
+    print(f"{preview.name}: {preview.num_rows} rows, {preview.format} format")
+    print(f"Dataset version: {preview.version_id}")
+    print(f"Training / validation: {preview.train_rows} / {preview.validation_rows}")
+    if preview.dropped_duplicates:
+        print(f"{preview.dropped_duplicates} duplicate rows will be skipped.")
+    for warning in preview.warnings:
+        print("Note: " + render_message(warning.key, warning.params))
+    provenance = read_provenance(args.file)
+    if provenance is not None:
+        revision = (provenance.revision or "latest")[:12]
+        print(
+            f"From Hugging Face: {provenance.repo_id} ({provenance.split}, {revision}), "
+            f"license {provenance.license or 'unknown'}"
+        )
+    return 0
+
+
+def _dataset_fetch(args: argparse.Namespace) -> int:
+    from tunehive.core.datasets.sources import DATA_DIR, DatasetRef, fetch_dataset
+
+    project = Project.open(args.project)
+    try:
+        ref = DatasetRef(
+            source="hf",
+            ref=args.repo_id,
+            split=args.split,
+            config=args.config,
+            revision=args.revision,
+        )
+    except ValidationError:
+        print("That split, subset or revision name can't be used.", file=sys.stderr)
+        return EXIT_BAD_INPUT
+    print(f"Downloading {args.repo_id} ({args.split}) from Hugging Face...", flush=True)
+    path = fetch_dataset(ref, project.root / DATA_DIR)
+    print(f"Saved to {path.relative_to(project.root).as_posix()}")
+    print(f'Check it with: tunehive dataset preview "{_shown_path(path)}"')
+    return 0
+
+
+def _shown_path(path: Path) -> str:
+    """Relative to the current folder when possible (shorter), else absolute."""
+    import os
+
+    try:
+        return Path(os.path.relpath(path)).as_posix()
+    except ValueError:  # another drive on Windows
+        return str(path)
 
 
 # --- team server ----------------------------------------------------------------------

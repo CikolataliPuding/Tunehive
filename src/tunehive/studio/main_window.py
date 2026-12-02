@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
 
 from tunehive.core.assistants.project import Assistant, Project
 from tunehive.core.assistants.versions import VersionRecord, create_version
+from tunehive.core.datasets.sources import DATA_DIR, DatasetRef, fetch_dataset
 from tunehive.core.errors import TunehiveError
 from tunehive.core.evaluation.process import LOG_FILE as EVAL_LOG
 from tunehive.core.evaluation.process import EvaluationJob, EvaluationProcess
@@ -188,6 +189,7 @@ class MainWindow(QMainWindow):
         self.welcome.create_requested.connect(self.create_project)
         self.dataset_step.continue_requested.connect(lambda: self.show_step("model"))
         self.dataset_step.changed.connect(self.training_step.setup.refresh)
+        self.dataset_step.fetch_requested.connect(self.fetch_dataset)
         self.model_step.continue_requested.connect(lambda: self.show_step("training"))
         self.model_step.changed.connect(self.training_step.setup.refresh)
         self.training_step.setup.start_requested.connect(self.start_run)
@@ -329,6 +331,18 @@ class MainWindow(QMainWindow):
         if self.active is None:
             self.training_step.show_setup()
         self.show_step("dataset" if self.draft.preview is None else "training")
+
+    def fetch_dataset(self, ref: DatasetRef) -> None:
+        """Download a Hugging Face dataset into the project's data folder, then preview it."""
+        project = self.project
+        if project is None:
+            return
+        self.dataset_step.show_fetching(ref)
+        run_in_background(
+            lambda: fetch_dataset(ref, project.root / DATA_DIR),
+            self.dataset_step.fetched,
+            self.dataset_step.fetch_failed,
+        )
 
     # --- runs -----------------------------------------------------------------------------
 
