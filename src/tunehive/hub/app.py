@@ -241,6 +241,7 @@ def create_app(
     AssistantId = Annotated[str, Path_(pattern=_ID)]  # noqa: N806
     VersionId = Annotated[str, Path_(pattern=_ID)]  # noqa: N806
     CurrentWorker = Annotated[Worker, Depends(current_worker)]  # noqa: N806
+    JobId = Annotated[str, Path_(pattern=_ID)]  # noqa: N806 (validated: safe to log)
     Files = Annotated[FileStore, Depends(file_store)]  # noqa: N806
 
     def own_job(job_id: str, user: User) -> JobInfo:
@@ -386,7 +387,7 @@ def create_app(
         return JobList(jobs=jobs.list_jobs(actor))
 
     @app.get(f"{API_PREFIX}/jobs/{{job_id}}")
-    def get_job(job_id: str, user: CurrentUser) -> JobInfo:
+    def get_job(job_id: JobId, user: CurrentUser) -> JobInfo:
         jobs.expire_lost(now())
         return own_job(job_id, user)
 
@@ -399,14 +400,14 @@ def create_app(
         return own_job(job.job_id, user)
 
     @app.post(f"{API_PREFIX}/jobs/{{job_id}}/cancel")
-    def cancel_job(job_id: str, user: CurrentUser) -> JobInfo:
+    def cancel_job(job_id: JobId, user: CurrentUser) -> JobInfo:
         job = own_job(job_id, user)
         log.info("cancel of job %s requested by %s", job_id, user.user_id)
         return jobs.request_cancel(job, now())
 
     @app.get(f"{API_PREFIX}/jobs/{{job_id}}/events")
     def job_events(
-        job_id: str,
+        job_id: JobId,
         user: CurrentUser,
         after: Annotated[int, Query(ge=0)] = 0,
         limit: Annotated[int, Query(ge=1, le=1000)] = 500,
@@ -417,7 +418,7 @@ def create_app(
         return EventPage(events=events, next_after=events[-1].seq if more else None)
 
     @app.get(f"{API_PREFIX}/jobs/{{job_id}}/result")
-    def job_result(job_id: str, user: CurrentUser, store_: Files) -> FileResponse:
+    def job_result(job_id: JobId, user: CurrentUser, store_: Files) -> FileResponse:
         job = own_job(job_id, user)
         path = store_.result_path(job.job_id)
         if job.result_sha256 is None or not path.is_file():
@@ -444,7 +445,7 @@ def create_app(
         return claimed
 
     @app.get(f"{API_PREFIX}/worker/jobs/{{job_id}}/dataset")
-    def worker_dataset(job_id: str, worker: CurrentWorker, store_: Files) -> FileResponse:
+    def worker_dataset(job_id: JobId, worker: CurrentWorker, store_: Files) -> FileResponse:
         job = worker_job(job_id, worker)
         training = jobs.training(job.job_id)
         path = store_.dataset_path(training.dataset_sha256, training.dataset_suffix)
@@ -453,7 +454,7 @@ def create_app(
         return FileResponse(path, media_type="application/octet-stream")
 
     @app.post(f"{API_PREFIX}/worker/jobs/{{job_id}}/events")
-    def worker_events(job_id: str, batch: EventBatch, worker: CurrentWorker) -> BatchResult:
+    def worker_events(job_id: JobId, batch: EventBatch, worker: CurrentWorker) -> BatchResult:
         job = worker_job(job_id, worker)
         try:
             accepted = jobs.record_events(job, list(batch.events), now())
@@ -466,7 +467,7 @@ def create_app(
         )
 
     @app.post(f"{API_PREFIX}/worker/jobs/{{job_id}}/update")
-    def worker_update(job_id: str, update: JobUpdate, worker: CurrentWorker) -> JobInfo:
+    def worker_update(job_id: JobId, update: JobUpdate, worker: CurrentWorker) -> JobInfo:
         job = worker_job(job_id, worker)
         try:
             updated = jobs.update(worker, job, update, now())
@@ -477,7 +478,7 @@ def create_app(
 
     @app.put(f"{API_PREFIX}/worker/jobs/{{job_id}}/result")
     async def worker_result(
-        job_id: str, request: Request, worker: CurrentWorker, store_: Files
+        job_id: JobId, request: Request, worker: CurrentWorker, store_: Files
     ) -> JobInfo:
         job = worker_job(job_id, worker)
         sha = request.headers.get(SHA256_HEADER, "")
