@@ -120,6 +120,20 @@ CORE_MESSAGES = (
     ),
     QT_TRANSLATE_NOOP("StudioText", "The server has no result for this run yet."),
     QT_TRANSLATE_NOOP("StudioText", "No training server is connected to the team server."),
+    QT_TRANSLATE_NOOP("StudioText", "Your role on the team server doesn't allow this."),
+    QT_TRANSLATE_NOOP("StudioText", "The version package is damaged or incomplete."),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "The team server already has a different version with this ID for this assistant.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "Another project already submitted an assistant with this ID to the team server.",
+    ),
+    QT_TRANSLATE_NOOP("StudioText", "That can't be done to the version in its current state."),
+    QT_TRANSLATE_NOOP("StudioText", "Someone else must approve a version you submitted."),
+    QT_TRANSLATE_NOOP("StudioText", "No version of this assistant is published yet."),
+    QT_TRANSLATE_NOOP("StudioText", "This version hasn't been submitted to the team server."),
     QT_TRANSLATE_NOOP("StudioText", "The base model could not be found."),
     QT_TRANSLATE_NOOP(
         "StudioText",

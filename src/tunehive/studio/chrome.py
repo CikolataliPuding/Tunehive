@@ -148,7 +148,15 @@ class TopBar(QWidget):
             self.assistant_selected.emit(str(assistant_id))
 
 
-STEPS: tuple[str, ...] = ("overview", "dataset", "model", "training", "evaluation", "export")
+STEPS: tuple[str, ...] = (
+    "overview",
+    "dataset",
+    "model",
+    "training",
+    "evaluation",
+    "export",
+    "publish",
+)
 
 
 class Sidebar(QWidget):
@@ -172,6 +180,7 @@ class Sidebar(QWidget):
             "training": self.tr("3  Training"),
             "evaluation": self.tr("4  Evaluation"),
             "export": self.tr("5  Export"),
+            "publish": self.tr("6  Publish"),
         }
         self.buttons: dict[str, QPushButton] = {}
         self._group = QButtonGroup(self)

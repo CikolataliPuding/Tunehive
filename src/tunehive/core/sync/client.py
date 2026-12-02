@@ -46,6 +46,15 @@ from tunehive.protocol.jobs import (
     WorkerInfo,
     WorkerTick,
 )
+from tunehive.protocol.registry import (
+    Registry,
+    RegistryAssistant,
+    RegistryVersion,
+    Review,
+    Role,
+    RoleChange,
+    Rollback,
+)
 
 T = TypeVar("T", bound=BaseModel)
 DEFAULT_TIMEOUT = 10.0
@@ -287,6 +296,57 @@ class HubClient(_HubHttp):
             raise TunehiveError("job.result_missing")
         return self._download(f"/jobs/{job.job_id}/result", target, job.result_sha256)
 
+    # --- the registry ---------------------------------------------------------------------
+
+    def registry(self) -> Registry:
+        return self._request("GET", "/registry", Registry)
+
+    def registry_assistant(self, assistant_id: str) -> RegistryAssistant:
+        return self._request("GET", f"/registry/{assistant_id}", RegistryAssistant)
+
+    def submit_version(
+        self, assistant_id: str, version_id: str, package: Path, sha256: str
+    ) -> RegistryVersion:
+        return self._upload(
+            f"/registry/{assistant_id}/versions/{version_id}",
+            package,
+            {SHA256_HEADER: sha256},
+            RegistryVersion,
+        )
+
+    def review_version(
+        self, assistant_id: str, version_id: str, approve: bool, note: str | None = None
+    ) -> RegistryVersion:
+        action = "approve" if approve else "reject"
+        return self._request(
+            "POST",
+            f"/registry/{assistant_id}/versions/{version_id}/{action}",
+            RegistryVersion,
+            json=Review(note=note).model_dump(),
+        )
+
+    def publish_version(self, assistant_id: str, version_id: str) -> RegistryAssistant:
+        return self._request(
+            "POST", f"/registry/{assistant_id}/versions/{version_id}/publish", RegistryAssistant
+        )
+
+    def rollback(self, assistant_id: str, to_version_id: str) -> RegistryAssistant:
+        return self._request(
+            "POST",
+            f"/registry/{assistant_id}/rollback",
+            RegistryAssistant,
+            json=Rollback(to_version_id=to_version_id).model_dump(),
+        )
+
+    def version_report(self, assistant_id: str, version_id: str) -> bytes:
+        """The version's evaluation report (JSON), for reviewing it."""
+        return self._send("GET", f"/registry/{assistant_id}/versions/{version_id}/report").content
+
+    def set_role(self, user_id: str, role: Role) -> Me:
+        return self._request(
+            "PATCH", f"/users/{user_id}", Me, json=RoleChange(role=role).model_dump()
+        )
+
 
 class WorkerClient(_HubHttp):
     """The Hub API as a training server (``tunehive-worker``)."""
@@ -333,7 +393,9 @@ def _error_key(response: httpx2.Response) -> str:
         key = json.loads(response.content).get("key")
     except (ValueError, AttributeError):
         key = None
-    if isinstance(key, str) and (key.startswith(("hub.", "job.")) and key in MESSAGES):
+    if isinstance(key, str) and (
+        key.startswith(("hub.", "job.", "registry.", "export.")) and key in MESSAGES
+    ):
         return key  # only keys this client can show: never free text from the server
     return _STATUS_KEYS.get(response.status_code, "hub.unexpected_response")
 

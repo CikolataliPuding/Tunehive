@@ -17,6 +17,7 @@ from tunehive.core.eventlog.store import EventLog
 from tunehive.core.sync.client import HubClient, flush
 from tunehive.core.sync.connection import HubConnection
 from tunehive.protocol.hub_api import Team
+from tunehive.protocol.registry import Role
 from tunehive.studio.tasks import run_in_background
 
 TICK_MS = 5_000
@@ -36,6 +37,8 @@ class SyncClient(QObject):
         self.state = "off"
         self.error_key = ""
         self.user_id: str | None = None
+        self.role: Role | None = None
+        """Your role on the team server (what you may do in the registry)."""
         """The user's ID on the Hub (it differs from the local ID)."""
         self._client: HubClient | None = None
         self._event_log: Path | None = None
@@ -51,6 +54,7 @@ class SyncClient(QObject):
             self._client.close()
         self.connection = connection
         self.user_id = None
+        self.role = None
         self._client = HubClient(connection) if connection is not None else None
         if connection is None:
             self._timer.stop()
@@ -69,15 +73,19 @@ class SyncClient(QObject):
         if client is None or self._busy:
             return
         self._busy = True
-        known_user = self.user_id
+        known = (self.user_id, self.role) if self.user_id and self.role else None
 
-        def work() -> tuple[Team, str]:
-            user_id = known_user or client.me().user_id
+        def work() -> tuple[Team, str, Role]:
+            if known is None:
+                me = client.me()
+                user_id, role = me.user_id, me.role
+            else:
+                user_id, role = known
             team = client.heartbeat()
             if path is not None and path.exists():
                 with EventLog(path) as log:
                     flush(log, client)
-            return team, user_id
+            return team, user_id, role
 
         run_in_background(
             work,
@@ -85,11 +93,12 @@ class SyncClient(QObject):
             lambda exc: self._failed(client, exc),
         )
 
-    def _done(self, client: HubClient, team: Team, user_id: str) -> None:
+    def _done(self, client: HubClient, team: Team, user_id: str, role: Role) -> None:
         self._busy = False
         if client is not self._client:
             return  # the connection changed meanwhile
         self.user_id = user_id
+        self.role = role
         self._set_state("connected", "")
         self.team_changed.emit(team)
 

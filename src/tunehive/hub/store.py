@@ -28,6 +28,7 @@ from tunehive.protocol.events import (
     parse_event,
 )
 from tunehive.protocol.hub_api import CreatedUser, CurrentRun, Me, Team, TeamMember
+from tunehive.protocol.registry import ROLES, Role
 
 TOKEN_PREFIX = "thub_"
 ONLINE_WINDOW = timedelta(seconds=45)
@@ -42,6 +43,7 @@ CREATE TABLE IF NOT EXISTS users (
     display_name TEXT NOT NULL,
     token_hash   TEXT NOT NULL UNIQUE,
     is_admin     INTEGER NOT NULL DEFAULT 0,
+    role         TEXT NOT NULL DEFAULT 'builder',
     disabled     INTEGER NOT NULL DEFAULT 0,
     created_at   TEXT NOT NULL,
     last_seen    TEXT
@@ -82,9 +84,19 @@ class User:
     is_admin: bool
     disabled: bool
     last_seen: datetime | None
+    role: Role = "builder"
 
     def me(self) -> Me:
-        return Me(user_id=self.user_id, display_name=self.display_name, is_admin=self.is_admin)
+        return Me(
+            user_id=self.user_id,
+            display_name=self.display_name,
+            is_admin=self.is_admin,
+            role=self.role,
+        )
+
+    def can(self, *roles: Role) -> bool:
+        """Admins can do everything; others need one of ``roles``."""
+        return self.role == "admin" or self.role in roles
 
 
 @dataclass(frozen=True)
@@ -105,21 +117,40 @@ class HubStore:
             if path != ":memory:":
                 self._conn.execute("PRAGMA journal_mode=WAL")
             self._conn.executescript(_SCHEMA)
+            columns = {row[1] for row in self._conn.execute("PRAGMA table_info(users)")}
+            if "role" not in columns:  # a Hub database from before roles
+                self._conn.execute(
+                    "ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'builder'"
+                )
+                self._conn.execute("UPDATE users SET role = 'admin' WHERE is_admin = 1")
 
     # --- users ----------------------------------------------------------------------------
 
-    def create_user(self, display_name: str, is_admin: bool = False) -> CreatedUser:
+    def create_user(
+        self, display_name: str, is_admin: bool = False, role: Role | None = None
+    ) -> CreatedUser:
+        """A new user; ``role`` defaults to admin for ``is_admin``, else builder."""
+        role = role or ("admin" if is_admin else "builder")
+        is_admin = role == "admin"
         token = new_token()
         user_id = f"u_{secrets.token_hex(6)}"
         with self._lock, self._conn:
             self._conn.execute(
-                "INSERT INTO users (user_id, display_name, token_hash, is_admin, created_at) "
-                "VALUES (?, ?, ?, ?, ?)",
-                (user_id, display_name, hash_token(token), int(is_admin), _iso(_now())),
+                "INSERT INTO users (user_id, display_name, token_hash, is_admin, role, "
+                "created_at) VALUES (?, ?, ?, ?, ?, ?)",
+                (user_id, display_name, hash_token(token), int(is_admin), role, _iso(_now())),
             )
         return CreatedUser(
-            user_id=user_id, display_name=display_name, is_admin=is_admin, token=token
+            user_id=user_id, display_name=display_name, is_admin=is_admin, role=role, token=token
         )
+
+    def set_role(self, user_id: str, role: Role) -> bool:
+        with self._lock, self._conn:
+            cursor = self._conn.execute(
+                "UPDATE users SET role = ?, is_admin = ? WHERE user_id = ?",
+                (role, int(role == "admin"), user_id),
+            )
+        return cursor.rowcount == 1
 
     def user_for_token(self, token: str) -> User | None:
         """The enabled user this token belongs to, or None."""
@@ -127,7 +158,7 @@ class HubStore:
             return None
         with self._lock:
             row = self._conn.execute(
-                "SELECT user_id, display_name, is_admin, disabled, last_seen FROM users "
+                "SELECT user_id, display_name, is_admin, disabled, last_seen, role FROM users "
                 "WHERE token_hash = ?",
                 (hash_token(token),),
             ).fetchone()
@@ -137,7 +168,7 @@ class HubStore:
     def get_user(self, user_id: str) -> User | None:
         with self._lock:
             row = self._conn.execute(
-                "SELECT user_id, display_name, is_admin, disabled, last_seen FROM users "
+                "SELECT user_id, display_name, is_admin, disabled, last_seen, role FROM users "
                 "WHERE user_id = ?",
                 (user_id,),
             ).fetchone()
@@ -146,7 +177,7 @@ class HubStore:
     def list_users(self) -> list[User]:
         with self._lock:
             rows = self._conn.execute(
-                "SELECT user_id, display_name, is_admin, disabled, last_seen FROM users "
+                "SELECT user_id, display_name, is_admin, disabled, last_seen, role FROM users "
                 "ORDER BY created_at"
             ).fetchall()
         return [_user(row) for row in rows]
@@ -350,14 +381,15 @@ class HubStore:
         self.close()
 
 
-def _user(row: tuple[str, str, int, int, str | None]) -> User:
-    user_id, display_name, is_admin, disabled, last_seen = row
+def _user(row: tuple[str, str, int, int, str | None, str]) -> User:
+    user_id, display_name, is_admin, disabled, last_seen, role = row
     return User(
         user_id=user_id,
         display_name=display_name,
         is_admin=bool(is_admin),
         disabled=bool(disabled),
         last_seen=_parse(last_seen) if last_seen else None,
+        role=next((r for r in ROLES if r == role), "member"),
     )
 
 

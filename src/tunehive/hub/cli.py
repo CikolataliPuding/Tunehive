@@ -1,6 +1,8 @@
 """``tunehive-hub``: run the Hub and manage its users.
 
-    tunehive-hub user add "Ayşe Yılmaz" [--admin]   prints the new user's token once
+    tunehive-hub user add "Ayşe Yılmaz" [--role admin|reviewer|builder|member]
+                                                    prints the new user's token once
+    tunehive-hub user role USER_ID ROLE             change what a user may do
     tunehive-hub user list
     tunehive-hub user disable USER_ID
     tunehive-hub user token USER_ID                 a new token; the old one stops working
@@ -25,6 +27,7 @@ from pathlib import Path
 from tunehive.core.identity import tunehive_home
 from tunehive.hub.jobs import JobStore
 from tunehive.hub.store import HubStore
+from tunehive.protocol.registry import ROLES
 
 DEFAULT_PORT = 8765
 
@@ -53,7 +56,17 @@ def main(argv: Sequence[str] | None = None) -> int:
     user_commands = user.add_subparsers(dest="user_command", required=True)
     add = user_commands.add_parser("add", help="create a user and print their token")
     add.add_argument("display_name")
-    add.add_argument("--admin", action="store_true")
+    add.add_argument("--admin", action="store_true", help="same as --role admin")
+    add.add_argument(
+        "--role",
+        choices=list(ROLES),
+        default=None,
+        help="admin: everything; reviewer: approve and publish versions; "
+        "builder (default): train and submit; member: use published assistants",
+    )
+    role = user_commands.add_parser("role", help="change a user's role")
+    role.add_argument("user_id")
+    role.add_argument("role", choices=list(ROLES))
     user_commands.add_parser("list", help="list users")
     disable = user_commands.add_parser("disable", help="disable a user")
     disable.add_argument("user_id")
@@ -84,17 +97,21 @@ def main(argv: Sequence[str] | None = None) -> int:
                 if not 1 <= len(name) <= 64:
                     print("A display name has 1 to 64 characters.", file=sys.stderr)
                     return 2
-                created = store.create_user(name, args.admin)
-                role = "admin" if created.is_admin else "user"
-                print(f"Created {role} {created.user_id} ({created.display_name}).")
+                created = store.create_user(name, args.admin, args.role)
+                print(f"Created {created.role} {created.user_id} ({created.display_name}).")
                 print("Token (shown once, give it to the user privately):")
                 print(created.token)
             case "list":
                 for u in store.list_users():
-                    flags = [f for f, on in (("admin", u.is_admin), ("disabled", u.disabled)) if on]
+                    flags = [u.role] + (["disabled"] if u.disabled else [])
                     seen = u.last_seen.strftime("%Y-%m-%d %H:%M") if u.last_seen else "never"
                     extra = f" [{', '.join(flags)}]" if flags else ""
                     print(f"{u.user_id}  {u.display_name}{extra}  last seen {seen}")
+            case "role":
+                if not store.set_role(args.user_id, args.role):
+                    print(f"No user {args.user_id}.", file=sys.stderr)
+                    return 1
+                print(f"{args.user_id} is now {args.role}.")
             case "disable":
                 if not store.set_disabled(args.user_id, True):
                     print(f"No user {args.user_id}.", file=sys.stderr)

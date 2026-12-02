@@ -20,7 +20,7 @@ from PySide6.QtWidgets import (
 )
 
 from tunehive.core.assistants.project import Assistant, Project
-from tunehive.core.assistants.versions import VersionRecord, create_version
+from tunehive.core.assistants.versions import VersionRecord, create_version, list_versions
 from tunehive.core.datasets.lengths import LengthStats, measure_dataset_lengths
 from tunehive.core.datasets.sources import DATA_DIR, DatasetRef, fetch_dataset
 from tunehive.core.errors import TunehiveError
@@ -34,13 +34,15 @@ from tunehive.core.jobs.child import JobResult
 from tunehive.core.models.hardware import HardwareInfo
 from tunehive.core.sync.client import HubClient
 from tunehive.core.sync.connection import HubConnection, load_connection
+from tunehive.core.sync.registry import submit_version
 from tunehive.core.sync.remote import fetch_result, needs_follow, pull_events, submit_run
 from tunehive.core.training.config import TrainingConfig
 from tunehive.core.training.history import RunHistory
 from tunehive.core.training.process import TrainingProcess
 from tunehive.protocol.events import Event
-from tunehive.protocol.hub_api import Team
+from tunehive.protocol.hub_api import Team, TeamMember
 from tunehive.protocol.jobs import JobInfo, WorkerInfo
+from tunehive.protocol.registry import RegistryAssistant
 from tunehive.studio import text
 from tunehive.studio.chrome import Sidebar, TeamPanel, TopBar
 from tunehive.studio.data import (
@@ -60,6 +62,7 @@ from tunehive.studio.export import ExportPage
 from tunehive.studio.hub_dialog import HubDialog
 from tunehive.studio.jobs import JobBridge
 from tunehive.studio.pages import NewAssistantDialog, OverviewPage, WelcomePage
+from tunehive.studio.publish import PublishPage
 from tunehive.studio.sync import SyncClient
 from tunehive.studio.tasks import run_in_background
 from tunehive.studio.theme import THEME_KEY, ThemeName, current_theme
@@ -157,12 +160,14 @@ class MainWindow(QMainWindow):
         self.training_step = TrainingStep(self.draft)
         self.evaluation_page = EvaluationPage()
         self.export_page = ExportPage()
+        self.publish_page = PublishPage()
         self.step_pages: dict[str, QWidget] = {
             "dataset": self.dataset_step,
             "model": self.model_step,
             "training": self.training_step,
             "evaluation": self.evaluation_page,
             "export": self.export_page,
+            "publish": self.publish_page,
         }
         self.pages.addWidget(self.welcome)
         self.pages.addWidget(self.overview)
@@ -221,11 +226,14 @@ class MainWindow(QMainWindow):
         self.evaluation_page.create_version_requested.connect(self.create_version)
         self.export_page.export_requested.connect(self.start_export)
         self.export_page.cancel_requested.connect(self.cancel_export)
+        self.publish_page.refresh_requested.connect(self.load_registry)
+        self.publish_page.action_requested.connect(self.registry_action)
         last_eval_set = settings.value(LAST_EVAL_SET_KEY)
         if isinstance(last_eval_set, str) and last_eval_set and Path(last_eval_set).is_file():
             self.evaluation_page.set_eval_set(Path(last_eval_set))
         self.remote_runs: dict[str, RemoteFollow] = {}
         self._remote_scanned = False
+        self.team_members: list[TeamMember] = []
         self.remote_timer = QTimer(self)
         self.remote_timer.setInterval(REMOTE_POLL_MS)
         self.remote_timer.timeout.connect(self.poll_remote_runs)
@@ -353,6 +361,8 @@ class MainWindow(QMainWindow):
 
     def show_step(self, step: str) -> None:
         self.sidebar.select(step)
+        if step == "publish":
+            self.load_registry()
         if step == "training" and self.training_step.currentWidget() is self.training_step.setup:
             self.training_step.setup.refresh()
             self.refresh_workers()
@@ -458,6 +468,89 @@ class MainWindow(QMainWindow):
         self.show_step("training")
         process.start()
         bridge.watch(process.wait)
+
+    # --- the team registry (publish step) --------------------------------------------------
+
+    def load_registry(self) -> None:
+        """Show this assistant's versions here and on the team server."""
+        project, assistant_id = self.project, self.assistant_id
+        connection = self.sync.connection
+        page = self.publish_page
+        if project is None or assistant_id is None:
+            return
+        names = {m.user_id: m.display_name for m in self.team_members}
+
+        def load() -> tuple[list[VersionRecord], RegistryAssistant | None]:
+            local = list_versions(project, assistant_id)
+            if connection is None:
+                return local, None
+            with HubClient(connection) as client:
+                try:
+                    return local, client.registry_assistant(assistant_id)
+                except TunehiveError as exc:
+                    if exc.key == "hub.not_found":
+                        return local, None  # nothing submitted yet
+                    raise
+
+        def show(result: tuple[list[VersionRecord], RegistryAssistant | None]) -> None:
+            local, registry = result
+            page.set_data(
+                local,
+                registry,
+                self.sync.user_id,
+                self.sync.role,
+                names,
+                connected=connection is not None,
+            )
+
+        run_in_background(load, show, self._on_error)
+
+    def registry_action(self, action: str, version_id: str, note: str | None) -> None:
+        project, assistant_id = self.project, self.assistant_id
+        connection = self.sync.connection
+        if project is None or assistant_id is None or connection is None:
+            return
+        if action == "publish" and not self.confirm(
+            self.tr("Publish %1?").replace("%1", version_id),
+            self.tr(
+                "The team will use %1 from now on. The version published now is retired "
+                "and can be published again later."
+            ).replace("%1", version_id),
+        ):
+            return
+
+        def act() -> None:
+            with HubClient(connection) as client:
+                match action:
+                    case "submit":
+                        submit_version(client, project, assistant_id, version_id)
+                    case "approve" | "reject":
+                        client.review_version(
+                            assistant_id, version_id, approve=action == "approve", note=note
+                        )
+                    case "publish":
+                        client.publish_version(assistant_id, version_id)
+                    case "rollback":
+                        client.rollback(assistant_id, version_id)
+
+        def done(_result: object) -> None:
+            self.publish_page.set_busy(False)
+            messages = {
+                "submit": self.tr("%1 was sent to the team server."),
+                "approve": self.tr("%1 is approved."),
+                "reject": self.tr("%1 is rejected."),
+                "publish": self.tr("%1 is published."),
+                "rollback": self.tr("%1 is published again."),
+            }
+            self.statusBar().showMessage(messages[action].replace("%1", version_id), 10_000)
+            self.load_registry()
+
+        def failed(exc: Exception) -> None:
+            self.publish_page.set_busy(False)
+            self._on_error(exc)
+
+        self.publish_page.set_busy(True)
+        run_in_background(act, done, failed)
 
     # --- remote runs (on a team training server) -------------------------------------------
 
@@ -920,6 +1013,7 @@ class MainWindow(QMainWindow):
             self.sync.set_connection(dialog.connection)
 
     def _on_team(self, team: Team | None) -> None:
+        self.team_members = list(team.members) if team is not None else []
         self.team.me = self.sync.user_id
         self.team.set_team(
             team.members if team is not None else None, self.sync.state, self.sync.error_key

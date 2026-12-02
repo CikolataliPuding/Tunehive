@@ -16,6 +16,7 @@ from tunehive.protocol.jobs import MAX_UPLOAD_BYTES
 
 DATASETS = "datasets"
 RESULTS = "results"
+VERSIONS = "versions"
 
 
 class UploadTooLargeError(Exception):
@@ -30,7 +31,7 @@ class FileStore:
     def __init__(self, root: Path, max_bytes: int = MAX_UPLOAD_BYTES) -> None:
         self.root = root
         self.max_bytes = max_bytes
-        for folder in (DATASETS, RESULTS, "incoming"):
+        for folder in (DATASETS, RESULTS, VERSIONS, "incoming"):
             (root / folder).mkdir(parents=True, exist_ok=True)
 
     def dataset_path(self, sha256: str, suffix: str) -> Path:
@@ -41,6 +42,14 @@ class FileStore:
 
     def result_path(self, job_id: str) -> Path:
         return self.root / RESULTS / f"{job_id}.zip"
+
+    def package_path(self, assistant_id: str, version_id: str) -> Path:
+        return self.root / VERSIONS / assistant_id / f"{version_id}.zip"
+
+    def incoming_path(self) -> Path:
+        handle, name = tempfile.mkstemp(dir=self.root / "incoming", suffix=".zip")
+        os.close(handle)
+        return Path(name)
 
     async def receive(self, chunks: AsyncIterator[bytes], target: Path, sha256: str) -> int:
         """Stream an upload into ``target`` if its hash is ``sha256``; returns its size."""

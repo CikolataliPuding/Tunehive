@@ -11,6 +11,7 @@ from typing import Annotated, Literal
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from tunehive.protocol.events import DisplayName, Event, Id, ReceivedEvent
+from tunehive.protocol.registry import Role
 
 API_PREFIX = "/api/v1"
 MAX_EVENTS_PER_BATCH = 500
@@ -31,6 +32,7 @@ class Me(_Model):
     user_id: Id
     display_name: DisplayName
     is_admin: bool
+    role: Role = "builder"
 
 
 class UpdateMe(_Model):
@@ -94,12 +96,14 @@ class Team(_Model):
 class NewUser(_Model):
     display_name: DisplayName
     is_admin: bool = False
+    role: Role | None = None
 
 
 class CreatedUser(_Model):
     user_id: Id
     display_name: DisplayName
     is_admin: bool
+    role: Role = "builder"
     token: str
     """Shown once. The Hub stores only its hash."""
 

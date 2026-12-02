@@ -107,6 +107,18 @@ MESSAGES: Mapping[str, str] = {
     "job.result_invalid": "The training result from the server is damaged or incomplete.",
     "job.result_missing": "The server has no result for this run yet.",
     "job.no_worker": "No training server is connected to the team server.",
+    "hub.role_required": "Your role on the team server doesn't allow this.",
+    "registry.invalid_package": "The version package is damaged or incomplete.",
+    "registry.version_exists": (
+        "The team server already has a different version with this ID for this assistant."
+    ),
+    "registry.other_project": (
+        "Another project already submitted an assistant with this ID to the team server."
+    ),
+    "registry.wrong_state": "That can't be done to the version in its current state.",
+    "registry.own_version": "Someone else must approve a version you submitted.",
+    "registry.nothing_published": "No version of this assistant is published yet.",
+    "registry.not_submitted": "This version hasn't been submitted to the team server.",
     "model.not_found": "The base model could not be found.",
     "model.no_safetensors": (
         "This model has no safetensors weights. Tunehive does not load pickle-based "
