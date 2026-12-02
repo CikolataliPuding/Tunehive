@@ -13,7 +13,7 @@ from tunehive.studio import text
 from tunehive.studio.theme import COLORS
 from tunehive.studio.widgets import Card, label
 
-pg.setConfigOptions(antialias=True, background=COLORS["card"], foreground=COLORS["text_muted"])
+pg.setConfigOptions(antialias=True)  # colors are set per chart, from the active theme
 
 
 class LocaleAxis(pg.AxisItem):  # type: ignore[misc]
@@ -39,6 +39,7 @@ class LossChart(Card):
         self.plot = pg.PlotWidget(
             axisItems={"left": LocaleAxis("left"), "bottom": LocaleAxis("bottom")}
         )
+        self.plot.setBackground(COLORS["card"])
         self.plot.setMinimumHeight(240)
         self.plot.setMenuEnabled(False)
         self.plot.hideButtons()

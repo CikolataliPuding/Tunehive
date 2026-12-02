@@ -20,7 +20,7 @@ from tunehive.core.models.hardware import HardwareInfo
 from tunehive.protocol.events import Event
 from tunehive.protocol.hub_api import TeamMember
 from tunehive.studio import text
-from tunehive.studio.theme import COLORS
+from tunehive.studio.theme import COLORS, current_theme
 from tunehive.studio.widgets import Card, label
 
 
@@ -34,6 +34,7 @@ class TopBar(QWidget):
     assistant_selected = Signal(str)
     new_assistant_requested = Signal()
     hub_requested = Signal()
+    theme_toggle_requested = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -56,6 +57,10 @@ class TopBar(QWidget):
         self.hub.setObjectName("HubButton")
         self.hub.setCursor(Qt.CursorShape.PointingHandCursor)
         self.hub.setToolTip(self.tr("Team server settings"))
+        self.theme = QPushButton()
+        self.theme.setObjectName("HubButton")
+        self.theme.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.set_theme_name(current_theme())
         self.avatar = label("", "Avatar")
         self.avatar.setFixedSize(28, 28)
         self.avatar.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -69,11 +74,13 @@ class TopBar(QWidget):
         layout.addWidget(self.hardware)
         layout.addSpacing(8)
         layout.addWidget(self.hub)
+        layout.addWidget(self.theme)
         layout.addSpacing(8)
         layout.addWidget(self.avatar)
 
         self.set_hub_state("off")
         self.hub.clicked.connect(self.hub_requested)
+        self.theme.clicked.connect(self.theme_toggle_requested)
         self.selector.currentIndexChanged.connect(self._on_index_changed)
         self.new_button.clicked.connect(self.new_assistant_requested)
 
@@ -108,6 +115,15 @@ class TopBar(QWidget):
             self.hardware.setText(self.tr("Apple GPU (MPS)"))
         else:
             self.hardware.setText(self.tr("CPU only"))
+
+    def set_theme_name(self, name: str) -> None:
+        """Show the theme the button switches to (the saved one, after a restart)."""
+        self.theme.setText("☀" if name == "dark" else "☾")
+        self.theme.setToolTip(
+            self.tr("Switch to the light theme")
+            if name == "dark"
+            else self.tr("Switch to the dark theme")
+        )
 
     def set_hub_state(self, state: str) -> None:
         """``off``, ``connected`` or ``error`` (set up, but not reachable right now)."""

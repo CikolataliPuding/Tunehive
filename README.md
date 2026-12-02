@@ -76,6 +76,7 @@ Other commands: `tunehive events` (the local event log) and `tunehive whoami --s
 ```bash
 uv run tunehive-studio                 # UI language follows the system
 TUNEHIVE_LANG=tr uv run tunehive-studio  # force Turkish (PowerShell: $env:TUNEHIVE_LANG="tr")
+TUNEHIVE_THEME=light uv run tunehive-studio  # force the light theme (default: dark)
 ```
 
 Studio opens the last project or offers to create one. The sidebar follows the workflow: dataset → model → training → evaluation → export. Training, evaluation and export run in subprocesses, so a crash or out-of-memory error never takes Studio down; closing Studio while a job runs asks first and cancels it cleanly. Runs started from the CLI show up in Studio too. Exports go to `exports/` in the project unless you pick another folder.
@@ -185,7 +186,7 @@ Local event log (SQLite) ── HubClient (httpx2) ──▶ Hub (FastAPI + SQLi
 - **`tunehive.core`:** all logic, usable from scripts and tests without Qt.
 - **Jobs (`tunehive.core.jobs`):** training and evaluation run as subprocesses. The child writes only protocol lines to stdout: events, then a final result. Everything libraries print goes to stderr and the log file. Cancelling works through a cancel file, **not stdin**: on Windows, a thread blocked reading a stdin pipe deadlocks the child, which we hit and reproduced. If the child dies without a final event, the parent reports the failure on its behalf.
 - **Hub (`tunehive.hub`):** FastAPI over SQLite (PostgreSQL later). It takes the user from the token and ignores the `actor` a client sends, and it adds its own receive time and sequence number: client clocks are not trusted for ordering. The activity log is append-only, enforced by SQLite triggers. Sending a batch twice is harmless (events are deduplicated by ID), so the client marks events as sent only after the Hub confirmed them.
-- **Studio (`tunehive.studio`):** the UI thread never blocks. Loading projects and detecting the GPU run on a thread pool, and job events reach widgets as Qt signals. Light theme only. Every string goes through Qt translation, and numbers follow the UI locale ("1,18" in Turkish).
+- **Studio (`tunehive.studio`):** the UI thread never blocks. Loading projects and detecting the GPU run on a thread pool, and job events reach widgets as Qt signals. A navy dark theme (default) and a light theme, switched from the top bar and used from the next start. Every string goes through Qt translation, and numbers follow the UI locale ("1,18" in Turkish).
 
 ## Privacy and security
 
@@ -215,7 +216,7 @@ There are **275 tests**, and they run on the CPU without downloading anything. A
 | Assistants and versions | 22 | Projects, assistant IDs from Turkish names, recipes, run listing; train → evaluate → v1 → v2 end to end; read-only version files; stale reports refused. |
 | Training | 26 | Real (tiny) LoRA training in process: event order, no path leaks, run records, cancel, chat data, periodic validation; the progress throttle; training from a Parquet file; rebuilding a run's curves from its events; dataset preview and model inspection for the wizard. |
 | Model sources and memory | 20 | Local and Hugging Face model IDs, license from model cards, parameter counts from safetensors headers, memory estimate rules. |
-| Studio | 46 | Theme, background tasks reporting on the UI thread, Turkish UI text and number format, **every UI string and core error message translated** (re-extracted with `lupdate` in the test), overview, wizard steps, training view, evaluation page; end to end from the main window: a run trained and reopened, closing Studio cancels a run, a run evaluated in a subprocess and turned into v1, a version exported as a merged model; syncing with the Hub, the team panel, the connection dialog, and keeping events local while the Hub is unreachable. |
+| Studio | 49 | Both themes (same color keys, no stray colors), background tasks reporting on the UI thread, Turkish UI text and number format, **every UI string and core error message translated** (re-extracted with `lupdate` in the test), overview, wizard steps, training view, evaluation page; end to end from the main window: a run trained and reopened, closing Studio cancels a run, a run evaluated in a subprocess and turned into v1, a version exported as a merged model; syncing with the Hub, the team panel, the connection dialog, and keeping events local while the Hub is unreachable. |
 | CLI | 12 | Commands, plain-language errors, output formatting; Hub connect, status and sync; the CLI and Studio start without importing torch. |
 | Jobs and export | 12 | Evaluation and export in real subprocesses, cancelling them, a crashing worker reported as a failure; **batched generation gives the same answers as one by one**; the merged export gives the same output as base model + adapter; a cancelled export leaves no folder behind. |
 | Event log | 3 | Idempotent appends, ordering, the unsynced queue for the Hub. |
@@ -286,7 +287,7 @@ scripts/         update_translations.py
 - Only the last assistant reply of a multi-turn conversation is trained.
 - The memory estimate assumes every example is `max_length` long and was calibrated on one model and one GPU.
 - Training cannot be paused, only cancelled (pausing needs checkpoints).
-- Studio has a light theme only.
+- Switching the theme takes effect after restarting Studio.
 - Studio runs one job at a time (training, evaluation or export): each loads a model, and on a small GPU or laptop they would not fit side by side.
 - Evaluation and export show elapsed time but no progress percentage yet.
 

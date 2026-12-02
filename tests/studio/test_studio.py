@@ -64,6 +64,56 @@ def test_apply_theme(qapp: QApplication) -> None:
     assert "QFrame#Card" in qapp.styleSheet()
 
 
+def test_themes_define_the_same_colors(qapp: QApplication) -> None:
+    import re
+
+    from tunehive.studio import theme
+
+    assert theme.DARK.keys() == theme.LIGHT.keys()
+    try:
+        for name in theme.THEMES:
+            apply_theme(qapp, name)
+            sheet = qapp.styleSheet()
+            assert theme.COLORS["canvas"] in sheet
+            assert theme.STATUS_COLORS["finished"] == (
+                theme.COLORS["success"],
+                theme.COLORS["success_soft"],
+            )
+            # Every color in the stylesheet comes from the active palette.
+            used = set(re.findall(r"#[0-9A-Fa-f]{6}\b", sheet))
+            assert used <= set(theme.COLORS.values())
+    finally:
+        apply_theme(qapp, "light")
+
+
+def test_choose_theme(monkeypatch: pytest.MonkeyPatch) -> None:
+    from tunehive.studio.theme import THEME_ENV, choose_theme
+
+    monkeypatch.delenv(THEME_ENV, raising=False)
+    assert choose_theme(None) == "dark"
+    assert choose_theme("light") == "light"
+    assert choose_theme("pink") == "dark"
+    monkeypatch.setenv(THEME_ENV, "light")
+    assert choose_theme("dark") == "light"
+
+
+def test_theme_button_saves_the_other_theme(
+    qtbot: QtBot, settings: QSettings, english: None
+) -> None:
+    from tunehive.studio.theme import THEME_KEY, current_theme
+
+    window = MainWindow(IDENTITY, settings, detect_hardware=False)
+    qtbot.addWidget(window)
+    start = current_theme()
+    window.top_bar.theme.click()
+    other = "light" if start == "dark" else "dark"
+    assert settings.value(THEME_KEY) == other
+    assert "next start" in window.statusBar().currentMessage()
+    assert current_theme() == start  # the running window keeps its theme
+    window.top_bar.theme.click()
+    assert settings.value(THEME_KEY) == start
+
+
 def test_initials() -> None:
     assert initials("Egemen Korkmaz") == "EK"
     assert initials("ayse") == "A"

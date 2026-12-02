@@ -56,6 +56,7 @@ from tunehive.studio.jobs import JobBridge
 from tunehive.studio.pages import NewAssistantDialog, OverviewPage, WelcomePage
 from tunehive.studio.sync import SyncClient
 from tunehive.studio.tasks import run_in_background
+from tunehive.studio.theme import THEME_KEY, ThemeName, current_theme
 from tunehive.studio.wizard import DatasetStep, ModelStep, TrainingStep
 
 LAST_PROJECT_KEY = "last_project"
@@ -177,6 +178,7 @@ class MainWindow(QMainWindow):
         self.sync.team_changed.connect(self._on_team)
         self.sync.status_changed.connect(self._on_hub_status)
         self.top_bar.hub_requested.connect(self.ask_hub)
+        self.top_bar.theme_toggle_requested.connect(self.toggle_theme)
         self._on_hub_status(self.sync.state, self.sync.error_key)
         self.top_bar.assistant_selected.connect(self.select_assistant)
         self.top_bar.new_assistant_requested.connect(self.ask_new_assistant)
@@ -640,6 +642,22 @@ class MainWindow(QMainWindow):
         if self.exporting is not None:
             return self.tr("An export is running. Wait for it to finish first.")
         return None
+
+    # --- theme ----------------------------------------------------------------------------
+
+    def toggle_theme(self) -> None:
+        """Save the other theme; Studio uses it from the next start."""
+        saved = self.settings.value(THEME_KEY)
+        current = saved if saved in ("dark", "light") else current_theme()
+        new: ThemeName = "light" if current == "dark" else "dark"
+        self.settings.setValue(THEME_KEY, new)
+        self.top_bar.set_theme_name(new)
+        message = (
+            self.tr("The light theme is used from the next start of Studio.")
+            if new == "light"
+            else self.tr("The dark theme is used from the next start of Studio.")
+        )
+        self.statusBar().showMessage(message, 10_000)
 
     # --- team server ----------------------------------------------------------------------
 
