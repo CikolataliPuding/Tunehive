@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
 
 from tunehive.core.assistants.project import Assistant, Project
 from tunehive.core.assistants.versions import VersionRecord, create_version
+from tunehive.core.datasets.lengths import LengthStats, measure_dataset_lengths
 from tunehive.core.datasets.sources import DATA_DIR, DatasetRef, fetch_dataset
 from tunehive.core.errors import TunehiveError
 from tunehive.core.evaluation.process import LOG_FILE as EVAL_LOG
@@ -190,10 +191,10 @@ class MainWindow(QMainWindow):
         self.welcome.open_requested.connect(self.open_project)
         self.welcome.create_requested.connect(self.create_project)
         self.dataset_step.continue_requested.connect(lambda: self.show_step("model"))
-        self.dataset_step.changed.connect(self.training_step.setup.refresh)
+        self.dataset_step.changed.connect(self.measure_lengths)
         self.dataset_step.fetch_requested.connect(self.fetch_dataset)
         self.model_step.continue_requested.connect(lambda: self.show_step("training"))
-        self.model_step.changed.connect(self.training_step.setup.refresh)
+        self.model_step.changed.connect(self.measure_lengths)
         self.training_step.setup.start_requested.connect(self.start_run)
         self.training_step.setup.go_to.connect(self.show_step)
         self.training_step.view.cancel_requested.connect(self.cancel_run)
@@ -270,6 +271,7 @@ class MainWindow(QMainWindow):
         if selected is None and snapshot.assistants:
             selected = snapshot.assistants[-1].assistant_id  # the newest
         self.top_bar.set_assistants(snapshot.assistants, selected)
+        self.training_step.setup.set_has_assistant(selected is not None)
         if selected is None:
             self.assistant_id = None
             self.snapshot = None
@@ -287,6 +289,7 @@ class MainWindow(QMainWindow):
         if project is None:
             return
         self.assistant_id = assistant_id
+        self.training_step.setup.set_has_assistant(True)
         run_in_background(
             lambda: load_assistant(project, assistant_id), self._on_assistant_loaded, self._on_error
         )
@@ -345,6 +348,35 @@ class MainWindow(QMainWindow):
             self.dataset_step.fetched,
             self.dataset_step.fetch_failed,
         )
+
+    def measure_lengths(self) -> None:
+        """Count the tokens of the chosen dataset with the chosen model's tokenizer."""
+        draft = self.draft
+        key = draft.lengths_key()
+        if key is None:
+            draft.lengths, draft.lengths_for = None, None
+            draft.lengths_state = "none"
+        elif key != draft.lengths_for:
+            path, model, preview = draft.dataset_path, draft.model, draft.preview
+            assert path is not None and model is not None and preview is not None
+            draft.lengths, draft.lengths_for, draft.lengths_state = None, key, "measuring"
+
+            def done(stats: LengthStats) -> None:
+                if draft.lengths_for == key:
+                    draft.lengths, draft.lengths_state = stats, "ready"
+                    self.training_step.setup.refresh()
+
+            def failed(_exc: Exception) -> None:
+                if draft.lengths_for == key:
+                    draft.lengths_state = "failed"
+                    self.training_step.setup.refresh()
+
+            run_in_background(
+                lambda: measure_dataset_lengths(path, model.resolved, preview.format),
+                done,
+                failed,
+            )
+        self.training_step.setup.refresh()
 
     # --- runs -----------------------------------------------------------------------------
 

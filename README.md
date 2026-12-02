@@ -25,6 +25,7 @@ Tunehive is a platform for building private AI assistants that specialize in an 
 | Validation split | Automatic and deterministic: duplicates are dropped, the same question never lands on both sides, and existing rows keep their side as the data grows. 10% of the data, at least 50 and at most 20% of the examples. A separate validation file also works. |
 | Training | LoRA and QLoRA supervised fine-tuning (TRL `SFTTrainer`), loss computed on the answer only, gradient checkpointing, validation loss at 10 points during the run. Training runs in a separate process: a crash or out-of-memory error never takes down the app. |
 | Memory check | `tunehive check` estimates GPU memory before you download any weights, calibrated on real measurements. |
+| Length check | Before training, the examples are counted with the model's tokenizer. Studio and `tunehive check` say how many are longer than `max_length` (their answers get cut off), how many lose their answer entirely, and which length keeps 95% whole. |
 | Evaluation | Your own eval set, each question with its own check type (`exact`, `contains`, `regex`, `json`, `rouge_l`, `semantic`). The base model, the new candidate and the previous version answer side by side, and the report lists per question what improved and what regressed. |
 | Versions | An evaluated run becomes an immutable version (`v1`, `v2`, ...) that pins the adapter and the eval report by SHA-256. |
 | Export | A version as a merged standalone model or a LoRA adapter, with a model card and file hashes. |
@@ -55,7 +56,7 @@ uv run tunehive assistant create "Compressor maintenance assistant"
 #   -> ID: compressor-maintenance-assistant
 
 # 2. A training recipe (recipes/qwen-qlora.json, see "File formats")
-uv run tunehive check recipes/qwen-qlora.json      # will it fit in GPU memory?
+uv run tunehive check recipes/qwen-qlora.json      # will it fit in GPU memory? are examples cut?
 uv run tunehive train recipes/qwen-qlora.json --assistant compressor-maintenance-assistant
 #   Ctrl+C once: stop after the current step. Twice: stop now.
 

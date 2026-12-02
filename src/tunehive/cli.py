@@ -464,6 +464,7 @@ def _check(args: argparse.Namespace) -> int:
     ]:
         print(f"  {label:<18}{format_bytes(value):>10}")
     print(f"  {'total':<18}{format_bytes(estimate.total_bytes):>10}")
+    _print_lengths(config, args.recipe.parent)
     if estimate.available_bytes is None:
         print("No CUDA GPU: memory use cannot be checked against a limit.")
         return 0
@@ -478,6 +479,36 @@ def _check(args: argparse.Namespace) -> int:
     }
     print(messages.get(estimate.verdict, ""))
     return 0 if estimate.verdict != "too_large" else EXIT_ERROR
+
+
+def _print_lengths(config: TrainingConfig, recipe_dir: Path) -> None:
+    """How many examples max_length cuts, counted with the model's tokenizer."""
+    from tunehive.core.datasets.lengths import measure_dataset_lengths
+    from tunehive.core.models.sources import resolve_model
+
+    path = config.dataset_path
+    path = path if path.is_absolute() else recipe_dir / path
+    try:
+        stats = measure_dataset_lengths(path, resolve_model(config.model), config.dataset_format)
+    except TunehiveError as exc:
+        print("Example lengths: not available (" + render_message(exc.key, exc.params) + ")")
+        return
+    limit = config.max_length
+    cut, lost = stats.cut(limit), stats.answer_lost(limit)
+    print(
+        f"Example lengths in tokens: median {stats.percentile(0.5)}, "
+        f"90% under {stats.percentile(0.9)}, longest {stats.totals[-1] if stats.totals else 0}"
+    )
+    if cut == 0:
+        print(f"All {stats.count} examples fit in max_length {limit}.")
+        return
+    print(
+        f"Warning: {cut} of {stats.count} examples ({100 * cut / stats.count:.0f}%) are longer "
+        f"than max_length {limit}; the end of their answer is cut off in training."
+    )
+    if lost:
+        print(f"In {lost} of them the prompt alone fills max_length: nothing left to learn.")
+    print(f"max_length {stats.needed_for(0.95)} would keep 95% of the examples whole.")
 
 
 def format_bytes(value: int) -> str:

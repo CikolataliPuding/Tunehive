@@ -207,6 +207,7 @@ QLabel#CardTitle {{ font-size: 11pt; font-weight: 600; }}
 QLabel#BigNumber {{ font-size: 22pt; font-weight: 600; }}
 QLabel#EmptyTitle {{ font-size: 12pt; font-weight: 600; }}
 QLabel#ErrorText {{ color: {c["danger"]}; }}
+QLabel#WarningText {{ color: {c["warning"]}; }}
 QLabel#Badge {{
     border-radius: 8px; padding: 2px 8px; font-size: 8pt; font-weight: 600;
 }}
@@ -227,13 +228,11 @@ QPushButton#Primary:disabled {{
 }}
 QPushButton#Danger {{ color: {c["danger"]}; border: 1px solid {c["danger_border"]}; }}
 
-QLineEdit, QPlainTextEdit, QSpinBox, QDoubleSpinBox {{
+QLineEdit, QPlainTextEdit {{
     background: {c["card"]}; border: 1px solid {c["border_strong"]}; border-radius: 8px;
     padding: 6px 8px; selection-background-color: {c["accent_soft"]}; selection-color: {c["text"]};
 }}
-QLineEdit:focus, QPlainTextEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus {{
-    border: 1px solid {c["accent"]};
-}}
+QLineEdit:focus, QPlainTextEdit:focus {{ border: 1px solid {c["accent"]}; }}
 
 QTableWidget {{
     background: {c["card"]}; border: none; gridline-color: transparent;
