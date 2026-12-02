@@ -18,7 +18,7 @@
     tunehive versions ASSISTANT                list an assistant's versions
     tunehive version submit ASSISTANT --version V
                                                send a version to the team's registry
-    tunehive registry [ASSISTANT]              the team's versions and their state
+    tunehive registry [list [ASSISTANT]]       the team's versions and their state
     tunehive registry approve|reject|publish ASSISTANT VERSION [--note TEXT]
     tunehive registry rollback ASSISTANT --to VERSION
     tunehive export ASSISTANT --version V --out DIR [--format merged|adapter]
@@ -57,6 +57,7 @@ from tunehive.protocol.events import (
     DatasetLoaded,
     EvaluationDone,
     Event,
+    FeedbackReceived,
     TrainingCancelled,
     TrainingFailed,
     TrainingFinished,
@@ -188,8 +189,11 @@ def _parser() -> argparse.ArgumentParser:
     project_option(vsubmit)
 
     registry = add("registry", _registry_show, "the team's registry of versions")
-    registry.add_argument("assistant_id", nargs="?", default=None)
+    registry.set_defaults(assistant_id=None)
     registry_actions = registry.add_subparsers(dest="registry_action")
+    listing = registry_actions.add_parser("list", help="versions and their state")
+    listing.set_defaults(handler=_registry_show)
+    listing.add_argument("assistant_id", nargs="?", default=None)
     for name, help_text in (
         ("approve", "approve a submitted version (reviewers)"),
         ("reject", "reject a submitted version (reviewers)"),
@@ -1080,6 +1084,9 @@ def format_event(event: Event) -> str:
             return f"Version {event.version_id} published{before}"
         case VersionRolledBack(payload=p):
             return f"Rolled back from {p.from_version_id} to {event.version_id}"
+        case FeedbackReceived(payload=p):
+            comment = " with a comment" if p.has_comment else ""
+            return f"Answer of {event.version_id} rated {p.rating}{comment}"
         case _:
             return event.type
 

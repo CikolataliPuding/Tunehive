@@ -15,6 +15,7 @@ from tunehive.protocol.events import (
     DatasetLoaded,
     EvaluationDone,
     Event,
+    FeedbackReceived,
     TrainingCancelled,
     TrainingFailed,
     TrainingFinished,
@@ -244,6 +245,13 @@ def describe_event(event: Event, names: Mapping[str, str]) -> str:
                 .replace("%2", assistant)
                 .replace("%3", event.version_id or "")
             )
+        case FeedbackReceived(payload=p):
+            message = (
+                translate("StudioText", "Found an answer of %1 (%2) helpful")
+                if p.rating == "up"
+                else translate("StudioText", "Found an answer of %1 (%2) not helpful")
+            )
+            return message.replace("%1", assistant).replace("%2", event.version_id or "")
         case UserOnline():
             return translate("StudioText", "Came online")
         case UserOffline():

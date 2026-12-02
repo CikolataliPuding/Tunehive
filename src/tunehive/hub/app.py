@@ -20,10 +20,11 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from tunehive.core.errors import render_message
+from tunehive.core.errors import TunehiveError, render_message
 from tunehive.hub.files import FileStore, UploadMismatchError, UploadTooLargeError
 from tunehive.hub.jobs import JobError, JobStore, Worker
 from tunehive.hub.registry import RegistryError, RegistryStore, check_package, read_report
+from tunehive.hub.serving import Answerer, ChatStore
 from tunehive.hub.store import HubStore, User
 from tunehive.protocol.events import SCHEMA_VERSION
 from tunehive.protocol.hub_api import (
@@ -65,6 +66,19 @@ from tunehive.protocol.registry import (
     RoleChange,
     Rollback,
 )
+from tunehive.protocol.serving import (
+    ChatRequest,
+    ChatResponse,
+    Choice,
+    ChoiceMessage,
+    Feedback,
+    FeedbackList,
+    GenerateRequest,
+    ModelCard,
+    ModelList,
+    TunehiveInfo,
+    Usage,
+)
 
 log = logging.getLogger("tunehive.hub")
 
@@ -96,6 +110,17 @@ UPLOAD_PATHS = (
 """Routes that take file uploads (raw ``PUT`` bodies); they get the larger upload limit."""
 _SHA256 = r"^[0-9a-f]{64}$"
 _ID = r"^[A-Za-z0-9_][A-Za-z0-9._:-]{0,127}$"
+CHAT_DIR = Path(__file__).parent / "chat"
+CHAT_HEADERS = {
+    # Only this server's own files: no inline scripts, no other origins, no framing.
+    "Content-Security-Policy": (
+        "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; "
+        "img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+    ),
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "Cache-Control": "no-store",
+}
 
 
 class BodyLimit:
@@ -144,11 +169,15 @@ def create_app(
     clock: Clock | None = None,
     files: FileStore | None = None,
     upload_limit: int = MAX_UPLOAD_BYTES,
+    serving: Answerer | None = None,
 ) -> FastAPI:
-    """``files`` holds uploaded datasets and results; without it, remote training is off."""
+    """``files`` holds uploaded datasets, results and version packages; without it,
+    remote training and the registry are off. ``serving`` answers with published
+    versions (the OpenAI-compatible API and Tunehive Chat); without it, that is off."""
     now: Clock = clock or (lambda: datetime.now(UTC))
     jobs = JobStore(store)
     registry = RegistryStore(store)
+    chats = ChatStore(store)
     app = FastAPI(title="Tunehive Hub", docs_url=None, redoc_url=None, openapi_url=None)
     bearer = HTTPBearer(auto_error=False)
 
@@ -556,6 +585,113 @@ def create_app(
     def rollback(assistant_id: AssistantId, request: Rollback, user: Reviewer) -> RegistryAssistant:
         log.info("%s rolled back to %s/%s", user.user_id, assistant_id, request.to_version_id)
         return registry.rollback(user, assistant_id, request.to_version_id, now())
+
+    # --- answering: OpenAI-compatible API (base URL /v1) ----------------------------------
+
+    def published_package(assistant_id: str, store_: FileStore) -> tuple[str, str, Path]:
+        """(name, published version, package) of an assistant, or a 404."""
+        try:
+            assistant = registry.assistant(assistant_id)
+        except RegistryError as exc:
+            raise HubError(404, "hub.not_found") from exc
+        version_id = assistant.published_version_id
+        if version_id is None:
+            raise HubError(404, "registry.nothing_published")
+        package = store_.package_path(assistant_id, version_id)
+        if not package.is_file():
+            raise HubError(404, "hub.not_found")
+        return assistant.name, version_id, package
+
+    @app.get("/v1/models")
+    def models(_user: CurrentUser) -> ModelList:
+        cards = []
+        for assistant in registry.registry().assistants:
+            published = assistant.published_version_id
+            version = next((v for v in assistant.versions if v.version_id == published), None)
+            if version is None or version.published_at is None:
+                continue
+            cards.append(
+                ModelCard(
+                    id=assistant.assistant_id,
+                    created=int(version.published_at.timestamp()),
+                    name=assistant.name,
+                    version_id=version.version_id,
+                )
+            )
+        return ModelList(data=cards)
+
+    @app.post("/v1/chat/completions")
+    def chat_completions(request: ChatRequest, user: CurrentUser, store_: Files) -> ChatResponse:
+        if serving is None:
+            raise HubError(503, "serving.off")
+        if request.stream:
+            raise HubError(422, "serving.no_stream")
+        _name, version_id, package = published_package(request.model, store_)
+        budget = request.max_completion_tokens or request.max_tokens or 512
+        try:
+            result = serving.answer(
+                request.model,
+                version_id,
+                package,
+                GenerateRequest(
+                    messages=list(request.messages),
+                    max_new_tokens=budget,
+                    temperature=request.temperature or 0.0,
+                ),
+            )
+        except TunehiveError as exc:
+            log.warning("serving %s/%s failed: %s", request.model, version_id, exc.key)
+            raise HubError(503, exc.key) from exc
+        moment = now()
+        completion_id = chats.record_answer(
+            user, request.model, version_id, list(request.messages), result.text, moment
+        )
+        return ChatResponse(
+            id=completion_id,
+            created=int(moment.timestamp()),
+            model=request.model,
+            choices=[
+                Choice(
+                    message=ChoiceMessage(content=result.text), finish_reason=result.finish_reason
+                )
+            ],
+            usage=Usage(
+                prompt_tokens=result.prompt_tokens,
+                completion_tokens=result.completion_tokens,
+                total_tokens=result.prompt_tokens + result.completion_tokens,
+            ),
+            tunehive=TunehiveInfo(assistant_id=request.model, version_id=version_id),
+        )
+
+    @app.post(f"{API_PREFIX}/feedback", status_code=204)
+    def give_feedback(feedback: Feedback, user: CurrentUser) -> None:
+        if not chats.rate(user, feedback.completion_id, feedback.rating, feedback.comment, now()):
+            raise HubError(404, "hub.not_found")
+
+    @app.get(f"{API_PREFIX}/feedback")
+    def read_feedback(
+        _user: Builder,
+        assistant_id: Annotated[str | None, Query(pattern=_ID)] = None,
+        limit: Annotated[int, Query(ge=1, le=1000)] = 200,
+    ) -> FeedbackList:
+        return FeedbackList(items=chats.feedback(assistant_id, limit))
+
+    # --- Tunehive Chat (a static page that uses the API above) ----------------------------
+
+    chat_files = {
+        "": ("index.html", "text/html; charset=utf-8"),
+        "app.js": ("app.js", "text/javascript; charset=utf-8"),
+        "app.css": ("app.css", "text/css; charset=utf-8"),
+    }
+
+    @app.get("/chat", include_in_schema=False)
+    @app.get("/chat/{name}", include_in_schema=False)
+    def chat_page(name: str = "") -> Response:
+        if name not in chat_files:
+            raise HubError(404, "hub.not_found")
+        file_name, media_type = chat_files[name]
+        body = (CHAT_DIR / file_name).read_bytes()
+        return Response(body, media_type=media_type, headers=CHAT_HEADERS)
 
     app.add_middleware(BodyLimit, limit=MAX_REQUEST_BYTES, upload_limit=upload_limit)
     return app

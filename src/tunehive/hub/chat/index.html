@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tunehive Chat</title>
+  <link rel="stylesheet" href="/chat/app.css">
+  <script src="/chat/app.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">⬡ Tunehive <span class="muted" data-t="chat">Chat</span></div>
+    <div class="spacer"></div>
+    <select id="assistant" aria-label="Assistant" hidden></select>
+    <span id="who" class="muted"></span>
+    <button id="logout" class="ghost" hidden data-t="logout">Sign out</button>
+  </header>
+
+  <main>
+    <section id="login" class="card narrow" hidden>
+      <h1 data-t="signin_title">Sign in</h1>
+      <p class="muted" data-t="signin_help">Paste the token your Tunehive admin gave you. It stays in this browser tab only.</p>
+      <form id="login-form">
+        <input id="token" type="password" autocomplete="off" spellcheck="false" required>
+        <button type="submit" class="primary" data-t="signin">Sign in</button>
+      </form>
+      <p id="login-error" class="error" hidden></p>
+    </section>
+
+    <section id="chat" hidden>
+      <div id="empty" class="card narrow" hidden>
+        <h1 data-t="nothing_title">No assistant is published yet</h1>
+        <p class="muted" data-t="nothing_help">When a reviewer publishes a version in Tunehive Studio, it appears here.</p>
+      </div>
+      <div id="conversation" class="conversation"></div>
+      <form id="ask" class="ask">
+        <textarea id="question" rows="2" maxlength="20000" required></textarea>
+        <button type="submit" class="primary" id="send" data-t="send">Send</button>
+      </form>
+      <p class="muted small" data-t="privacy">Answers come from your team's own server. Ratings help the team improve the assistant.</p>
+    </section>
+  </main>
+</body>
+</html>

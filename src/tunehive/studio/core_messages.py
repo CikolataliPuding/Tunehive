@@ -134,6 +134,14 @@ CORE_MESSAGES = (
     QT_TRANSLATE_NOOP("StudioText", "Someone else must approve a version you submitted."),
     QT_TRANSLATE_NOOP("StudioText", "No version of this assistant is published yet."),
     QT_TRANSLATE_NOOP("StudioText", "This version hasn't been submitted to the team server."),
+    QT_TRANSLATE_NOOP(
+        "StudioText", "This team server doesn't answer with assistants. An admin can turn it on."
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "The assistant could not be started, or it stopped answering. Try again; an admin can check the Hub's serving log.",
+    ),
+    QT_TRANSLATE_NOOP("StudioText", "Streamed answers are not supported yet."),
     QT_TRANSLATE_NOOP("StudioText", "The base model could not be found."),
     QT_TRANSLATE_NOOP(
         "StudioText",

@@ -119,6 +119,12 @@ MESSAGES: Mapping[str, str] = {
     "registry.own_version": "Someone else must approve a version you submitted.",
     "registry.nothing_published": "No version of this assistant is published yet.",
     "registry.not_submitted": "This version hasn't been submitted to the team server.",
+    "serving.off": "This team server doesn't answer with assistants. An admin can turn it on.",
+    "serving.unavailable": (
+        "The assistant could not be started, or it stopped answering. Try again; an admin "
+        "can check the Hub's serving log."
+    ),
+    "serving.no_stream": "Streamed answers are not supported yet.",
     "model.not_found": "The base model could not be found.",
     "model.no_safetensors": (
         "This model has no safetensors weights. Tunehive does not load pickle-based "

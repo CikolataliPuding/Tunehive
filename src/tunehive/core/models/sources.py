@@ -84,6 +84,18 @@ def _resolve_hf(repo_id: str, revision: str | None) -> ResolvedModel:
     )
 
 
+def model_on_server(model_id: str, revision: str | None, models_dir: Path | None) -> ModelRef:
+    """A Hugging Face model as a server finds it: from ``models_dir/<org>/<name>`` if
+    it has it there (servers without internet access), else from Hugging Face."""
+    if models_dir is not None:
+        local = models_dir.joinpath(*model_id.split("/"))
+        if (local / "config.json").is_file() and local.resolve().is_relative_to(
+            models_dir.resolve()
+        ):
+            return ModelRef(source="local", ref=str(local))
+    return ModelRef(source="hf", ref=model_id, revision=revision)
+
+
 def local_model_id(path: Path) -> str:
     """Public id for a local model folder: ``local/<folder name>``, never the full path."""
     name = re.sub(r"[^A-Za-z0-9._-]+", "-", path.resolve().name).strip("-.")
