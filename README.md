@@ -161,7 +161,10 @@ A Hugging Face dataset is fetched once, on request (`tunehive dataset fetch org/
 {"prompt": "Answer in JSON", "check": "json"}
 {"prompt": "Max pressure?", "pattern": "^\\d+ bar$", "check": "regex"}
 {"prompt": "How do I check the belt?", "reference": "Check tension, replace if worn.", "check": "semantic"}
+{"prompt": "Max pressure?", "input": "The pump runs at up to 10 bar.", "keywords": ["10"], "check": "contains"}
 ```
+
+`input` gives the question its context (a passage from a manual, for example). It goes where the training data's `input` column went, so models trained on question + context data are tested the same way. `examples/evals/` has two ready sets: `alpaca-2k-en.jsonl` for `mhenrichsen/alpaca_2k_test` and `wikirag-tr.jsonl` (Turkish questions with context, including four where the context lacks the answer and the model should say so) for `Metin/WikiRAG-TR`; `alpaca-2k-en+wikirag-tr.jsonl` is both together, for a model trained on both datasets.
 
 Pick the check that matches the question. **`semantic` does not catch wrong numbers:** an embedding model rates "every 500 hours" and "every 2000 hours" as nearly identical. Use `contains` or `exact` for numbers, units and dates. `semantic` uses a small multilingual model on the CPU (`paraphrase-multilingual-MiniLM-L12-v2`, about 470 MB, downloaded on first use).
 

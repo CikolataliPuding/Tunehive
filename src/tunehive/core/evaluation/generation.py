@@ -31,11 +31,13 @@ class GenerationSettings(BaseModel):
 def render_prompt(tokenizer: Any, item: EvalItem, dataset_format: DatasetFormat) -> str:
     """Format a question the same way the training data was formatted."""
     if dataset_format == "instruction":
-        return instruction_prompt({"instruction": item.prompt})
+        return instruction_prompt({"instruction": item.prompt, "input": item.input})
     messages = []
     if item.system:
         messages.append({"role": "system", "content": item.system})
-    messages.append({"role": "user", "content": item.prompt})
+    context = item.input.strip()
+    content = f"{context}\n\n{item.prompt}" if context else item.prompt
+    messages.append({"role": "user", "content": content})
     text: str = tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
     return text
 

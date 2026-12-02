@@ -1,0 +1,15 @@
+{"id": "capital-fr", "prompt": "What is the capital of France? Answer with one word.", "reference": "Paris", "check": "contains", "keywords": ["Paris"]}
+{"id": "planets", "prompt": "How many planets are in the Solar System? Answer with a number only.", "check": "regex", "pattern": "^\\D*8\\D*$"}
+{"id": "math-add", "prompt": "What is 17 + 25? Reply with the number only.", "check": "regex", "pattern": "^\\D*42\\D*$"}
+{"id": "math-percent", "prompt": "What is 20 percent of 150? Reply with the number only.", "check": "regex", "pattern": "^\\D*30(\\.0+)?\\D*$"}
+{"id": "opposite", "prompt": "Give the opposite of the word \"increase\". Answer with one word.", "check": "contains", "keywords": ["decrease"]}
+{"id": "sentiment", "prompt": "Classify the sentiment of this review as positive or negative: \"The battery died after two days and support never answered.\"", "check": "contains", "keywords": ["negative"]}
+{"id": "json-person", "prompt": "Return a JSON object with the keys \"name\" and \"age\" for a person named Ada who is 36. Output only the JSON.", "check": "json"}
+{"id": "list-colors", "prompt": "List the three primary colors of light, separated by commas.", "check": "contains", "keywords": ["red", "green", "blue"]}
+{"id": "photosynthesis", "prompt": "Explain photosynthesis in one sentence.", "reference": "Photosynthesis is the process by which plants use sunlight, water and carbon dioxide to make glucose and release oxygen.", "check": "rouge_l"}
+{"id": "summarize", "prompt": "Summarize the following text in one sentence.", "input": "Machines that are inspected and serviced on a fixed schedule tend to last much longer. Small problems such as worn belts or low oil are found early, before they cause a breakdown that stops production and costs far more to repair.", "reference": "Regular maintenance keeps machines running longer and prevents costly breakdowns.", "check": "rouge_l"}
+{"id": "rewrite-formal", "prompt": "Rewrite this sentence in a formal tone: \"Hey, can you send me the report asap?\"", "reference": "Could you please send me the report at your earliest convenience?", "check": "rouge_l"}
+{"id": "translate-es", "prompt": "Translate \"Good morning\" into Spanish.", "check": "contains", "keywords": ["buenos d"]}
+{"id": "boiling", "prompt": "At what temperature in degrees Celsius does water boil at sea level? Answer with a number.", "check": "regex", "pattern": "\\b100\\b"}
+{"id": "python-func", "prompt": "Write a Python function named add that returns the sum of two numbers.", "check": "regex", "pattern": "def add\\s*\\(\\s*\\w+\\s*,\\s*\\w+\\s*\\)\\s*:"}
+{"id": "tips-sleep", "prompt": "Give three tips for better sleep.", "reference": "Keep a regular sleep schedule, avoid screens and caffeine before bed, and keep your bedroom dark and quiet.", "check": "rouge_l"}

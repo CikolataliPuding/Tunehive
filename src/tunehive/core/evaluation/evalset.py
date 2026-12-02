@@ -7,8 +7,11 @@ One JSON object per line::
     {"prompt": "...", "check": "contains", "keywords": ["valve", "seal"]}
     {"prompt": "...", "check": "json"}
 
-Optional fields: ``id`` (default ``q1``, ``q2``, ...) and ``system`` (a system message
-for chat models).
+Optional fields: ``id`` (default ``q1``, ``q2``, ...), ``system`` (a system message
+for chat models) and ``input`` (context for the question, such as a passage from a
+manual, placed where the training data's ``input`` column was)::
+
+    {"prompt": "Max pressure?", "input": "The pump runs at up to 10 bar.", "check": "json"}
 """
 
 import hashlib
@@ -34,6 +37,8 @@ class EvalItem(BaseModel):
     id: str = Field(default="", max_length=64)
     prompt: str = Field(min_length=1)
     system: str | None = None
+    input: str = ""
+    """Context for the question; the instruction format's ``input``."""
     reference: str = ""
     check: CheckType = "rouge_l"
     pattern: str | None = None
@@ -64,12 +69,19 @@ class EvalSet(BaseModel):
     @property
     def hash(self) -> str:
         canonical = json.dumps(
-            [item.model_dump() for item in self.items],
+            [_hashed_fields(item) for item in self.items],
             ensure_ascii=False,
             sort_keys=True,
             separators=(",", ":"),
         )
         return "sha256:" + hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _hashed_fields(item: EvalItem) -> dict[str, object]:
+    fields = item.model_dump()
+    if not item.input:
+        del fields["input"]  # eval sets without context keep the hash they always had
+    return fields
 
 
 def load_eval_set(path: Path) -> EvalSet:

@@ -6,7 +6,7 @@ import pytest
 
 from tunehive.core.errors import TunehiveError
 from tunehive.core.evaluation.checks import cosine, is_json, rouge_l_f1, run_check
-from tunehive.core.evaluation.evalset import EvalItem, load_eval_set
+from tunehive.core.evaluation.evalset import EvalItem, EvalSet, load_eval_set
 from tunehive.core.evaluation.report import VariantResult, compare, event_metrics, summarize
 from tunehive.core.text import normalize_text, words
 
@@ -99,7 +99,46 @@ def test_load_eval_set_assigns_ids_and_hash(tmp_path: Path) -> None:
     eval_set = load_eval_set(path)
     assert [i.id for i in eval_set.items] == ["q1", "fmt"]
     assert eval_set.name == "evals"
-    assert eval_set.hash.startswith("sha256:")
+    # Pinned: eval sets without context must keep the hash recorded in earlier versions.
+    assert eval_set.hash == (
+        "sha256:42450510e9c3eeb1d252b2a5b05acd579c1b6c775effd58911a77670cf87c4a9"
+    )
+
+
+def test_context_is_placed_like_the_training_input(tmp_path: Path) -> None:
+    from tunehive.core.evaluation.generation import render_prompt
+
+    path = tmp_path / "evals.jsonl"
+    path.write_text(
+        '{"prompt": "Basınç kaç bar?", "input": "Pompa en fazla 10 bar ile çalışır.",'
+        ' "check": "contains", "keywords": ["10"]}\n',
+        encoding="utf-8",
+    )
+    eval_set = load_eval_set(path)
+    item = eval_set.items[0]
+    assert render_prompt(None, item, "instruction") == (
+        "### Instruction:\nBasınç kaç bar?\n\n"
+        "### Input:\nPompa en fazla 10 bar ile çalışır.\n\n"
+        "### Response:\n"
+    )
+    without_input = item.model_copy(update={"input": ""})
+    assert render_prompt(None, without_input, "instruction") == (
+        "### Instruction:\nBasınç kaç bar?\n\n### Response:\n"
+    )
+    assert eval_set.hash != EvalSet(name="e", items=[without_input]).hash
+
+
+def test_chat_prompt_puts_the_context_before_the_question() -> None:
+    from tunehive.core.evaluation.generation import render_prompt
+
+    class Tokenizer:
+        def apply_chat_template(self, messages: Any, **_: Any) -> str:
+            return repr(messages)
+
+    item = EvalItem(prompt="Basınç?", input="10 bar.", check="json")
+    assert render_prompt(Tokenizer(), item, "chat") == repr(
+        [{"role": "user", "content": "10 bar.\n\nBasınç?"}]
+    )
 
 
 @pytest.mark.parametrize(
