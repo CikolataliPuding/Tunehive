@@ -252,3 +252,15 @@ def test_the_overlap_starts_at_a_sentence() -> None:
     assert second.startswith("Osmanlı döneminde")  # a whole sentence, not its middle
     assert second.endswith("nitelendirmiştir.")
     assert "Cenevizliler" in first
+
+
+def test_indexing_updates_passage_counts(tmp_path: Path) -> None:
+    source = tmp_path / "a.txt"
+    source.write_text(MANUAL, encoding="utf-8")
+    base = KnowledgeBase(tmp_path / "knowledge")
+    base.add(source, "u_1")
+    manifest = base.manifest()
+    stale = manifest.documents[0].model_copy(update={"chunks": 99})
+    base._save(manifest.model_copy(update={"documents": [stale]}))
+    info = base.build_index(word_embedder, "words", None)
+    assert base.documents()[0].chunks == info.chunks

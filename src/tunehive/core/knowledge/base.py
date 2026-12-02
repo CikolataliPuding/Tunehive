@@ -239,6 +239,15 @@ class KnowledgeBase:
         target = self.folder / INDEX
         shutil.rmtree(target, ignore_errors=True)
         staging.replace(target)
+        # Passage counts follow the splitting the index was built with.
+        counts: dict[str, int] = {}
+        for chunk in chunks:
+            counts[chunk.document_sha256] = counts.get(chunk.document_sha256, 0) + 1
+        documents = [
+            d.model_copy(update={"chunks": counts.get(d.sha256, 0)}) for d in manifest.documents
+        ]
+        if documents != manifest.documents:
+            self._save(manifest.model_copy(update={"documents": documents}))
         return info
 
     def open_index(self) -> "VectorIndex":

@@ -4,7 +4,7 @@ import shutil
 import time
 from collections.abc import Callable
 from pathlib import Path
-from typing import TextIO
+from typing import Any, TextIO
 
 from pydantic import ValidationError
 from PySide6.QtCore import QEventLoop, QSettings, QTimer
@@ -31,6 +31,7 @@ from tunehive.core.export.export import EXPORT_RECORD, ExportRecord
 from tunehive.core.export.process import ExportJob, ExportProcess
 from tunehive.core.identity import LocalIdentity
 from tunehive.core.jobs.child import JobResult
+from tunehive.core.knowledge.base import Hit, IndexInfo, KnowledgeBase, knowledge_folder
 from tunehive.core.models.hardware import HardwareInfo
 from tunehive.core.sync.client import HubClient
 from tunehive.core.sync.connection import HubConnection, load_connection
@@ -39,7 +40,7 @@ from tunehive.core.sync.remote import fetch_result, needs_follow, pull_events, s
 from tunehive.core.training.config import TrainingConfig
 from tunehive.core.training.history import RunHistory
 from tunehive.core.training.process import TrainingProcess
-from tunehive.protocol.events import Event
+from tunehive.protocol.events import Event, KnowledgeIndexed, KnowledgeIndexedPayload
 from tunehive.protocol.hub_api import Team, TeamMember
 from tunehive.protocol.jobs import JobInfo, WorkerInfo
 from tunehive.protocol.registry import RegistryAssistant
@@ -48,11 +49,13 @@ from tunehive.studio.chrome import Sidebar, TeamPanel, TopBar
 from tunehive.studio.data import (
     AssistantSnapshot,
     EvaluationDetails,
+    KnowledgeSnapshot,
     ProjectSnapshot,
     RunDetails,
     load_assistant,
     load_evaluation,
     load_hardware,
+    load_knowledge,
     load_project,
     load_run,
 )
@@ -61,10 +64,11 @@ from tunehive.studio.evaluation import EvaluationPage
 from tunehive.studio.export import ExportPage
 from tunehive.studio.hub_dialog import HubDialog
 from tunehive.studio.jobs import JobBridge
+from tunehive.studio.knowledge import KnowledgePage
 from tunehive.studio.pages import NewAssistantDialog, OverviewPage, WelcomePage
 from tunehive.studio.publish import PublishPage
 from tunehive.studio.sync import SyncClient
-from tunehive.studio.tasks import run_in_background
+from tunehive.studio.tasks import run_in_background, run_with_progress
 from tunehive.studio.theme import THEME_KEY, ThemeName, current_theme
 from tunehive.studio.wizard import DatasetStep, ModelStep, TrainingStep
 
@@ -161,8 +165,10 @@ class MainWindow(QMainWindow):
         self.evaluation_page = EvaluationPage()
         self.export_page = ExportPage()
         self.publish_page = PublishPage()
+        self.knowledge_page = KnowledgePage()
         self.step_pages: dict[str, QWidget] = {
             "dataset": self.dataset_step,
+            "knowledge": self.knowledge_page,
             "model": self.model_step,
             "training": self.training_step,
             "evaluation": self.evaluation_page,
@@ -227,6 +233,10 @@ class MainWindow(QMainWindow):
         self.export_page.export_requested.connect(self.start_export)
         self.export_page.cancel_requested.connect(self.cancel_export)
         self.publish_page.refresh_requested.connect(self.load_registry)
+        self.knowledge_page.add_requested.connect(self.add_documents)
+        self.knowledge_page.remove_requested.connect(self.remove_document)
+        self.knowledge_page.index_requested.connect(self.index_documents)
+        self.knowledge_page.search_requested.connect(self.search_documents)
         self.publish_page.action_requested.connect(self.registry_action)
         last_eval_set = settings.value(LAST_EVAL_SET_KEY)
         if isinstance(last_eval_set, str) and last_eval_set and Path(last_eval_set).is_file():
@@ -234,6 +244,8 @@ class MainWindow(QMainWindow):
         self.remote_runs: dict[str, RemoteFollow] = {}
         self._remote_scanned = False
         self.team_members: list[TeamMember] = []
+        self._embedder: Any = None
+        """The embedding model, loaded once (indexing or searching) and reused."""
         self.remote_timer = QTimer(self)
         self.remote_timer.setInterval(REMOTE_POLL_MS)
         self.remote_timer.timeout.connect(self.poll_remote_runs)
@@ -363,6 +375,8 @@ class MainWindow(QMainWindow):
         self.sidebar.select(step)
         if step == "publish":
             self.load_registry()
+        if step == "knowledge":
+            self.load_knowledge()
         if step == "training" and self.training_step.currentWidget() is self.training_step.setup:
             self.training_step.setup.refresh()
             self.refresh_workers()
@@ -468,6 +482,157 @@ class MainWindow(QMainWindow):
         self.show_step("training")
         process.start()
         bridge.watch(process.wait)
+
+    # --- documents (the knowledge step) ----------------------------------------------------
+
+    def _knowledge_base(self) -> KnowledgeBase | None:
+        project, assistant_id = self.project, self.assistant_id
+        if project is None or assistant_id is None:
+            return None
+        return KnowledgeBase(knowledge_folder(project.assistant_dir(assistant_id)))
+
+    def load_knowledge(self) -> None:
+        project, assistant_id = self.project, self.assistant_id
+        if project is None or assistant_id is None:
+            return
+        page = self.knowledge_page
+
+        def show(snapshot: KnowledgeSnapshot) -> None:
+            if self.assistant_id == assistant_id:
+                page.set_snapshot(snapshot)
+
+        run_in_background(lambda: load_knowledge(project, assistant_id), show, self._on_error)
+
+    def add_documents(self, paths: list[Path]) -> None:
+        base = self._knowledge_base()
+        if base is None:
+            return
+        page = self.knowledge_page
+        actor = self.identity.user_id
+        page.set_busy(True, self.tr("Reading the documents…"))
+
+        def add() -> list[str]:
+            problems: list[str] = []
+            for path in paths:
+                try:
+                    base.add(path, actor)
+                except TunehiveError as exc:
+                    problems.append(text.error_message(exc.key, exc.params))
+            return problems
+
+        def done(problems: list[str]) -> None:
+            page.set_busy(False)
+            if problems:
+                page.show_status("\n".join(problems), error=True)
+            self.load_knowledge()
+
+        def failed(exc: Exception) -> None:
+            page.set_busy(False)
+            self._on_error(exc)
+
+        run_in_background(add, done, failed)
+
+    def remove_document(self, sha256: str) -> None:
+        base = self._knowledge_base()
+        if base is None:
+            return
+        name = next((d.name for d in base.documents() if d.sha256 == sha256), sha256[:12])
+        if not self.confirm(
+            self.tr("Remove %1?").replace("%1", name),
+            self.tr(
+                "The assistant will no longer answer from this document. Versions made "
+                "before keep their own copy of the index."
+            ),
+        ):
+            return
+        run_in_background(
+            lambda: base.remove(sha256), lambda _e: self.load_knowledge(), self._on_error
+        )
+
+    def index_documents(self) -> None:
+        base = self._knowledge_base()
+        project, assistant_id = self.project, self.assistant_id
+        if base is None or project is None or assistant_id is None:
+            return
+        page = self.knowledge_page
+        actor = self.identity.user_id
+        page.set_busy(True, self.tr("Loading the embedding model (downloaded once, about 470 MB)…"))
+
+        def build(report: Callable[[int, int], None]) -> IndexInfo:
+            from tunehive.core.evaluation.embeddings import TransformerEmbedder
+
+            embedder = TransformerEmbedder()
+            self._embedder = embedder  # reused for searching
+            info = base.build_index(embedder, embedder.model_id, embedder.revision, report)
+            with project.event_log() as log:
+                log.record(
+                    KnowledgeIndexed(
+                        actor=actor,
+                        assistant_id=assistant_id,
+                        payload=KnowledgeIndexedPayload(
+                            knowledge_version_id=info.knowledge_version_id,
+                            documents=info.documents,
+                            chunks=info.chunks,
+                        ),
+                    )
+                )
+            return info
+
+        def done(info: IndexInfo) -> None:
+            page.set_busy(False)
+            page.show_status(
+                self.tr("Indexed %1 documents, %2 passages.")
+                .replace("%1", text.integer(info.documents))
+                .replace("%2", text.integer(info.chunks)),
+                error=False,
+            )
+            self.load_knowledge()
+            self.refresh()
+
+        def failed(exc: Exception) -> None:
+            page.set_busy(False)
+            page.show_status(text.exception_message(exc), error=True)
+
+        run_with_progress(build, page.show_progress, done, failed)
+
+    def search_documents(self, query: str) -> None:
+        base = self._knowledge_base()
+        if base is None:
+            return
+        page = self.knowledge_page
+
+        def search() -> list[Hit]:
+            index = base.open_index()
+            embedder = self._embedder
+            info = index.info
+            if (
+                embedder is None
+                or getattr(embedder, "model_id", None) != info.embedding_model_id
+                or getattr(embedder, "revision", None) != info.embedding_model_revision
+            ):
+                from tunehive.core.evaluation.embeddings import TransformerEmbedder
+                from tunehive.core.models.sources import ModelRef
+
+                embedder = TransformerEmbedder(
+                    ModelRef(
+                        source="hf",
+                        ref=info.embedding_model_id,
+                        revision=info.embedding_model_revision,
+                    )
+                )
+                self._embedder = embedder
+            return index.search(embedder([query])[0], 5)
+
+        def failed(exc: Exception) -> None:
+            page.set_busy(False)
+            page.show_status(text.exception_message(exc), error=True)
+
+        def done(hits: list[Hit]) -> None:
+            page.set_busy(False)
+            page.show_results(hits)
+
+        page.set_busy(True, self.tr("Searching…"))
+        run_in_background(search, done, failed)
 
     # --- the team registry (publish step) --------------------------------------------------
 
