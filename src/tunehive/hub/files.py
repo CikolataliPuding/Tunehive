@@ -12,6 +12,8 @@ import tempfile
 from collections.abc import AsyncIterator
 from pathlib import Path
 
+import anyio
+
 from tunehive.protocol.jobs import MAX_UPLOAD_BYTES
 
 DATASETS = "datasets"
@@ -47,14 +49,16 @@ class FileStore:
         digest = hashlib.sha256()
         size = 0
         handle, temporary = tempfile.mkstemp(dir=self.root / "incoming")
+        os.close(handle)
         try:
-            with os.fdopen(handle, "wb") as out:
+            # Async file writes: a large upload must not block the Hub's other requests.
+            async with await anyio.open_file(temporary, "wb") as out:
                 async for chunk in chunks:
                     size += len(chunk)
                     if size > self.max_bytes:
                         raise UploadTooLargeError
                     digest.update(chunk)
-                    out.write(chunk)
+                    await out.write(chunk)
             if digest.hexdigest() != sha256:
                 raise UploadMismatchError
             os.replace(temporary, target)

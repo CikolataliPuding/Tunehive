@@ -168,7 +168,12 @@ def test_cancelling_a_remote_run(setup: Setup) -> None:
         runner = loop.runner
         assert runner is not None and loop._thread is not None
         client.cancel_job(job.job_id)
-        stopper = threading.Thread(target=lambda: [loop.tick() for _ in range(3)])
+
+        def heartbeats() -> None:
+            for _ in range(3):
+                loop.tick()  # the Hub answers with the cancel
+
+        stopper = threading.Thread(target=heartbeats)
         stopper.start()
         stopper.join()
         loop._thread.join(timeout=600)
