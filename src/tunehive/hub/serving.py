@@ -66,7 +66,7 @@ def unpack_for_serving(package: Path, target: Path) -> None:
             name = PurePosixPath(info.filename)
             if info.is_dir() or name.is_absolute() or ".." in name.parts:
                 continue
-            if not (info.filename == "version.json" or name.parts[0] == "adapter"):
+            if not (info.filename == "version.json" or name.parts[0] in ("adapter", "knowledge")):
                 continue
             destination = target.joinpath(*name.parts)
             destination.parent.mkdir(parents=True, exist_ok=True)

@@ -661,7 +661,9 @@ def create_app(
                 completion_tokens=result.completion_tokens,
                 total_tokens=result.prompt_tokens + result.completion_tokens,
             ),
-            tunehive=TunehiveInfo(assistant_id=request.model, version_id=version_id),
+            tunehive=TunehiveInfo(
+                assistant_id=request.model, version_id=version_id, sources=result.sources
+            ),
         )
 
     @app.post(f"{API_PREFIX}/feedback", status_code=204)

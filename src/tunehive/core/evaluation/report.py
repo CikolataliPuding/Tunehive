@@ -70,6 +70,8 @@ class EvalReport(BaseModel):
     previous_version_id: str | None
     training_overlap: int
     """Eval questions that also appear in the training data (they should not)."""
+    knowledge_version_id: str | None = None
+    """The assistant's documents given as context to every answer, if it has any."""
     items: list[ItemResult]
     summary: EvalSummary
 

@@ -59,6 +59,7 @@ form { display: flex; gap: 8px; margin-top: 12px; }
 .bubble .text { white-space: pre-wrap; overflow-wrap: anywhere; }
 .bubble.pending .text { color: var(--muted); font-style: italic; }
 .bubble.failed .text { color: var(--danger); }
+.sources { margin-top: 6px; color: var(--muted); }
 .rating { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
 .rating button { padding: 3px 10px; font-size: 13px; }
 .rating .comment { flex: 1; min-width: 200px; padding: 4px 8px; font-size: 13px; }

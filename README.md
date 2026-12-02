@@ -32,7 +32,7 @@ Tunehive is a platform for building private AI assistants that specialize in an 
 | Events | Every action is a typed event (`training.progress`, `version.created`, ...), stored in a local log first and sent to the team server when one is connected. Offline, events wait and go out later. |
 | Hub | A small on-prem team server: per-user tokens issued by an admin, an append-only activity log, and a team panel (who is online, who is training what, step, loss, time left). Studio and the CLI connect to it. |
 | Registry and roles | Submit a version to the Hub; a reviewer (someone else) approves or rejects it, then publishes it; roll back to an earlier version at any time. Roles: admin, reviewer, builder, member. Every step is in the activity log with who did it. |
-| Knowledge (RAG, first step) | Add PDF, Word and text documents to an assistant; they are split into passages that remember their page, indexed with a local multilingual embedding model, and searched (`tunehive knowledge add/index/search`). Answering with these passages comes next. |
+| Knowledge (RAG) | Add PDF, Word and text documents to an assistant; they are split into passages that remember their page and indexed with a local multilingual embedding model. Evaluation gives every question its best passages, a version keeps its own copy of the index, and the served assistant answers from the passages and names its sources (document and page) in the API and in Chat. |
 | Answering and feedback | The Hub answers with published versions through an OpenAI-compatible API and Tunehive Chat (a small web page); users rate answers, and the team reads the rated questions and answers to improve the next version. |
 | Remote training | Train on a team GPU server: `tunehive-worker` takes queued runs from the Hub (outgoing connections only), streams progress back and returns the adapter. Choose the server in Studio or with `tunehive train --remote`. |
 | Studio | Desktop app: new-run wizard with data preview and memory check, live training view with loss and validation curves, evaluation screen with answers side by side and version creation, export as a merged model or an adapter, a team panel with your teammates' live training progress, English and Turkish UI. |
@@ -130,6 +130,12 @@ uv run tunehive knowledge list maint-assistant
 ```
 
 Documents are read locally (PDF page by page, Word with its tables, text files in UTF-8 or the Turkish Windows encoding) and kept as copies in the assistant's `knowledge/` folder. They are split into passages of about 900 characters along paragraph boundaries; every passage remembers its document and page. The index uses the same small multilingual model as `semantic` checks, pinned, on the CPU, with exact cosine search, enough for thousands of pages. Scanned PDFs without text are reported (OCR comes later).
+
+**Answering with the documents.** Once an assistant's documents are indexed, everything uses them the same way:
+
+- *Evaluation:* every eval question without its own `input` gets the best passages as context, for the base model, the run and the previous version alike, so the report measures the assistant as it will answer. If the documents changed since indexing, evaluation stops and asks you to index again; the report records the knowledge version.
+- *Versions:* creating a version copies the index into the version (write-once), so a version keeps answering with the documents it was evaluated with. If the documents changed after the evaluation, the version is refused until the run is evaluated again.
+- *Serving and Chat:* the version's package carries its index; the serving process finds the passages for each question, puts them where the training format puts context, and returns them as sources (`tunehive.sources` in the API: number, document, page, score). Chat shows them under the answer.
 
 Like a dataset version, a **knowledge version** is derived from the documents' hashes, the passage settings and the embedding model: the same documents always give the same knowledge version. The `knowledge.indexed` event carries counts and that ID only, never document names or text.
 

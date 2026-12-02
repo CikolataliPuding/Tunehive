@@ -142,6 +142,13 @@ MESSAGES: Mapping[str, str] = {
     "knowledge.no_documents": "Add documents to the assistant's knowledge first.",
     "knowledge.no_index": "The documents are not indexed yet. Index them first.",
     "knowledge.index_damaged": "The search index is damaged. Index the documents again.",
+    "knowledge.index_outdated": (
+        "The assistant's documents changed since they were indexed. Index them again first."
+    ),
+    "version.knowledge_changed": (
+        "The assistant's documents changed after this run was evaluated. Evaluate it again "
+        "so the version is tested with the documents it will use."
+    ),
     "model.not_found": "The base model could not be found.",
     "model.no_safetensors": (
         "This model has no safetensors weights. Tunehive does not load pickle-based "

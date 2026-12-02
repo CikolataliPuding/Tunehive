@@ -103,6 +103,10 @@ class _Summary(_Lenient):
     unchanged: int = 0
 
 
+class _KnowledgeInfo(_Lenient):
+    knowledge_version_id: str
+
+
 class VersionInfo(_Lenient):
     """The fields of a project's ``version.json`` the registry shows."""
 
@@ -118,6 +122,7 @@ class VersionInfo(_Lenient):
     eval_set_name: str | None = None
     eval_set_hash: str | None = None
     eval_summary: _Summary
+    knowledge: _KnowledgeInfo | None = None
 
 
 @dataclass(frozen=True)
@@ -460,6 +465,9 @@ def _version(row: tuple[object, ...]) -> RegistryVersion:
             "improved": info.eval_summary.improved,
             "regressed": info.eval_summary.regressed,
             "unchanged": info.eval_summary.unchanged,
+            "knowledge_version_id": (
+                info.knowledge.knowledge_version_id if info.knowledge else None
+            ),
             "created_by": info.created_by,
             "submitted_by": submitted_by,
             "submitted_at": _parse(str(submitted_at)),

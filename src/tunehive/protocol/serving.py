@@ -61,9 +61,20 @@ class Usage(_Strict):
     total_tokens: int
 
 
+class AnswerSource(_Strict):
+    """A passage an answer was given with: its number in the prompt, document, page."""
+
+    number: int
+    document: Annotated[str, Field(max_length=300)]
+    page: int
+    score: float
+
+
 class TunehiveInfo(_Strict):
     assistant_id: Id
     version_id: Id
+    sources: list[AnswerSource] = []
+    """The passages of the assistant's documents the answer was given with."""
 
 
 class ChatResponse(_Strict):
@@ -133,3 +144,4 @@ class GenerateResult(_Strict):
     prompt_tokens: int
     completion_tokens: int
     finish_reason: Literal["stop", "length"]
+    sources: list[AnswerSource] = []
