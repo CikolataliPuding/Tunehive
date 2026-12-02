@@ -31,6 +31,7 @@ Tunehive is a platform for building private AI assistants that specialize in an 
 | Export | A version as a merged standalone model or a LoRA adapter, with a model card and file hashes. |
 | Events | Every action is a typed event (`training.progress`, `version.created`, ...), stored in a local log first and sent to the team server when one is connected. Offline, events wait and go out later. |
 | Hub | A small on-prem team server: per-user tokens issued by an admin, an append-only activity log, and a team panel (who is online, who is training what, step, loss, time left). Studio and the CLI connect to it. |
+| Remote training | Train on a team GPU server: `tunehive-worker` takes queued runs from the Hub (outgoing connections only), streams progress back and returns the adapter. Choose the server in Studio or with `tunehive train --remote`. |
 | Studio | Desktop app: new-run wizard with data preview and memory check, live training view with loss and validation curves, evaluation screen with answers side by side and version creation, export as a merged model or an adapter, a team panel with your teammates' live training progress, English and Turkish UI. |
 
 ## Quick start
@@ -92,6 +93,22 @@ uv run tunehive-hub serve                             # http://127.0.0.1:8765
 Each user connects once, with the token their admin gave them: in Studio, click the team server status in the top bar; on the command line, `tunehive hub connect http://hub-host:8765`. From then on Studio sends the open project's events every few seconds and shows the team in the right panel. `tunehive sync` sends a project's events by hand, `tunehive hub status` shows who is online. Other admin commands: `tunehive-hub user list`, `user disable ID`, `user token ID` (a new token; the old one stops working).
 
 The Hub speaks plain HTTP. Beyond one machine, put it behind a reverse proxy with TLS so tokens don't travel in clear (it warns when you bind to a non-local address).
+
+### Training on a team server
+
+A GPU server runs `tunehive-worker`. It only connects **out** to the Hub, so the server needs no open ports:
+
+```bash
+# on the Hub (admin)
+uv run tunehive-hub worker add "Lab GPU"              # prints the worker token once
+# on the GPU server
+uv run tunehive-worker connect http://hub-host:8765   # asks for the worker token
+uv run tunehive-worker run                            # takes queued runs until Ctrl+C
+```
+
+Then anyone on the team can train there. In Studio, pick the server under **Train on** in the training step; on the command line, add `--remote` (and optionally `--worker NAME`) to `tunehive train`. The dataset is uploaded to the Hub once (content-addressed and hash-checked), the run is queued, a free server takes it and trains with the same training subprocess Studio uses, and its events stream back: the training view, the team panel and the activity log show it like a local run. Studio can be closed meanwhile; when it opens again it picks the run up. When the run has finished, the adapter, run record and log come back into the project, hash-checked, and evaluation, versions and export work as usual. `tunehive workers` lists servers, `tunehive remote status|follow|cancel RUN` handles a run.
+
+A server without internet access can keep models in `--models-dir` as `<org>/<name>` folders. Datasets and results are stored next to the Hub database (`--files`). Training jobs ask Windows to stay awake, also on Modern Standby laptops, so a run doesn't stop when the screen turns off.
 
 ## Concepts
 
@@ -186,6 +203,7 @@ Local event log (SQLite) ── HubClient (httpx2) ──▶ Hub (FastAPI + SQLi
 - **`tunehive.protocol`:** pydantic schemas for all events, shared by every component. They are versioned, allow-listed (unknown fields are rejected) and immutable.
 - **`tunehive.core`:** all logic, usable from scripts and tests without Qt.
 - **Jobs (`tunehive.core.jobs`):** training and evaluation run as subprocesses. The child writes only protocol lines to stdout: events, then a final result. Everything libraries print goes to stderr and the log file. Cancelling works through a cancel file, **not stdin**: on Windows, a thread blocked reading a stdin pipe deadlocks the child, which we hit and reproduced. If the child dies without a final event, the parent reports the failure on its behalf.
+- **Worker (`tunehive.worker`):** heartbeats every 5 seconds; when idle it claims the oldest queued job, downloads its dataset (hash-checked), trains it in the usual training subprocess, forwards events every 2 seconds, and uploads a zip of the result with its hash. A cancel arrives with the heartbeat. A worker silent for 3 minutes fails its job (`job.worker_lost`), and the Hub tells a returning worker to stop.
 - **Hub (`tunehive.hub`):** FastAPI over SQLite (PostgreSQL later). It takes the user from the token and ignores the `actor` a client sends, and it adds its own receive time and sequence number: client clocks are not trusted for ordering. The activity log is append-only, enforced by SQLite triggers. Sending a batch twice is harmless (events are deduplicated by ID), so the client marks events as sent only after the Hub confirmed them.
 - **Studio (`tunehive.studio`):** the UI thread never blocks. Loading projects and detecting the GPU run on a thread pool, and job events reach widgets as Qt signals. A navy dark theme (default) and a light theme, switched from the top bar and used from the next start. Every string goes through Qt translation, and numbers follow the UI locale ("1,18" in Turkish).
 
@@ -197,6 +215,7 @@ Local event log (SQLite) ── HubClient (httpx2) ──▶ Hub (FastAPI + SQLi
 - Models are loaded only from `safetensors`. Pickle-based weights are refused, because they can run code.
 - Versions are written once (exclusive create, read-only files) and pin the adapter by SHA-256. Export refuses an adapter that changed afterwards.
 - The Hub receives events only, so metadata only. It stores tokens as SHA-256 hashes, never logs them, and Studio keeps its token in your user folder (`~/.tunehive/hub.json`), never in a project. Every request is validated against the same allow-listed schemas; errors are message keys that never echo the request; request bodies are capped at 2 MB; there are no interactive API docs to expose.
+- Remote training sends the dataset file to the team's own Hub and server, only when someone chooses a server, never elsewhere. Jobs carry settings and a content hash, never paths; a model must come from Hugging Face or the server's own models folder. Worker tokens are separate from user tokens (`thub_w_`), a worker can only report events of the run it was given, and those events are stored with the submitting user as actor. Uploads are capped (4 GiB), streamed and hash-checked; results are unpacked with an allow-list (the adapter folder, the run record, the log; no absolute paths, `..` or links).
 - FastAPI depends on the OpenTelemetry *API* package, which does nothing by itself. A test makes sure no OpenTelemetry SDK or exporter is installed.
 - Every run record stores what is needed to reproduce it: the full config, dataset hash and template, base model revision and license, split seed and validation example hashes, and the versions of torch, transformers, peft, trl, datasets and accelerate.
 

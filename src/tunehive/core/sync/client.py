@@ -81,6 +81,8 @@ class _HubHttp:
         self._owned = http is None
         self._http = http or open_http(connection.url, timeout)
         self._auth = {"Authorization": f"Bearer {connection.token}"}
+        # Long transfers get longer timeouts; a client passed in (tests) keeps its own.
+        self._transfer_timeout: Any = TRANSFER_TIMEOUT if self._owned else httpx2.USE_CLIENT_DEFAULT
 
     # --- plumbing -------------------------------------------------------------------------
 
@@ -149,7 +151,7 @@ class _HubHttp:
                 API_PREFIX + path,
                 headers=all_headers,
                 content=chunks(),
-                timeout=TRANSFER_TIMEOUT,
+                timeout=self._transfer_timeout,
             )
         except httpx2.HTTPError as exc:
             raise TunehiveError("hub.unreachable") from exc
@@ -173,7 +175,7 @@ class _HubHttp:
             with (
                 os.fdopen(handle, "wb") as out,
                 self._http.stream(
-                    "GET", API_PREFIX + path, headers=self._auth, timeout=TRANSFER_TIMEOUT
+                    "GET", API_PREFIX + path, headers=self._auth, timeout=self._transfer_timeout
                 ) as response,
             ):
                 if response.status_code >= 400:
