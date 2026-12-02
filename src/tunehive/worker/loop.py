@@ -19,7 +19,7 @@ from typing import Literal
 from tunehive.core.datasets.splits import SplitSettings
 from tunehive.core.errors import TunehiveError
 from tunehive.core.models.hardware import HardwareInfo
-from tunehive.core.models.sources import ModelRef
+from tunehive.core.models.sources import ModelRef, model_on_server
 from tunehive.core.sync.client import WorkerClient
 from tunehive.core.sync.remote import pack_result
 from tunehive.core.training.config import LoraSettings, TrainingConfig, ValidationSettings
@@ -44,15 +44,8 @@ Ended = Literal["finished", "failed", "cancelled"]
 
 
 def model_ref(model: RemoteModel, models_dir: Path | None) -> ModelRef:
-    """The job's model: from ``models_dir/<org>/<name>`` if the server has it there
-    (servers without internet access), else from Hugging Face."""
-    if models_dir is not None:
-        local = models_dir.joinpath(*model.model_id.split("/"))
-        if (local / "config.json").is_file() and local.resolve().is_relative_to(
-            models_dir.resolve()
-        ):
-            return ModelRef(source="local", ref=str(local))
-    return ModelRef(source="hf", ref=model.model_id, revision=model.revision)
+    """The job's model, from the server's models folder if it has it there."""
+    return model_on_server(model.model_id, model.revision, models_dir)
 
 
 def training_config(

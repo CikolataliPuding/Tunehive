@@ -51,6 +51,15 @@ def main(argv: Sequence[str] | None = None) -> int:
     serve = commands.add_parser("serve", help="run the Hub")
     serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=DEFAULT_PORT)
+    serve.add_argument(
+        "--answer",
+        action="store_true",
+        help="answer with published assistants (OpenAI-compatible API and Tunehive Chat)",
+    )
+    serve.add_argument(
+        "--models-dir", type=Path, default=None, help="base models as <org>/<name> folders"
+    )
+    serve.add_argument("--device", default="auto", choices=["auto", "cuda", "mps", "cpu"])
 
     user = commands.add_parser("user", help="manage users")
     user_commands = user.add_subparsers(dest="user_command", required=True)
@@ -87,7 +96,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     db: Path = args.db or default_db()
     files: Path = args.files or db.parent / "files"
     if args.command == "serve":
-        return _serve(db, files, args.host, args.port)
+        return _serve(db, files, args.host, args.port, args.answer, args.models_dir, args.device)
     if args.command == "worker":
         return _worker_command(db, args)
     with HubStore(db) as store:
@@ -161,11 +170,20 @@ def _worker_command(db: Path, args: argparse.Namespace) -> int:
     return 0
 
 
-def _serve(db: Path, files: Path, host: str, port: int) -> int:
+def _serve(
+    db: Path,
+    files: Path,
+    host: str,
+    port: int,
+    answer: bool,
+    models_dir: Path | None,
+    device: str,
+) -> int:
     import uvicorn
 
     from tunehive.hub.app import create_app
     from tunehive.hub.files import FileStore
+    from tunehive.hub.serving import ProcessServing
 
     if not _is_loopback(host):
         print(
@@ -179,12 +197,21 @@ def _serve(db: Path, files: Path, host: str, port: int) -> int:
     store = HubStore(db)
     if not store.list_users():
         print("No users yet. Create an admin first: tunehive-hub user add NAME --admin")
+    file_store = FileStore(files)
+    serving = ProcessServing(file_store, models_dir, device) if answer else None
     print(f"Tunehive Hub on http://{host}:{port} (database {db}, files {files})")
+    if serving is not None:
+        print(f"Answering with published assistants: Tunehive Chat on http://{host}:{port}/chat")
     try:
         uvicorn.run(
-            create_app(store, files=FileStore(files)), host=host, port=port, log_level="info"
+            create_app(store, files=file_store, serving=serving),
+            host=host,
+            port=port,
+            log_level="info",
         )
     finally:
+        if serving is not None:
+            serving.stop()
         store.close()
     return 0
 

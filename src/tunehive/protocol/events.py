@@ -301,6 +301,21 @@ class VersionRolledBack(_EventBase):
     payload: VersionRolledBackPayload
 
 
+# --- feedback from chat users (Phase 2) -------------------------------------------------
+
+
+class FeedbackReceivedPayload(_Model):
+    rating: Literal["up", "down"]
+    has_comment: bool = False
+    """Whether the user wrote a comment; the comment itself stays on the Hub."""
+
+
+class FeedbackReceived(_EventBase):
+    required_ids = ("assistant_id", "version_id")
+    type: Literal["feedback.received"] = "feedback.received"
+    payload: FeedbackReceivedPayload
+
+
 # --- union, parsing and Hub-side records ----------------------------------------------
 
 Event = Annotated[
@@ -319,7 +334,8 @@ Event = Annotated[
     | VersionApproved
     | VersionRejected
     | VersionPublished
-    | VersionRolledBack,
+    | VersionRolledBack
+    | FeedbackReceived,
     Field(discriminator="type"),
 ]
 

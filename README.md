@@ -32,6 +32,7 @@ Tunehive is a platform for building private AI assistants that specialize in an 
 | Events | Every action is a typed event (`training.progress`, `version.created`, ...), stored in a local log first and sent to the team server when one is connected. Offline, events wait and go out later. |
 | Hub | A small on-prem team server: per-user tokens issued by an admin, an append-only activity log, and a team panel (who is online, who is training what, step, loss, time left). Studio and the CLI connect to it. |
 | Registry and roles | Submit a version to the Hub; a reviewer (someone else) approves or rejects it, then publishes it; roll back to an earlier version at any time. Roles: admin, reviewer, builder, member. Every step is in the activity log with who did it. |
+| Answering and feedback | The Hub answers with published versions through an OpenAI-compatible API and Tunehive Chat (a small web page); users rate answers, and the team reads the rated questions and answers to improve the next version. |
 | Remote training | Train on a team GPU server: `tunehive-worker` takes queued runs from the Hub (outgoing connections only), streams progress back and returns the adapter. Choose the server in Studio or with `tunehive train --remote`. |
 | Studio | Desktop app: new-run wizard with data preview and memory check, live training view with loss and validation curves, evaluation screen with answers side by side and version creation, export as a merged model or an adapter, a team panel with your teammates' live training progress, English and Turkish UI. |
 
@@ -99,9 +100,24 @@ The Hub speaks plain HTTP. Beyond one machine, put it behind a reverse proxy wit
 
 Every Hub user has a role: **admin** (everything, including users), **reviewer** (approve, reject, publish, roll back), **builder** (train, also on team servers, and submit versions; the default) or **member** (use published assistants). `tunehive-hub user add NAME --role reviewer` sets it, `tunehive-hub user role ID ROLE` changes it.
 
-A version goes from a project to the team in the **Publish** step of Studio (or `tunehive version submit ASSISTANT --version v3`). It travels as a package: the version record, its evaluation report and the adapter, with a SHA-256 for every file; the Hub checks each one and that the adapter is the one the version pinned. A reviewer approves or rejects it (with an optional note), then publishes an approved version; the version published before is retired and can be published again later (a rollback). Nobody approves their own version, except an admin, and that is recorded as self-approved. On the command line: `tunehive registry [ASSISTANT]`, `tunehive registry approve|reject|publish ASSISTANT VERSION [--note TEXT]`, `tunehive registry rollback ASSISTANT --to VERSION`.
+A version goes from a project to the team in the **Publish** step of Studio (or `tunehive version submit ASSISTANT --version v3`). It travels as a package: the version record, its evaluation report and the adapter, with a SHA-256 for every file; the Hub checks each one and that the adapter is the one the version pinned. A reviewer approves or rejects it (with an optional note), then publishes an approved version; the version published before is retired and can be published again later (a rollback). Nobody approves their own version, except an admin, and that is recorded as self-approved. On the command line: `tunehive registry [list ASSISTANT]`, `tunehive registry approve|reject|publish ASSISTANT VERSION [--note TEXT]`, `tunehive registry rollback ASSISTANT --to VERSION`.
 
 Each step is an event in the activity log (`version.submitted`, `version.approved`, `version.rejected`, `version.published`, `version.rolled_back`) with who did it, so a published version is traceable to its data, run, evaluation, submitter and approver. Review notes stay in the registry, not in events. Versions never change on the Hub: submitting the same package again is harmless, a different one with the same ID is refused.
+
+### Answering: OpenAI-compatible API and Tunehive Chat
+
+Start the Hub with `--answer` and it answers with each assistant's **published** version:
+
+```bash
+uv run tunehive-hub serve --answer [--models-dir DIR] [--device auto|cuda|mps|cpu]
+```
+
+- **Tunehive Chat** at `http://hub-host:8765/chat`: sign in with your Hub token, pick an assistant, ask, and rate answers 👍/👎 with an optional comment. English or Turkish, from the browser's language.
+- **OpenAI-compatible API** at `http://hub-host:8765/v1`: `GET /v1/models` lists published assistants, `POST /v1/chat/completions` answers (the model is the assistant ID, the API key is your Hub token; streaming is not supported yet). Existing OpenAI client libraries work with `base_url` set to the Hub.
+
+The Hub starts a separate serving process for the version asked for: the base model with the version's adapter, formatted like its training data, with the same loading code as evaluation. It listens on 127.0.0.1 only, with a fresh secret each start; a crash there never takes the Hub down, and it exits by itself if the Hub is gone. One version is loaded at a time. The engine behind this link is replaceable (llama.cpp, vLLM or Ollama are open options).
+
+Ratings become `feedback.received` events with the rating only. Questions, answers and comments stay in the Hub's database, where builders and reviewers can read them (`GET /api/v1/feedback`) for the assistant's next dataset.
 
 ### Training on a team server
 
@@ -225,6 +241,7 @@ Local event log (SQLite) ── HubClient (httpx2) ──▶ Hub (FastAPI + SQLi
 - Versions are written once (exclusive create, read-only files) and pin the adapter by SHA-256. Export refuses an adapter that changed afterwards.
 - The Hub receives events only, so metadata only. It stores tokens as SHA-256 hashes, never logs them, and Studio keeps its token in your user folder (`~/.tunehive/hub.json`), never in a project. Every request is validated against the same allow-listed schemas; errors are message keys that never echo the request; request bodies are capped at 2 MB; there are no interactive API docs to expose.
 - Remote training sends the dataset file to the team's own Hub and server, only when someone chooses a server, never elsewhere. Jobs carry settings and a content hash, never paths; a model must come from Hugging Face or the server's own models folder. Worker tokens are separate from user tokens (`thub_w_`), a worker can only report events of the run it was given, and those events are stored with the submitting user as actor. Uploads are capped (4 GiB), streamed and hash-checked; results are unpacked with an allow-list (the adapter folder, the run record, the log; no absolute paths, `..` or links).
+- Tunehive Chat loads only the Hub's own files under a strict Content-Security-Policy (no inline scripts, no other origins, no framing); answers are shown as text, never as HTML. The token stays in the browser tab's session storage. The serving process listens on 127.0.0.1 with a per-start secret.
 - FastAPI depends on the OpenTelemetry *API* package, which does nothing by itself. A test makes sure no OpenTelemetry SDK or exporter is installed.
 - Every run record stores what is needed to reproduce it: the full config, dataset hash and template, base model revision and license, split seed and validation example hashes, and the versions of torch, transformers, peft, trl, datasets and accelerate.
 
@@ -320,7 +337,9 @@ scripts/         update_translations.py
 - Studio runs one job at a time (training, evaluation or export): each loads a model, and on a small GPU or laptop they would not fit side by side.
 - Evaluation and export show elapsed time but no progress percentage yet.
 
-**Later phases:** model registry, users and roles, local serving behind an OpenAI-compatible API, a chat app with answer feedback (Phase 2); document ingestion, local RAG, presets for non-experts (Phase 3); air-gapped installer, signed artifacts, SSO (Phase 4).
+**Phase 2, still to do:** streamed answers; more than one model loaded at a time; choosing the serving engine (llama.cpp, vLLM or Ollama); feedback and the registry's activity inside Studio.
+
+**Later phases:** document ingestion, local RAG, presets for non-experts (Phase 3); air-gapped installer, signed artifacts, SSO (Phase 4).
 
 ## License
 
