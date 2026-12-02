@@ -128,6 +128,10 @@ def _run(work_dir: Path, keep_files: bool, models_dir: Path | None) -> int:
     from tunehive.core.models.hardware import detect_hardware
     from tunehive.worker.loop import WorkerLoop
 
+    work_dir = work_dir.expanduser().resolve()
+    if work_dir == Path(work_dir.anchor):
+        print("Choose a folder for the worker's files, not a drive's root.", file=sys.stderr)
+        return EXIT_BAD_INPUT
     stay_awake("Tunehive worker is waiting for training jobs")
     hardware = detect_hardware()
     work_dir.mkdir(parents=True, exist_ok=True)
