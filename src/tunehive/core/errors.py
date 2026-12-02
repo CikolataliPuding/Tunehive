@@ -142,6 +142,10 @@ MESSAGES: Mapping[str, str] = {
     "knowledge.no_documents": "Add documents to the assistant's knowledge first.",
     "knowledge.no_index": "The documents are not indexed yet. Index them first.",
     "knowledge.index_damaged": "The search index is damaged. Index the documents again.",
+    "editor.same_file": (
+        "Save the fixed dataset as a new file; the original stays unchanged so earlier "
+        "runs can still be traced to it."
+    ),
     "knowledge.index_outdated": (
         "The assistant's documents changed since they were indexed. Index them again first."
     ),

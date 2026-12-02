@@ -27,6 +27,7 @@ from PySide6.QtWidgets import (
 
 from tunehive.core.datasets.preview import DatasetPreview, preview_dataset
 from tunehive.core.datasets.sources import DatasetRef
+from tunehive.core.errors import TunehiveError
 from tunehive.core.models.catalog import SUGGESTED_MODELS, ModelInfo, inspect_model
 from tunehive.core.models.hardware import HardwareInfo
 from tunehive.core.models.sources import ModelRef
@@ -48,8 +49,21 @@ def _short(value: Any) -> str:
     return flat if len(flat) <= _CELL_LIMIT else flat[: _CELL_LIMIT - 1] + "…"
 
 
+FIXABLE_KEYS = frozenset(
+    {
+        "dataset.missing_column",
+        "dataset.wrong_type",
+        "dataset.messages_invalid",
+        "dataset.no_assistant_reply",
+    }
+)
+"""Dataset errors a person can fix row by row in the editor."""
+
+
 class DatasetStep(QWidget):
     continue_requested = Signal()
+    edit_requested = Signal(object)
+    """The dataset ``Path`` to review and fix."""
     changed = Signal()
     fetch_requested = Signal(object)
     """A :class:`~tunehive.core.datasets.sources.DatasetRef` the user chose to download."""
@@ -101,6 +115,12 @@ class DatasetStep(QWidget):
 
         footer = QHBoxLayout()
         footer.addStretch(1)
+        self.review = QPushButton(self.tr("Review and fix…"))
+        self.review.setToolTip(
+            self.tr("See every row, find likely problems, fix them and save a new file.")
+        )
+        self.review.hide()
+        footer.addWidget(self.review)
         self.next = QPushButton(self.tr("Continue to model"))
         self.next.setObjectName("Primary")
         footer.addWidget(self.next)
@@ -110,6 +130,10 @@ class DatasetStep(QWidget):
         self.choose.clicked.connect(self._ask_file)
         self.from_hub.clicked.connect(self._ask_hub_dataset)
         self.next.clicked.connect(self.continue_requested)
+        self.review.clicked.connect(
+            lambda: self.edit_requested.emit(self.last_path) if self.last_path else None
+        )
+        self.last_path: Path | None = None
         self._show(None)
 
     def _ask_file(self) -> None:
@@ -147,6 +171,8 @@ class DatasetStep(QWidget):
         self.load(path)
 
     def load(self, path: Path) -> None:
+        self.last_path = path
+        self.review.show()
         self.path.setText(f"{path.parent.name}/{path.name}" if path.parent.name else path.name)
         self.path.setToolTip(str(path))
         self._set_status(self.tr("Checking the dataset…"), error=False)
@@ -167,7 +193,11 @@ class DatasetStep(QWidget):
         self.draft.dataset_path = None
         self.draft.preview = None
         self._show(None)
-        self._set_status(text.exception_message(exc), error=True)
+        message = text.exception_message(exc)
+        fixable = isinstance(exc, TunehiveError) and exc.key in FIXABLE_KEYS
+        if fixable and self.last_path is not None:
+            message += " " + self.tr("Use Review and fix to correct these rows.")
+        self._set_status(message, error=True)
         self.changed.emit()
 
     def _set_status(self, message: str, error: bool) -> None:

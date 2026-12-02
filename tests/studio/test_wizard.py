@@ -88,7 +88,11 @@ def test_dataset_step_shows_plain_errors(qtbot: QtBot, tmp_path: Path) -> None:
     with qtbot.waitSignal(step.changed, timeout=10_000):
         step.load(bad)
     assert draft.preview is None
-    assert step.status.text() == "The 'output' column is missing or empty in 2 rows."
+    assert step.status.text() == (
+        "The 'output' column is missing or empty in 2 rows. "
+        "Use Review and fix to correct these rows."
+    )
+    assert not step.review.isHidden()  # the editor can open the broken file
     assert not step.next.isVisibleTo(step)
 
 

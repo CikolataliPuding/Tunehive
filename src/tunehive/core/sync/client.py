@@ -55,6 +55,7 @@ from tunehive.protocol.registry import (
     RoleChange,
     Rollback,
 )
+from tunehive.protocol.serving import FeedbackList
 
 T = TypeVar("T", bound=BaseModel)
 DEFAULT_TIMEOUT = 10.0
@@ -341,6 +342,11 @@ class HubClient(_HubHttp):
     def version_report(self, assistant_id: str, version_id: str) -> bytes:
         """The version's evaluation report (JSON), for reviewing it."""
         return self._send("GET", f"/registry/{assistant_id}/versions/{version_id}/report").content
+
+    def feedback(self, assistant_id: str | None = None) -> FeedbackList:
+        """Rated answers (builders and reviewers), to improve the next dataset."""
+        params = {"assistant_id": assistant_id} if assistant_id else None
+        return self._request("GET", "/feedback", FeedbackList, params=params)
 
     def set_role(self, user_id: str, role: Role) -> Me:
         return self._request(

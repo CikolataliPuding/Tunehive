@@ -163,6 +163,10 @@ CORE_MESSAGES = (
     QT_TRANSLATE_NOOP("StudioText", "The search index is damaged. Index the documents again."),
     QT_TRANSLATE_NOOP(
         "StudioText",
+        "Save the fixed dataset as a new file; the original stays unchanged so earlier runs can still be traced to it.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
         "The assistant's documents changed since they were indexed. Index them again first.",
     ),
     QT_TRANSLATE_NOOP(
