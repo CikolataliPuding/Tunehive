@@ -105,6 +105,7 @@ def test_requests_without_a_valid_token_are_refused(client: TestClient, store: H
         "user_id": user.user_id,
         "display_name": "Ayşe",
         "is_admin": False,
+        "role": "builder",
     }
     store.set_disabled(user.user_id, True)
     assert client.get(f"{API}/me", headers=auth(user.token)).status_code == 401

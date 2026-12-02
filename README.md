@@ -31,6 +31,7 @@ Tunehive is a platform for building private AI assistants that specialize in an 
 | Export | A version as a merged standalone model or a LoRA adapter, with a model card and file hashes. |
 | Events | Every action is a typed event (`training.progress`, `version.created`, ...), stored in a local log first and sent to the team server when one is connected. Offline, events wait and go out later. |
 | Hub | A small on-prem team server: per-user tokens issued by an admin, an append-only activity log, and a team panel (who is online, who is training what, step, loss, time left). Studio and the CLI connect to it. |
+| Registry and roles | Submit a version to the Hub; a reviewer (someone else) approves or rejects it, then publishes it; roll back to an earlier version at any time. Roles: admin, reviewer, builder, member. Every step is in the activity log with who did it. |
 | Remote training | Train on a team GPU server: `tunehive-worker` takes queued runs from the Hub (outgoing connections only), streams progress back and returns the adapter. Choose the server in Studio or with `tunehive train --remote`. |
 | Studio | Desktop app: new-run wizard with data preview and memory check, live training view with loss and validation curves, evaluation screen with answers side by side and version creation, export as a merged model or an adapter, a team panel with your teammates' live training progress, English and Turkish UI. |
 
@@ -93,6 +94,14 @@ uv run tunehive-hub serve                             # http://127.0.0.1:8765
 Each user connects once, with the token their admin gave them: in Studio, click the team server status in the top bar; on the command line, `tunehive hub connect http://hub-host:8765`. From then on Studio sends the open project's events every few seconds and shows the team in the right panel. `tunehive sync` sends a project's events by hand, `tunehive hub status` shows who is online. Other admin commands: `tunehive-hub user list`, `user disable ID`, `user token ID` (a new token; the old one stops working).
 
 The Hub speaks plain HTTP. Beyond one machine, put it behind a reverse proxy with TLS so tokens don't travel in clear (it warns when you bind to a non-local address).
+
+### Roles, review and publishing
+
+Every Hub user has a role: **admin** (everything, including users), **reviewer** (approve, reject, publish, roll back), **builder** (train, also on team servers, and submit versions; the default) or **member** (use published assistants). `tunehive-hub user add NAME --role reviewer` sets it, `tunehive-hub user role ID ROLE` changes it.
+
+A version goes from a project to the team in the **Publish** step of Studio (or `tunehive version submit ASSISTANT --version v3`). It travels as a package: the version record, its evaluation report and the adapter, with a SHA-256 for every file; the Hub checks each one and that the adapter is the one the version pinned. A reviewer approves or rejects it (with an optional note), then publishes an approved version; the version published before is retired and can be published again later (a rollback). Nobody approves their own version, except an admin, and that is recorded as self-approved. On the command line: `tunehive registry [ASSISTANT]`, `tunehive registry approve|reject|publish ASSISTANT VERSION [--note TEXT]`, `tunehive registry rollback ASSISTANT --to VERSION`.
+
+Each step is an event in the activity log (`version.submitted`, `version.approved`, `version.rejected`, `version.published`, `version.rolled_back`) with who did it, so a published version is traceable to its data, run, evaluation, submitter and approver. Review notes stay in the registry, not in events. Versions never change on the Hub: submitting the same package again is harmless, a different one with the same ID is refused.
 
 ### Training on a team server
 

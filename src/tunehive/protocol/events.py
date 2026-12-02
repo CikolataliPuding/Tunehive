@@ -243,6 +243,64 @@ class VersionCreated(_EventBase):
     payload: VersionCreatedPayload
 
 
+# --- the registry (Phase 2): a version's way to publication -------------------------
+# These are written by the Hub when a team member acts on a version; the actor is that
+# member. Review notes stay in the registry, never in events.
+
+
+class VersionSubmittedPayload(_Model):
+    number: int = Field(ge=1)
+    dataset_version_id: Id
+    eval_set_hash: Id | None = None
+    improved: int = Field(ge=0)
+    regressed: int = Field(ge=0)
+
+
+class VersionSubmitted(_EventBase):
+    required_ids = ("assistant_id", "version_id")
+    type: Literal["version.submitted"] = "version.submitted"
+    payload: VersionSubmittedPayload
+
+
+class VersionApprovedPayload(_Model):
+    self_approved: bool = False
+    """An admin approved their own submission (no second person looked at it)."""
+
+
+class VersionApproved(_EventBase):
+    required_ids = ("assistant_id", "version_id")
+    type: Literal["version.approved"] = "version.approved"
+    payload: VersionApprovedPayload
+
+
+class VersionRejected(_EventBase):
+    required_ids = ("assistant_id", "version_id")
+    type: Literal["version.rejected"] = "version.rejected"
+    payload: EmptyPayload = Field(default_factory=EmptyPayload)
+
+
+class VersionPublishedPayload(_Model):
+    previous_version_id: Id | None = None
+    """The version that was published before, now retired."""
+
+
+class VersionPublished(_EventBase):
+    required_ids = ("assistant_id", "version_id")
+    type: Literal["version.published"] = "version.published"
+    payload: VersionPublishedPayload
+
+
+class VersionRolledBackPayload(_Model):
+    from_version_id: Id
+    """The version taken out of service; ``version_id`` is the one published again."""
+
+
+class VersionRolledBack(_EventBase):
+    required_ids = ("assistant_id", "version_id")
+    type: Literal["version.rolled_back"] = "version.rolled_back"
+    payload: VersionRolledBackPayload
+
+
 # --- union, parsing and Hub-side records ----------------------------------------------
 
 Event = Annotated[
@@ -256,7 +314,12 @@ Event = Annotated[
     | TrainingFailed
     | TrainingCancelled
     | EvaluationDone
-    | VersionCreated,
+    | VersionCreated
+    | VersionSubmitted
+    | VersionApproved
+    | VersionRejected
+    | VersionPublished
+    | VersionRolledBack,
     Field(discriminator="type"),
 ]
 

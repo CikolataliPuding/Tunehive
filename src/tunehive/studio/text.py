@@ -21,7 +21,12 @@ from tunehive.protocol.events import (
     TrainingStarted,
     UserOffline,
     UserOnline,
+    VersionApproved,
     VersionCreated,
+    VersionPublished,
+    VersionRejected,
+    VersionRolledBack,
+    VersionSubmitted,
 )
 
 # lupdate only extracts translate() calls with a literal context, so every call site
@@ -75,6 +80,30 @@ def run_status(status: str) -> str:
         "cancelled": translate("StudioText", "Cancelled"),
     }
     return labels.get(status, translate("StudioText", "Unknown"))
+
+
+def version_state(state: str) -> str:
+    """A version's state in the team registry."""
+    labels = {
+        "local": translate("StudioText", "Not submitted"),
+        "submitted": translate("StudioText", "Submitted"),
+        "approved": translate("StudioText", "Approved"),
+        "rejected": translate("StudioText", "Rejected"),
+        "published": translate("StudioText", "Published"),
+        "retired": translate("StudioText", "Retired"),
+        "rolled_back": translate("StudioText", "Rolled back"),
+    }
+    return labels.get(state, state)
+
+
+def role_name(role: str) -> str:
+    labels = {
+        "admin": translate("StudioText", "admin"),
+        "reviewer": translate("StudioText", "reviewer"),
+        "builder": translate("StudioText", "builder"),
+        "member": translate("StudioText", "member"),
+    }
+    return labels.get(role, role)
 
 
 def check_name(check: str) -> str:
@@ -182,6 +211,38 @@ def describe_event(event: Event, names: Mapping[str, str]) -> str:
                 translate("StudioText", "Created version %1 of %2")
                 .replace("%1", event.version_id or "")
                 .replace("%2", assistant)
+            )
+        case VersionSubmitted():
+            return (
+                translate("StudioText", "Submitted version %1 of %2 for review")
+                .replace("%1", event.version_id or "")
+                .replace("%2", assistant)
+            )
+        case VersionApproved(payload=p):
+            message = (
+                translate("StudioText", "Approved their own version %1 of %2")
+                if p.self_approved
+                else translate("StudioText", "Approved version %1 of %2")
+            )
+            return message.replace("%1", event.version_id or "").replace("%2", assistant)
+        case VersionRejected():
+            return (
+                translate("StudioText", "Rejected version %1 of %2")
+                .replace("%1", event.version_id or "")
+                .replace("%2", assistant)
+            )
+        case VersionPublished():
+            return (
+                translate("StudioText", "Published version %1 of %2")
+                .replace("%1", event.version_id or "")
+                .replace("%2", assistant)
+            )
+        case VersionRolledBack(payload=p):
+            return (
+                translate("StudioText", "Rolled %2 back from %1 to %3")
+                .replace("%1", p.from_version_id)
+                .replace("%2", assistant)
+                .replace("%3", event.version_id or "")
             )
         case UserOnline():
             return translate("StudioText", "Came online")

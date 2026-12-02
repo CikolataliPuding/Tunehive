@@ -16,6 +16,11 @@
     tunehive version create ASSISTANT --run RUN
                                                turn an evaluated run into a version
     tunehive versions ASSISTANT                list an assistant's versions
+    tunehive version submit ASSISTANT --version V
+                                               send a version to the team's registry
+    tunehive registry [ASSISTANT]              the team's versions and their state
+    tunehive registry approve|reject|publish ASSISTANT VERSION [--note TEXT]
+    tunehive registry rollback ASSISTANT --to VERSION
     tunehive export ASSISTANT --version V --out DIR [--format merged|adapter]
                                                export a version for use elsewhere
     tunehive events [--run RUN]                show the local event log
@@ -57,7 +62,12 @@ from tunehive.protocol.events import (
     TrainingFinished,
     TrainingProgress,
     TrainingStarted,
+    VersionApproved,
     VersionCreated,
+    VersionPublished,
+    VersionRejected,
+    VersionRolledBack,
+    VersionSubmitted,
 )
 
 LOG_FILE = "train.log"
@@ -171,6 +181,29 @@ def _parser() -> argparse.ArgumentParser:
     vcreate.add_argument("assistant_id")
     vcreate.add_argument("--run", dest="run_id", required=True)
     project_option(vcreate)
+    vsubmit = version_commands.add_parser("submit", help="send a version to the team registry")
+    vsubmit.set_defaults(handler=_version_submit)
+    vsubmit.add_argument("assistant_id")
+    vsubmit.add_argument("--version", dest="version_id", required=True)
+    project_option(vsubmit)
+
+    registry = add("registry", _registry_show, "the team's registry of versions")
+    registry.add_argument("assistant_id", nargs="?", default=None)
+    registry_actions = registry.add_subparsers(dest="registry_action")
+    for name, help_text in (
+        ("approve", "approve a submitted version (reviewers)"),
+        ("reject", "reject a submitted version (reviewers)"),
+        ("publish", "publish an approved version (reviewers)"),
+    ):
+        action = registry_actions.add_parser(name, help=help_text)
+        action.set_defaults(handler=_registry_act)
+        action.add_argument("assistant_id")
+        action.add_argument("version_id")
+        action.add_argument("--note", default=None, help="a short review note")
+    rollback = registry_actions.add_parser("rollback", help="publish an earlier version again")
+    rollback.set_defaults(handler=_registry_rollback)
+    rollback.add_argument("assistant_id")
+    rollback.add_argument("--to", dest="version_id", required=True)
 
     versions = add("versions", _versions, "list the versions of an assistant")
     versions.add_argument("assistant_id")
@@ -732,6 +765,66 @@ def _remote_cancel(args: argparse.Namespace) -> int:
     return 0
 
 
+# --- the team registry ----------------------------------------------------------------
+
+
+def _version_submit(args: argparse.Namespace) -> int:
+    from tunehive.core.sync.registry import submit_version
+
+    project = Project.open(args.project)
+    with _hub() as client:
+        version = submit_version(client, project, args.assistant_id, args.version_id)
+    print(
+        f"{args.assistant_id} {version.version_id} is {version.state} on the team server. "
+        "A reviewer approves and publishes it."
+    )
+    return 0
+
+
+def _registry_show(args: argparse.Namespace) -> int:
+    with _hub() as client:
+        if args.assistant_id is None:
+            assistants = client.registry().assistants
+        else:
+            assistants = [client.registry_assistant(args.assistant_id)]
+    if not assistants:
+        print("The registry is empty. Submit a version: tunehive version submit ASSISTANT")
+        return 0
+    for assistant in assistants:
+        published = assistant.published_version_id or "none"
+        print(f"{assistant.name} ({assistant.assistant_id}), published: {published}")
+        for v in assistant.versions:
+            mark = "*" if v.version_id == assistant.published_version_id else " "
+            review = f", reviewed by {v.reviewed_by}" if v.reviewed_by else ""
+            own = " (self-approved)" if v.self_approved else ""
+            print(
+                f" {mark} {v.version_id:<5} {v.state:<11} {v.improved} improved, "
+                f"{v.regressed} regressed, submitted by {v.submitted_by}{review}{own}"
+            )
+    return 0
+
+
+def _registry_act(args: argparse.Namespace) -> int:
+    action = args.registry_action
+    with _hub() as client:
+        if action == "publish":
+            client.publish_version(args.assistant_id, args.version_id)
+        else:
+            client.review_version(
+                args.assistant_id, args.version_id, approve=action == "approve", note=args.note
+            )
+    done = {"approve": "approved", "reject": "rejected", "publish": "published"}[action]
+    print(f"{args.assistant_id} {args.version_id} {done}.")
+    return 0
+
+
+def _registry_rollback(args: argparse.Namespace) -> int:
+    with _hub() as client:
+        assistant = client.rollback(args.assistant_id, args.version_id)
+    print(f"{assistant.name}: {assistant.published_version_id} is published again.")
+    return 0
+
+
 def _print_run_warnings(run_dir: Path) -> None:
     from tunehive.core.training.record import RUN_RECORD_FILE, read_run_record
 
@@ -975,6 +1068,18 @@ def format_event(event: Event) -> str:
             return f"Version {event.version_id} created from run {event.run_id}"
         case TrainingFailed(payload=p):
             return f"Training failed: {render_message(p.error_code)}"
+        case VersionSubmitted():
+            return f"Version {event.version_id} submitted for review"
+        case VersionApproved(payload=p):
+            own = " (by its submitter)" if p.self_approved else ""
+            return f"Version {event.version_id} approved{own}"
+        case VersionRejected():
+            return f"Version {event.version_id} rejected"
+        case VersionPublished(payload=p):
+            before = f", replacing {p.previous_version_id}" if p.previous_version_id else ""
+            return f"Version {event.version_id} published{before}"
+        case VersionRolledBack(payload=p):
+            return f"Rolled back from {p.from_version_id} to {event.version_id}"
         case _:
             return event.type
 

@@ -23,6 +23,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from tunehive.core.errors import render_message
 from tunehive.hub.files import FileStore, UploadMismatchError, UploadTooLargeError
 from tunehive.hub.jobs import JobError, JobStore, Worker
+from tunehive.hub.registry import RegistryError, RegistryStore, check_package, read_report
 from tunehive.hub.store import HubStore, User
 from tunehive.protocol.events import SCHEMA_VERSION
 from tunehive.protocol.hub_api import (
@@ -56,6 +57,14 @@ from tunehive.protocol.jobs import (
     WorkerInfo,
     WorkerTick,
 )
+from tunehive.protocol.registry import (
+    Registry,
+    RegistryAssistant,
+    RegistryVersion,
+    Review,
+    RoleChange,
+    Rollback,
+)
 
 log = logging.getLogger("tunehive.hub")
 
@@ -79,7 +88,11 @@ def _error(status: int, key: str) -> JSONResponse:
     return JSONResponse(body.model_dump(), status_code=status)
 
 
-UPLOAD_PATHS = (f"{API_PREFIX}/datasets/", f"{API_PREFIX}/worker/jobs/")
+UPLOAD_PATHS = (
+    f"{API_PREFIX}/datasets/",
+    f"{API_PREFIX}/worker/jobs/",
+    f"{API_PREFIX}/registry/",
+)
 """Routes that take file uploads (raw ``PUT`` bodies); they get the larger upload limit."""
 _SHA256 = r"^[0-9a-f]{64}$"
 _ID = r"^[A-Za-z0-9_][A-Za-z0-9._:-]{0,127}$"
@@ -135,11 +148,16 @@ def create_app(
     """``files`` holds uploaded datasets and results; without it, remote training is off."""
     now: Clock = clock or (lambda: datetime.now(UTC))
     jobs = JobStore(store)
+    registry = RegistryStore(store)
     app = FastAPI(title="Tunehive Hub", docs_url=None, redoc_url=None, openapi_url=None)
     bearer = HTTPBearer(auto_error=False)
 
     @app.exception_handler(HubError)
     async def _hub_error(_request: Request, exc: HubError) -> JSONResponse:
+        return _error(exc.status, exc.key)
+
+    @app.exception_handler(RegistryError)
+    async def _registry_error(_request: Request, exc: RegistryError) -> JSONResponse:
         return _error(exc.status, exc.key)
 
     @app.exception_handler(RequestValidationError)
@@ -177,8 +195,22 @@ def create_app(
             raise HubError(404, "hub.not_found")
         return files
 
+    def builder(user: Annotated[User, Depends(current_user)]) -> User:
+        if not user.can("builder", "reviewer"):
+            raise HubError(403, "hub.role_required")
+        return user
+
+    def reviewer(user: Annotated[User, Depends(current_user)]) -> User:
+        if not user.can("reviewer"):
+            raise HubError(403, "hub.role_required")
+        return user
+
     CurrentUser = Annotated[User, Depends(current_user)]  # noqa: N806 (a type alias)
     Admin = Annotated[User, Depends(admin)]  # noqa: N806
+    Builder = Annotated[User, Depends(builder)]  # noqa: N806
+    Reviewer = Annotated[User, Depends(reviewer)]  # noqa: N806
+    AssistantId = Annotated[str, Path_(pattern=_ID)]  # noqa: N806
+    VersionId = Annotated[str, Path_(pattern=_ID)]  # noqa: N806
     CurrentWorker = Annotated[Worker, Depends(current_worker)]  # noqa: N806
     JobId = Annotated[str, Path_(pattern=_ID)]  # noqa: N806 (validated: safe to log)
     Files = Annotated[FileStore, Depends(file_store)]  # noqa: N806
@@ -216,7 +248,12 @@ def create_app(
     @app.patch(f"{API_PREFIX}/me")
     def update_me(update: UpdateMe, user: CurrentUser) -> Me:
         store.set_display_name(user.user_id, update.display_name)
-        return Me(user_id=user.user_id, display_name=update.display_name, is_admin=user.is_admin)
+        return Me(
+            user_id=user.user_id,
+            display_name=update.display_name,
+            is_admin=user.is_admin,
+            role=user.role,
+        )
 
     @app.post(f"{API_PREFIX}/events")
     def post_events(batch: EventBatch, user: CurrentUser) -> BatchResult:
@@ -262,7 +299,7 @@ def create_app(
 
     @app.post(f"{API_PREFIX}/users", status_code=201)
     def create_user(new: NewUser, _admin: Admin) -> CreatedUser:
-        return store.create_user(new.display_name, new.is_admin)
+        return store.create_user(new.display_name, new.is_admin, new.role)
 
     # --- remote training: clients ---------------------------------------------------------
 
@@ -287,7 +324,7 @@ def create_app(
     async def upload_dataset(
         sha256: Annotated[str, Path_(pattern=_SHA256)],
         request: Request,
-        _user: CurrentUser,
+        _user: Builder,
         store_: Files,
     ) -> DatasetStatus:
         suffix = request.headers.get(SUFFIX_HEADER, "")
@@ -299,7 +336,7 @@ def create_app(
         return DatasetStatus(sha256=sha256, present=True)
 
     @app.post(f"{API_PREFIX}/jobs", status_code=201)
-    def submit_job(request: JobRequest, user: CurrentUser, store_: Files) -> JobInfo:
+    def submit_job(request: JobRequest, user: Builder, store_: Files) -> JobInfo:
         training = request.training
         if not store_.has_dataset(training.dataset_sha256, training.dataset_suffix):
             raise HubError(409, "job.dataset_mismatch")
@@ -423,6 +460,103 @@ def create_app(
         updated = jobs.get_job(job.job_id)
         assert updated is not None
         return updated
+
+    # --- users and roles -----------------------------------------------------------------
+
+    @app.patch(f"{API_PREFIX}/users/{{user_id}}")
+    def change_role(user_id: AssistantId, change: RoleChange, _admin: Admin) -> Me:
+        if not store.set_role(user_id, change.role):
+            raise HubError(404, "hub.not_found")
+        changed = store.get_user(user_id)
+        assert changed is not None
+        log.info("user %s is now %s", user_id, change.role)
+        return changed.me()
+
+    # --- the registry ---------------------------------------------------------------------
+
+    @app.get(f"{API_PREFIX}/registry")
+    def get_registry(_user: CurrentUser) -> Registry:
+        return registry.registry()
+
+    @app.get(f"{API_PREFIX}/registry/{{assistant_id}}")
+    def get_registry_assistant(assistant_id: AssistantId, _user: CurrentUser) -> RegistryAssistant:
+        return registry.assistant(assistant_id)
+
+    @app.put(f"{API_PREFIX}/registry/{{assistant_id}}/versions/{{version_id}}")
+    async def submit_version(
+        assistant_id: AssistantId,
+        version_id: VersionId,
+        request: Request,
+        user: Builder,
+        store_: Files,
+    ) -> RegistryVersion:
+        sha = request.headers.get(SHA256_HEADER, "")
+        if not re.fullmatch(_SHA256, sha):
+            raise HubError(422, "hub.invalid_request")
+        incoming = store_.incoming_path()
+        try:
+            size = await receive_upload(request, store_, incoming, sha)
+            package = check_package(incoming)
+            manifest = package.manifest
+            if (manifest.assistant_id, manifest.version_id) != (assistant_id, version_id):
+                raise HubError(422, "registry.invalid_package")
+            version, new = registry.submit(user, package, sha, size, now())
+            if new:
+                target = store_.package_path(assistant_id, version_id)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                incoming.replace(target)
+                log.info("version %s/%s submitted by %s", assistant_id, version_id, user.user_id)
+            return version
+        finally:
+            incoming.unlink(missing_ok=True)
+
+    @app.get(f"{API_PREFIX}/registry/{{assistant_id}}/versions/{{version_id}}/report")
+    def version_report(
+        assistant_id: AssistantId, version_id: VersionId, _user: Builder, store_: Files
+    ) -> Response:
+        registry.version(assistant_id, version_id)
+        path = store_.package_path(assistant_id, version_id)
+        if not path.is_file():
+            raise HubError(404, "hub.not_found")
+        return Response(read_report(path), media_type="application/json")
+
+    @app.get(f"{API_PREFIX}/registry/{{assistant_id}}/versions/{{version_id}}/package")
+    def version_package(
+        assistant_id: AssistantId, version_id: VersionId, _user: Builder, store_: Files
+    ) -> FileResponse:
+        version = registry.version(assistant_id, version_id)
+        path = store_.package_path(assistant_id, version_id)
+        if not path.is_file():
+            raise HubError(404, "hub.not_found")
+        return FileResponse(
+            path, media_type="application/zip", headers={SHA256_HEADER: version.package_sha256}
+        )
+
+    @app.post(f"{API_PREFIX}/registry/{{assistant_id}}/versions/{{version_id}}/approve")
+    def approve_version(
+        assistant_id: AssistantId, version_id: VersionId, review: Review, user: Reviewer
+    ) -> RegistryVersion:
+        log.info("version %s/%s approved by %s", assistant_id, version_id, user.user_id)
+        return registry.review(user, assistant_id, version_id, True, review.note, now())
+
+    @app.post(f"{API_PREFIX}/registry/{{assistant_id}}/versions/{{version_id}}/reject")
+    def reject_version(
+        assistant_id: AssistantId, version_id: VersionId, review: Review, user: Reviewer
+    ) -> RegistryVersion:
+        log.info("version %s/%s rejected by %s", assistant_id, version_id, user.user_id)
+        return registry.review(user, assistant_id, version_id, False, review.note, now())
+
+    @app.post(f"{API_PREFIX}/registry/{{assistant_id}}/versions/{{version_id}}/publish")
+    def publish_version(
+        assistant_id: AssistantId, version_id: VersionId, user: Reviewer
+    ) -> RegistryAssistant:
+        log.info("version %s/%s published by %s", assistant_id, version_id, user.user_id)
+        return registry.publish(user, assistant_id, version_id, now())
+
+    @app.post(f"{API_PREFIX}/registry/{{assistant_id}}/rollback")
+    def rollback(assistant_id: AssistantId, request: Rollback, user: Reviewer) -> RegistryAssistant:
+        log.info("%s rolled back to %s/%s", user.user_id, assistant_id, request.to_version_id)
+        return registry.rollback(user, assistant_id, request.to_version_id, now())
 
     app.add_middleware(BodyLimit, limit=MAX_REQUEST_BYTES, upload_limit=upload_limit)
     return app

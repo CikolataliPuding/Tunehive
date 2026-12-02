@@ -3,10 +3,16 @@
 import json
 import os
 from collections.abc import Callable
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 
+from tunehive.core.assistants.project import Project
+from tunehive.core.assistants.versions import REPORT_COPY, VERSION_FILE, VersionRecord, versions_dir
+from tunehive.core.evaluation.report import EvalSummary
+from tunehive.core.sync.remote import file_sha256
+from tunehive.core.training.record import BaseModelRecord, DatasetRecord
 from tunehive.core.training.types import RunIds
 from tunehive.protocol.events import (
     DatasetLoaded,
@@ -136,3 +142,56 @@ def build_run_events(run_id: str = "r1") -> list[Event]:
 @pytest.fixture
 def make_run_events() -> Callable[..., list[Event]]:
     return build_run_events
+
+
+# --- versions (registry tests) --------------------------------------------------------
+
+
+@pytest.fixture
+def make_version() -> Callable[..., str]:
+    """Writes a version folder as ``create_version`` does, with its run's adapter."""
+    return _make_version
+
+
+def _make_version(project: Project, assistant_id: str, number: int, weights: bytes) -> str:
+    """A version folder as ``create_version`` writes it, with its run's adapter."""
+    version_id = f"v{number}"
+    run_id = f"run{number}"
+    adapter = project.runs_dir(assistant_id) / run_id / "adapter"
+    adapter.mkdir(parents=True)
+    (adapter / "adapter_model.safetensors").write_bytes(weights)
+    (adapter / "adapter_config.json").write_text('{"r": 4}', encoding="utf-8")
+    record = VersionRecord(
+        version_id=version_id,
+        number=number,
+        assistant_id=assistant_id,
+        run_id=run_id,
+        previous_version_id=f"v{number - 1}" if number > 1 else None,
+        created_at=datetime(2026, 12, 2, tzinfo=UTC),
+        created_by="u_local",
+        dataset=DatasetRecord(
+            name="bakim",
+            format="instruction",
+            version_id="sha256:data",
+            template_id="instruction-v1",
+            num_rows=120,
+        ),
+        split=None,
+        base_model=BaseModelRecord(
+            model_id="Qwen/Qwen2.5-0.5B-Instruct", source="hf", revision="abc", license="apache-2.0"
+        ),
+        method="qlora",
+        adapter_sha256=file_sha256(adapter / "adapter_model.safetensors"),
+        validation_metrics={"val_loss": 1.1},
+        eval_set_name="bakim-eval",
+        eval_set_hash="sha256:evals",
+        eval_report_sha256="1" * 64,
+        eval_summary=EvalSummary(
+            compared_with="base", improved=5, regressed=1, unchanged=2, variants={}
+        ),
+    )
+    folder = versions_dir(project, assistant_id) / version_id
+    folder.mkdir(parents=True)
+    (folder / VERSION_FILE).write_text(record.model_dump_json(indent=2), encoding="utf-8")
+    (folder / REPORT_COPY).write_text('{"items": ["report"]}', encoding="utf-8")
+    return version_id

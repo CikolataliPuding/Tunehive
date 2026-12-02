@@ -109,6 +109,14 @@ def _status_colors(c: dict[str, str]) -> dict[str, tuple[str, str]]:
         "improved": (c["success"], c["success_soft"]),
         "regressed": (c["danger"], c["danger_soft"]),
         "unchanged": (c["text_secondary"], c["canvas"]),
+        # Registry: a version's way to publication.
+        "local": (c["text_secondary"], c["canvas"]),
+        "submitted": (c["info"], c["info_soft"]),
+        "approved": (c["success"], c["success_soft"]),
+        "rejected": (c["danger"], c["danger_soft"]),
+        "published": (c["accent"], c["accent_soft"]),
+        "retired": (c["text_secondary"], c["canvas"]),
+        "rolled_back": (c["warning"], c["warning_soft"]),
     }
 
 
