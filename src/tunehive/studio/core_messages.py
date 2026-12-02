@@ -14,6 +14,19 @@ CORE_MESSAGES = (
     QT_TRANSLATE_NOOP("StudioText", "The dataset has no rows."),
     QT_TRANSLATE_NOOP("StudioText", "Line {line} of the dataset is not valid JSON."),
     QT_TRANSLATE_NOOP("StudioText", "Line {line} of the dataset is not a JSON object."),
+    QT_TRANSLATE_NOOP(
+        "StudioText", "Files ending in '{suffix}' can't be read. Use JSONL, CSV or Parquet."
+    ),
+    QT_TRANSLATE_NOOP("StudioText", "Line {line} of the CSV file has more cells than the header."),
+    QT_TRANSLATE_NOOP("StudioText", "The Parquet file could not be read."),
+    QT_TRANSLATE_NOOP("StudioText", "Columns were mapped to Tunehive's format: {mapping}."),
+    QT_TRANSLATE_NOOP(
+        "StudioText", "Hugging Face has no dataset '{repo_id}', or it needs access you don't have."
+    ),
+    QT_TRANSLATE_NOOP("StudioText", "The dataset has no split '{split}'."),
+    QT_TRANSLATE_NOOP(
+        "StudioText", "The dataset could not be downloaded from Hugging Face. Check the connection."
+    ),
     QT_TRANSLATE_NOOP("StudioText", "The '{column}' column is missing or empty in {count} rows."),
     QT_TRANSLATE_NOOP(
         "StudioText", "The '{column}' column must be text, but it is not in {count} rows."

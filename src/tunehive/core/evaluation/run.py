@@ -4,7 +4,7 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Literal, Protocol
 
-from tunehive.core.datasets.loading import read_jsonl
+from tunehive.core.datasets.loading import read_rows
 from tunehive.core.errors import TunehiveError
 from tunehive.core.evaluation.checks import Embedder, run_check
 from tunehive.core.evaluation.evalset import EvalItem, EvalSet
@@ -149,7 +149,7 @@ def read_report(run_dir: Path) -> EvalReport | None:
 def training_overlap(config: TrainingConfig, eval_set: EvalSet) -> int:
     """How many eval questions also appear (normalized) in the training data."""
     try:
-        rows = read_jsonl(config.dataset_path)
+        rows = read_rows(config.dataset_path)
     except TunehiveError:
         return 0
     questions = {normalize_text(q) for q in (_question(row) for row in rows) if q}

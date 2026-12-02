@@ -21,7 +21,7 @@ Tunehive is a platform for building private AI assistants that specialize in an 
 
 | Area | What you get |
 |---|---|
-| Datasets | JSONL in two formats: instruction (`instruction`, `input`, `output`) and chat (`messages`), detected automatically. Rows are validated with plain-language errors ("The 'output' column is missing or empty in 2 rows"). Each formatted dataset gets a content-hash ID. |
+| Datasets | JSONL, CSV or Parquet files, or a dataset fetched from the Hugging Face Hub, in two formats: instruction (`instruction`, `input`, `output`) and chat (`messages`), detected automatically. Rows are validated with plain-language errors ("The 'output' column is missing or empty in 2 rows"). Common column names (`question`/`answer`, `prompt`/`response`, ShareGPT `conversations`) are mapped, and the preview says so. Each formatted dataset gets a content-hash ID, the same whatever the file type. |
 | Validation split | Automatic and deterministic: duplicates are dropped, the same question never lands on both sides, and existing rows keep their side as the data grows. 10% of the data, at least 50 and at most 20% of the examples. A separate validation file also works. |
 | Training | LoRA and QLoRA supervised fine-tuning (TRL `SFTTrainer`), loss computed on the answer only, gradient checkpointing, validation loss at 10 points during the run. Training runs in a separate process: a crash or out-of-memory error never takes down the app. |
 | Memory check | `tunehive check` estimates GPU memory before you download any weights, calibrated on real measurements. |
@@ -136,7 +136,9 @@ Paths are relative to the recipe file. The project fills in `output_dir`, `assis
 
 A local model folder works too: `"model": {"source": "local", "ref": "../models/my-base"}`.
 
-### Datasets (JSONL, one example per line)
+### Datasets
+
+JSONL (one example per line), CSV with a header row, or Parquet. In JSONL:
 
 ```jsonl
 {"instruction": "What does the red light mean?", "input": "", "output": "Oil pressure is too low."}
@@ -145,7 +147,11 @@ A local model folder works too: `"model": {"source": "local", "ref": "../models/
               {"role": "assistant", "content": "Every 500 operating hours."}]}
 ```
 
-Chat examples are trained on the last assistant reply, rendered with the base model's own chat template.
+Chat examples are trained on the last assistant reply, rendered with the base model's own chat template. In CSV, a `messages` cell holds the conversation as a JSON list.
+
+Columns named `question`/`prompt`/`query`, `answer`/`response`/`completion`/`target` and `context`, or a ShareGPT `conversations` column (`from`/`value`), are mapped to these formats; the preview lists the mapping. Files that already use `instruction` or `messages` are never changed.
+
+A Hugging Face dataset is fetched once, on request (`tunehive dataset fetch org/name --split train`, or "From Hugging Face…" in Studio). The copy goes to the project's `data/` folder as Parquet, with a `.source.json` noting the repository, the exact commit and the license. Runs, versions and model cards record that source. Training always reads the local copy, so changes upstream never change a version. `tunehive dataset preview FILE` checks any dataset file.
 
 ### Eval sets
 
@@ -196,17 +202,17 @@ uv run pytest                     # everything (2–4 minutes on a laptop)
 uv run pytest -m "not slow"       # skip the subprocess tests (about 1 minute)
 ```
 
-There are **254 tests**, and they run on the CPU without downloading anything. A tiny two-layer GPT-2 model with its own small tokenizer is built locally for each test session. Qt tests run offscreen, so no display is needed. Eleven tests are marked `slow` because they start real subprocesses (four of them drive Studio through a full training run, evaluation or export).
+There are **275 tests**, and they run on the CPU without downloading anything. A tiny two-layer GPT-2 model with its own small tokenizer is built locally for each test session. Qt tests run offscreen, so no display is needed. Eleven tests are marked `slow` because they start real subprocesses (four of them drive Studio through a full training run, evaluation or export).
 
 | Area | Tests | What they cover |
 |---|---|---|
 | Event protocol | 32 | Every event type round-trips through JSON; unknown fields, unknown schema versions, naive timestamps, NaN losses and local file paths are rejected. |
-| Datasets and splits | 32 | Both formats, error messages with row counts, Turkish text, dataset IDs; split sizes, determinism, stability as data grows, no question on both sides, conversations kept whole. |
+| Datasets and splits | 49 | JSONL, CSV (line breaks inside cells) and Parquet giving the same dataset ID, column mapping, Hugging Face fetching with provenance (no network: a fake loader), refused repository IDs; both formats, error messages with row counts, Turkish text, dataset IDs; split sizes, determinism, stability as data grows, no question on both sides, conversations kept whole. |
 | Evaluation | 31 | Every check type; our own ROUGE-L, including Turkish letters (which `rouge-score` drops); eval set validation; improved/regressed with a tie margin; summaries carry no question text; generation stays inside the model's context window. |
 | Assistants and versions | 22 | Projects, assistant IDs from Turkish names, recipes, run listing; train → evaluate → v1 → v2 end to end; read-only version files; stale reports refused. |
-| Training | 25 | Real (tiny) LoRA training in process: event order, no path leaks, run records, cancel, chat data, periodic validation; the progress throttle; rebuilding a run's curves from its events; dataset preview and model inspection for the wizard. |
+| Training | 26 | Real (tiny) LoRA training in process: event order, no path leaks, run records, cancel, chat data, periodic validation; the progress throttle; training from a Parquet file; rebuilding a run's curves from its events; dataset preview and model inspection for the wizard. |
 | Model sources and memory | 20 | Local and Hugging Face model IDs, license from model cards, parameter counts from safetensors headers, memory estimate rules. |
-| Studio | 43 | Theme, background tasks reporting on the UI thread, Turkish UI text and number format, **every UI string and core error message translated** (re-extracted with `lupdate` in the test), overview, wizard steps, training view, evaluation page; end to end from the main window: a run trained and reopened, closing Studio cancels a run, a run evaluated in a subprocess and turned into v1, a version exported as a merged model; syncing with the Hub, the team panel, the connection dialog, and keeping events local while the Hub is unreachable. |
+| Studio | 46 | Theme, background tasks reporting on the UI thread, Turkish UI text and number format, **every UI string and core error message translated** (re-extracted with `lupdate` in the test), overview, wizard steps, training view, evaluation page; end to end from the main window: a run trained and reopened, closing Studio cancels a run, a run evaluated in a subprocess and turned into v1, a version exported as a merged model; syncing with the Hub, the team panel, the connection dialog, and keeping events local while the Hub is unreachable. |
 | CLI | 12 | Commands, plain-language errors, output formatting; Hub connect, status and sync; the CLI and Studio start without importing torch. |
 | Jobs and export | 12 | Evaluation and export in real subprocesses, cancelling them, a crashing worker reported as a failure; **batched generation gives the same answers as one by one**; the merged export gives the same output as base model + adapter; a cancelled export leaves no folder behind. |
 | Event log | 3 | Idempotent appends, ordering, the unsynced queue for the Hub. |

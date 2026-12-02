@@ -82,7 +82,16 @@ mypy_path = "$MYPY_CONFIG_FILE_DIR/src,$MYPY_CONFIG_FILE_DIR/tests"
 explicit_package_bases = true
 
 [[tool.mypy.overrides]]
-module = ["bitsandbytes.*", "datasets", "datasets.*", "pyqtgraph", "pyqtgraph.*", "tokenizers.*"]
+module = [
+    "bitsandbytes.*",
+    "datasets",
+    "datasets.*",
+    "pyarrow",
+    "pyarrow.*",
+    "pyqtgraph",
+    "pyqtgraph.*",
+    "tokenizers.*",
+]
 ignore_missing_imports = true
 
 [tool.pydantic-mypy]

@@ -13,6 +13,19 @@ MESSAGES: Mapping[str, str] = {
     "dataset.empty": "The dataset has no rows.",
     "dataset.invalid_json": "Line {line} of the dataset is not valid JSON.",
     "dataset.row_not_object": "Line {line} of the dataset is not a JSON object.",
+    "dataset.unsupported_format": (
+        "Files ending in '{suffix}' can't be read. Use JSONL, CSV or Parquet."
+    ),
+    "dataset.invalid_csv": "Line {line} of the CSV file has more cells than the header.",
+    "dataset.unreadable_parquet": "The Parquet file could not be read.",
+    "dataset.columns_mapped": "Columns were mapped to Tunehive's format: {mapping}.",
+    "dataset.hf_not_found": (
+        "Hugging Face has no dataset '{repo_id}', or it needs access you don't have."
+    ),
+    "dataset.hf_split_not_found": "The dataset has no split '{split}'.",
+    "dataset.hf_unavailable": (
+        "The dataset could not be downloaded from Hugging Face. Check the connection."
+    ),
     "dataset.missing_column": "The '{column}' column is missing or empty in {count} rows.",
     "dataset.wrong_type": "The '{column}' column must be text, but it is not in {count} rows.",
     "dataset.messages_invalid": (
