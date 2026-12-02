@@ -93,6 +93,20 @@ MESSAGES: Mapping[str, str] = {
     "hub.unreachable": "The team server can't be reached. Events are kept here and sent later.",
     "hub.unexpected_response": "The team server sent an unexpected response.",
     "hub.not_configured": "No team server is set up. Connect to one first.",
+    "hub.conflict": "The team server can't do that in the job's current state.",
+    "job.worker_lost": "The training server stopped responding, so the run was stopped.",
+    "job.local_model": (
+        "Training on a server needs a model from Hugging Face; the server can't see "
+        "folders on this computer."
+    ),
+    "job.validation_file": (
+        "Training on a server can't use a separate validation file yet. Use the "
+        "automatic validation split."
+    ),
+    "job.dataset_mismatch": "The dataset file changed or was damaged during the upload.",
+    "job.result_invalid": "The training result from the server is damaged or incomplete.",
+    "job.result_missing": "The server has no result for this run yet.",
+    "job.no_worker": "No training server is connected to the team server.",
     "model.not_found": "The base model could not be found.",
     "model.no_safetensors": (
         "This model has no safetensors weights. Tunehive does not load pickle-based "

@@ -59,6 +59,7 @@ CREATE TABLE IF NOT EXISTS events (
     body         TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS events_actor_type ON events (actor, type, seq);
+CREATE INDEX IF NOT EXISTS events_run ON events (run_id, seq);
 CREATE TRIGGER IF NOT EXISTS events_no_update BEFORE UPDATE ON events
 BEGIN SELECT RAISE(ABORT, 'the activity log is append-only'); END;
 CREATE TRIGGER IF NOT EXISTS events_no_delete BEFORE DELETE ON events
@@ -212,6 +213,18 @@ class HubStore:
             rows = self._conn.execute(
                 "SELECT seq, received_at, body FROM events WHERE seq > ? ORDER BY seq LIMIT ?",
                 (after, limit),
+            ).fetchall()
+        return [
+            ReceivedEvent(event=parse_event(body), received_at=_parse(received), seq=seq)
+            for seq, received, body in rows
+        ]
+
+    def events_for_run(self, run_id: str, after: int, limit: int) -> list[ReceivedEvent]:
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT seq, received_at, body FROM events WHERE run_id = ? AND seq > ? "
+                "ORDER BY seq LIMIT ?",
+                (run_id, after, limit),
             ).fetchall()
         return [
             ReceivedEvent(event=parse_event(body), received_at=_parse(received), seq=seq)
