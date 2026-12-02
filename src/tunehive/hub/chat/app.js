@@ -4,7 +4,7 @@
 
 const TEXT = {
   en: {
-    chat: "Chat", logout: "Sign out", signin_title: "Sign in", signin: "Sign in",
+    chat: "Chat", logout: "Sign out", token_label: "Hub token", signin_title: "Sign in", signin: "Sign in",
     signin_help: "Paste the token your Tunehive admin gave you. It stays in this browser tab only.",
     nothing_title: "No assistant is published yet",
     nothing_help: "When a reviewer publishes a version in Tunehive Studio, it appears here.",
@@ -17,7 +17,7 @@ const TEXT = {
     you: "You", version: "version", cut: "(the answer was cut off)",
   },
   tr: {
-    chat: "Sohbet", logout: "Çıkış", signin_title: "Giriş", signin: "Giriş yap",
+    chat: "Sohbet", logout: "Çıkış", token_label: "Hub token'ı", signin_title: "Giriş", signin: "Giriş yap",
     signin_help: "Tunehive yöneticinizin verdiği token'ı yapıştırın. Yalnızca bu tarayıcı sekmesinde kalır.",
     nothing_title: "Henüz yayında bir asistan yok",
     nothing_help: "Bir gözden geçiren Tunehive Studio'da bir versiyon yayınladığında burada görünür.",
@@ -84,6 +84,8 @@ function translatePage() {
     if (T[key]) node.textContent = T[key];
   }
   $("question").placeholder = T.placeholder;
+  $("token-label").textContent = T.token_label;
+  $("question-label").textContent = T.placeholder;
 }
 
 function showLogin(message) {
@@ -159,13 +161,13 @@ function addRating(bubble, completionId) {
       up.disabled = down.disabled = false;
     }
   }
-  up.addEventListener("click", () => rate("up"));
+  up.addEventListener("click", () => { void rate("up"); });
   down.addEventListener("click", () => {
     if (comment.hidden) { comment.hidden = false; comment.focus(); return; }
-    rate("down");
+    void rate("down");
   });
   comment.addEventListener("keydown", (event) => {
-    if (event.key === "Enter") { event.preventDefault(); rate("down"); }
+    if (event.key === "Enter") { event.preventDefault(); void rate("down"); }
   });
   row.append(up, down, comment, done);
   bubble.append(row);
@@ -209,11 +211,11 @@ async function ask(event) {
 
 document.addEventListener("DOMContentLoaded", () => {
   translatePage();
-  $("login-form").addEventListener("submit", async (event) => {
+  $("login-form").addEventListener("submit", (event) => {
     event.preventDefault();
     saveToken($("token").value.trim());
     $("token").value = "";
-    await start();
+    start().catch((error) => showLogin(error.message));
   });
   $("logout").addEventListener("click", () => {
     saveToken(null);
@@ -225,9 +227,9 @@ document.addEventListener("DOMContentLoaded", () => {
     state.history = [];
     $("conversation").replaceChildren();
   });
-  $("ask").addEventListener("submit", ask);
+  $("ask").addEventListener("submit", (event) => { void ask(event); });
   $("question").addEventListener("keydown", (event) => {
     if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); $("ask").requestSubmit(); }
   });
-  start();
+  start().catch((error) => showLogin(error.message));
 });

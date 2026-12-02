@@ -24,7 +24,7 @@ def build_version(tiny_model_dir: Path, folder: Path, dataset_format: str) -> Pa
 
     model = AutoModelForCausalLM.from_pretrained(tiny_model_dir)
     lora = get_peft_model(model, LoraConfig(r=2, lora_alpha=4, target_modules=["c_attn"]))
-    lora.save_pretrained(folder / "adapter")
+    lora.save_pretrained(str(folder / "adapter"))
     record = VersionRecord(
         version_id="v1",
         number=1,

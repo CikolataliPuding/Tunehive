@@ -21,6 +21,7 @@
       <h1 data-t="signin_title">Sign in</h1>
       <p class="muted" data-t="signin_help">Paste the token your Tunehive admin gave you. It stays in this browser tab only.</p>
       <form id="login-form">
+        <label for="token" id="token-label" class="sr-only">Hub token</label>
         <input id="token" type="password" autocomplete="off" spellcheck="false" required>
         <button type="submit" class="primary" data-t="signin">Sign in</button>
       </form>
@@ -34,6 +35,7 @@
       </div>
       <div id="conversation" class="conversation"></div>
       <form id="ask" class="ask">
+        <label for="question" id="question-label" class="sr-only">Ask a question</label>
         <textarea id="question" rows="2" maxlength="20000" required></textarea>
         <button type="submit" class="primary" id="send" data-t="send">Send</button>
       </form>
