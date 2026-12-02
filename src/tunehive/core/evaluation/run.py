@@ -4,7 +4,7 @@ from collections.abc import Callable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Literal, Protocol
 
-from tunehive.core.datasets.loading import read_jsonl
+from tunehive.core.datasets.loading import read_rows
 from tunehive.core.errors import TunehiveError
 from tunehive.core.evaluation.checks import Embedder, run_check
 from tunehive.core.evaluation.evalset import EvalItem, EvalSet
@@ -22,10 +22,9 @@ from tunehive.core.fileio import write_model_json
 from tunehive.core.jobs.child import JobCancelledError
 from tunehive.core.models.sources import ResolvedModel
 from tunehive.core.text import normalize_text
-from tunehive.core.training.callback import EventSink
 from tunehive.core.training.config import TrainingConfig
 from tunehive.core.training.record import RunRecord, read_run_record
-from tunehive.core.training.runner import ADAPTER_DIR
+from tunehive.core.training.types import ADAPTER_DIR, EventSink
 from tunehive.protocol.events import EvaluationDone, EvaluationDonePayload
 
 REPORT_FILE = "eval_report.json"
@@ -150,7 +149,7 @@ def read_report(run_dir: Path) -> EvalReport | None:
 def training_overlap(config: TrainingConfig, eval_set: EvalSet) -> int:
     """How many eval questions also appear (normalized) in the training data."""
     try:
-        rows = read_jsonl(config.dataset_path)
+        rows = read_rows(config.dataset_path)
     except TunehiveError:
         return 0
     questions = {normalize_text(q) for q in (_question(row) for row in rows) if q}

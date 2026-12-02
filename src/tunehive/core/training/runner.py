@@ -11,7 +11,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal
 
 from tunehive.core.datasets.formatting import DatasetFormat, PreparedDataset, prepare_dataset
-from tunehive.core.datasets.loading import dataset_name_from_path, read_jsonl
+from tunehive.core.datasets.loading import dataset_name_from_path, read_rows
+from tunehive.core.datasets.sources import read_provenance
 from tunehive.core.datasets.splits import (
     Example,
     SplitResult,
@@ -32,7 +33,6 @@ from tunehive.core.models.sources import ResolvedModel, resolve_model
 from tunehive.core.training.callback import (
     Clock,
     EventCallback,
-    EventSink,
     ProgressThrottle,
     RunContext,
 )
@@ -45,6 +45,7 @@ from tunehive.core.training.record import (
     utc_now,
     write_run_record,
 )
+from tunehive.core.training.types import ADAPTER_DIR, EventSink
 from tunehive.protocol.events import (
     DatasetLoaded,
     DatasetLoadedPayload,
@@ -58,8 +59,6 @@ from tunehive.protocol.events import (
 
 if TYPE_CHECKING:
     from transformers import PreTrainedModel, PreTrainedTokenizerBase
-
-ADAPTER_DIR = "adapter"
 
 
 @dataclass(frozen=True)
@@ -92,7 +91,7 @@ def run_training(
     device = choose_device(config.device, config.method, hardware)
 
     dataset = prepare_dataset(
-        read_jsonl(config.dataset_path),
+        read_rows(config.dataset_path),
         name=dataset_name_from_path(config.dataset_path),
         dataset_format=config.dataset_format,
     )
@@ -193,6 +192,7 @@ def run_training(
                 version_id=dataset.version_id,
                 template_id=dataset.template_id,
                 num_rows=dataset.num_rows,
+                source=read_provenance(config.dataset_path),
             ),
             split=split.info,
             base_model=BaseModelRecord(
@@ -240,7 +240,7 @@ def _split(config: TrainingConfig, dataset: PreparedDataset) -> SplitResult:
         return no_validation(dataset.examples)
     if settings.path is not None:
         validation = prepare_dataset(
-            read_jsonl(settings.path),
+            read_rows(settings.path),
             name=dataset_name_from_path(settings.path),
             dataset_format=dataset.format,
         )

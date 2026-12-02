@@ -6,7 +6,8 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict
 
 from tunehive.core.datasets.formatting import DatasetFormat, prepare_dataset
-from tunehive.core.datasets.loading import dataset_name_from_path, read_jsonl
+from tunehive.core.datasets.loading import dataset_name_from_path, load_rows
+from tunehive.core.datasets.sources import FetchedDataset, read_provenance
 from tunehive.core.datasets.splits import SplitSettings, SplitWarning, split_examples
 
 
@@ -18,11 +19,13 @@ class DatasetPreview(BaseModel):
     num_rows: int
     version_id: str
     sample: list[dict[str, Any]]
-    """The first rows as they are in the file, for display."""
+    """The first rows (after column mapping), for display."""
     train_rows: int
     validation_rows: int
     dropped_duplicates: int
     warnings: list[SplitWarning]
+    source: FetchedDataset | None = None
+    """Where the file came from, if Tunehive fetched it (Hugging Face)."""
 
 
 def preview_dataset(
@@ -32,7 +35,8 @@ def preview_dataset(
     sample_size: int = 20,
 ) -> DatasetPreview:
     """Read, validate, format and split a dataset. Raises ``TunehiveError`` if invalid."""
-    rows = read_jsonl(path)
+    loaded = load_rows(path)
+    rows = loaded.rows
     prepared = prepare_dataset(
         rows, name=dataset_name_from_path(path), dataset_format=dataset_format
     )
@@ -46,5 +50,13 @@ def preview_dataset(
         train_rows=result.info.train_rows,
         validation_rows=result.info.validation_rows,
         dropped_duplicates=result.info.dropped_duplicates,
-        warnings=result.info.warnings,
+        warnings=_mapping_warnings(loaded.mapped_columns) + result.info.warnings,
+        source=read_provenance(path),
     )
+
+
+def _mapping_warnings(mapped: dict[str, str]) -> list[SplitWarning]:
+    if not mapped:
+        return []
+    mapping = ", ".join(f"{source} → {target}" for target, source in mapped.items())
+    return [SplitWarning(key="dataset.columns_mapped", params={"mapping": mapping})]

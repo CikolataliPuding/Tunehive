@@ -176,7 +176,7 @@ def window(qtbot: QtBot, tmp_path: Path, ready_draft: RunDraft) -> Iterator[Main
     window.draft.max_length = 64
     window.draft.lora_r = 4
     yield window
-    window.stop_active_run(timeout_seconds=30)
+    window.stop_jobs(timeout_seconds=30)
 
 
 @pytest.mark.slow
@@ -211,3 +211,75 @@ def test_closing_studio_cancels_the_run(qtbot: QtBot, window: MainWindow) -> Non
     window.stop_active_run(timeout_seconds=60)
     assert window.active is None
     assert history.state == "cancelled"
+
+
+# --- other dataset sources -----------------------------------------------------------------
+
+
+def test_dataset_step_reads_csv_and_reports_mapped_columns(qtbot: QtBot, tmp_path: Path) -> None:
+    path = tmp_path / "qa.csv"
+    path.write_text(
+        "question,answer\n" + "".join(f"Soru {i}?,Cevap {i}.\n" for i in range(30)),
+        encoding="utf-8",
+    )
+    draft = RunDraft()
+    step = DatasetStep(draft)
+    qtbot.addWidget(step)
+    with qtbot.waitSignal(step.changed, timeout=10_000):
+        step.load(path)
+    assert step.rows.value.text() == "30"
+    assert "Columns were mapped" in step.split.detail.text()
+    assert "question → instruction" in step.split.detail.text()
+    assert draft.preview is not None and draft.preview.format == "instruction"
+
+
+def test_hub_dataset_dialog_validates_the_reference(qtbot: QtBot) -> None:
+    from tunehive.studio.wizard import HubDatasetDialog
+
+    dialog = HubDatasetDialog()
+    qtbot.addWidget(dialog)
+    dialog.repo.setText("org/bakim-qa")
+    dialog.split.setText("train[:10%]")  # slicing syntax is not a split name
+    dialog.submit()
+    assert dialog.ref is None and dialog.error.isVisibleTo(dialog)
+    dialog.split.setText("validation")
+    dialog.config.setText("tr")
+    with qtbot.waitSignal(dialog.accepted):
+        dialog.submit()
+    assert dialog.ref is not None
+    assert (dialog.ref.source, dialog.ref.ref, dialog.ref.split, dialog.ref.config) == (
+        "hf",
+        "org/bakim-qa",
+        "validation",
+        "tr",
+    )
+
+
+def test_fetching_from_the_hub_previews_the_local_copy(
+    qtbot: QtBot, window: MainWindow, monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    from datasets import Dataset
+
+    from tunehive.core.datasets import sources
+    from tunehive.core.datasets.sources import DatasetRef
+    from tunehive.studio import main_window
+
+    def fake_fetch(ref: DatasetRef, data_dir: Path) -> Path:
+        return sources.fetch_dataset(
+            ref,
+            data_dir,
+            loader=lambda _ref: Dataset.from_list(
+                [{"prompt": f"Soru {i}?", "response": f"Cevap {i}."} for i in range(25)]
+            ),
+            info=lambda _repo, _rev: ("abc123", "cc-by-4.0"),
+        )
+
+    monkeypatch.setattr(main_window, "fetch_dataset", fake_fetch)
+    step = window.dataset_step
+    with qtbot.waitSignal(step.changed, timeout=10_000):
+        step.fetch_requested.emit(DatasetRef(source="hf", ref="org/bakim-qa"))
+    assert step.rows.value.text() == "25"
+    assert step.format.detail.text() == "From Hugging Face: org/bakim-qa (train), license cc-by-4.0"
+    assert window.draft.dataset_path is not None
+    assert window.draft.dataset_path.parent.name == "data"
+    assert step.from_hub.isEnabled()

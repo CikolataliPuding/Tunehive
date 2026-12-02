@@ -14,6 +14,19 @@ CORE_MESSAGES = (
     QT_TRANSLATE_NOOP("StudioText", "The dataset has no rows."),
     QT_TRANSLATE_NOOP("StudioText", "Line {line} of the dataset is not valid JSON."),
     QT_TRANSLATE_NOOP("StudioText", "Line {line} of the dataset is not a JSON object."),
+    QT_TRANSLATE_NOOP(
+        "StudioText", "Files ending in '{suffix}' can't be read. Use JSONL, CSV or Parquet."
+    ),
+    QT_TRANSLATE_NOOP("StudioText", "Line {line} of the CSV file has more cells than the header."),
+    QT_TRANSLATE_NOOP("StudioText", "The Parquet file could not be read."),
+    QT_TRANSLATE_NOOP("StudioText", "Columns were mapped to Tunehive's format: {mapping}."),
+    QT_TRANSLATE_NOOP(
+        "StudioText", "Hugging Face has no dataset '{repo_id}', or it needs access you don't have."
+    ),
+    QT_TRANSLATE_NOOP("StudioText", "The dataset has no split '{split}'."),
+    QT_TRANSLATE_NOOP(
+        "StudioText", "The dataset could not be downloaded from Hugging Face. Check the connection."
+    ),
     QT_TRANSLATE_NOOP("StudioText", "The '{column}' column is missing or empty in {count} rows."),
     QT_TRANSLATE_NOOP(
         "StudioText", "The '{column}' column must be text, but it is not in {count} rows."
@@ -70,6 +83,25 @@ CORE_MESSAGES = (
     QT_TRANSLATE_NOOP(
         "StudioText", "The export folder is not empty. Choose a new or empty folder."
     ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "The computer ran out of memory while merging the model. Export the adapter instead, or close other programs and try again.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText", "Export failed because of an unexpected error. See the log file for details."
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText", "The team server did not accept the token. Ask your Hub admin for a new one."
+    ),
+    QT_TRANSLATE_NOOP("StudioText", "Only a Hub admin can do this."),
+    QT_TRANSLATE_NOOP("StudioText", "The team server has no such item."),
+    QT_TRANSLATE_NOOP("StudioText", "The team server could not read the request."),
+    QT_TRANSLATE_NOOP("StudioText", "The request is too large for the team server."),
+    QT_TRANSLATE_NOOP(
+        "StudioText", "The team server can't be reached. Events are kept here and sent later."
+    ),
+    QT_TRANSLATE_NOOP("StudioText", "The team server sent an unexpected response."),
+    QT_TRANSLATE_NOOP("StudioText", "No team server is set up. Connect to one first."),
     QT_TRANSLATE_NOOP("StudioText", "The base model could not be found."),
     QT_TRANSLATE_NOOP(
         "StudioText",

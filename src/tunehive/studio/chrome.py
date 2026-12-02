@@ -18,6 +18,7 @@ from tunehive.core.assistants.project import Assistant, RunSummary
 from tunehive.core.identity import LocalIdentity
 from tunehive.core.models.hardware import HardwareInfo
 from tunehive.protocol.events import Event
+from tunehive.protocol.hub_api import TeamMember
 from tunehive.studio import text
 from tunehive.studio.theme import COLORS
 from tunehive.studio.widgets import Card, label
@@ -32,6 +33,7 @@ def initials(name: str) -> str:
 class TopBar(QWidget):
     assistant_selected = Signal(str)
     new_assistant_requested = Signal()
+    hub_requested = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -50,7 +52,10 @@ class TopBar(QWidget):
         self.new_button = QPushButton(self.tr("+ New assistant"))
         self.new_button.setObjectName("TopBarButton")
         self.hardware = label(self.tr("Detecting hardware…"), "TopBarMuted")
-        self.hub = label("", "TopBarMuted")
+        self.hub = QPushButton()
+        self.hub.setObjectName("HubButton")
+        self.hub.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.hub.setToolTip(self.tr("Team server settings"))
         self.avatar = label("", "Avatar")
         self.avatar.setFixedSize(28, 28)
         self.avatar.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -67,7 +72,8 @@ class TopBar(QWidget):
         layout.addSpacing(8)
         layout.addWidget(self.avatar)
 
-        self.set_hub_connected(False)
+        self.set_hub_state("off")
+        self.hub.clicked.connect(self.hub_requested)
         self.selector.currentIndexChanged.connect(self._on_index_changed)
         self.new_button.clicked.connect(self.new_assistant_requested)
 
@@ -103,14 +109,18 @@ class TopBar(QWidget):
         else:
             self.hardware.setText(self.tr("CPU only"))
 
-    def set_hub_connected(self, connected: bool) -> None:
-        color = COLORS["success"] if connected else COLORS["topbar_muted"]
-        status = (
-            self.tr("Connected to team server")
-            if connected
-            else self.tr("Team server not connected")
-        )
-        self.hub.setText(f'<span style="color:{color}">●</span> {status}')
+    def set_hub_state(self, state: str) -> None:
+        """``off``, ``connected`` or ``error`` (set up, but not reachable right now)."""
+        texts = {
+            "connected": self.tr("● Connected to team server"),
+            "error": self.tr("● Team server unreachable"),
+            "off": self.tr("● Team server not connected"),
+        }
+        self.hub.setText(texts.get(state, texts["off"]))
+        self.hub.setProperty("state", state)
+        # Qt applies property selectors ([state="..."]) only when the widget is polished.
+        self.hub.style().unpolish(self.hub)
+        self.hub.style().polish(self.hub)
 
     def set_user(self, identity: LocalIdentity) -> None:
         self.avatar.setText(initials(identity.display_name))
@@ -127,6 +137,7 @@ STEPS: tuple[str, ...] = ("overview", "dataset", "model", "training", "evaluatio
 
 class Sidebar(QWidget):
     step_selected = Signal(str)
+    run_opened = Signal(str)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -186,8 +197,11 @@ class Sidebar(QWidget):
             detail = text.run_status(run.status)
             if run.status == "finished" and run.final_loss is not None:
                 detail = self.tr("loss %1").replace("%1", text.number(run.final_loss))
-            entry = label(f"{text.short_run(run.run_id)} · {detail}", "RecentRun")
-            entry.setToolTip(run.run_id)
+            entry = QPushButton(f"{text.short_run(run.run_id)} · {detail}")
+            entry.setObjectName("RecentRun")
+            entry.setCursor(Qt.CursorShape.PointingHandCursor)
+            entry.setToolTip(self.tr("Open run %1").replace("%1", run.run_id))
+            entry.clicked.connect(lambda _=False, r=run.run_id: self.run_opened.emit(r))
             self._recent.addWidget(entry)
 
 
@@ -206,13 +220,14 @@ class TeamPanel(Card):
         )
         header.addWidget(self.status)
         self.body.addLayout(header)
-        self.body.addWidget(
-            label(
-                self.tr("Not connected to a team server. Your activity stays on this computer."),
-                "Secondary",
-                word_wrap=True,
-            )
-        )
+        self.description = label("", "Secondary", word_wrap=True)
+        self.body.addWidget(self.description)
+        self.members_title = label(self.tr("MEMBERS"), "SectionLabel")
+        self.body.addSpacing(6)
+        self.body.addWidget(self.members_title)
+        self._members = QVBoxLayout()
+        self._members.setSpacing(8)
+        self.body.addLayout(self._members)
         self.body.addSpacing(10)
         self.body.addWidget(label(self.tr("RECENT ACTIVITY"), "SectionLabel"))
         feed = QWidget()
@@ -227,6 +242,77 @@ class TeamPanel(Card):
         scroll.setStyleSheet("QScrollArea { background: transparent; }")
         scroll.setWidget(feed)
         self.body.addWidget(scroll, 1)
+        self.me: str | None = None
+        self.set_team(None, "off")
+
+    def set_team(
+        self, members: Sequence[TeamMember] | None, state: str, error_key: str = ""
+    ) -> None:
+        """Show the team from the Hub; ``members`` is None while not connected."""
+        badges = {
+            "connected": (self.tr("Online"), COLORS["success"], COLORS["success_soft"]),
+            "error": (self.tr("Offline"), COLORS["danger"], COLORS["danger_soft"]),
+            "off": (self.tr("Offline"), COLORS["text_secondary"], COLORS["canvas"]),
+        }
+        caption, foreground, background = badges.get(state, badges["off"])
+        self.status.setText(caption)
+        self.status.setStyleSheet(f"color: {foreground}; background: {background};")
+        if state == "connected":
+            self.description.setText(self.tr("Activity of this project is shared with the team."))
+        elif state == "error":
+            self.description.setText(
+                text.error_message(error_key or "hub.unreachable")
+                + " "
+                + self.tr("Your activity is sent when the connection is back.")
+            )
+        else:
+            self.description.setText(
+                self.tr("Not connected to a team server. Your activity stays on this computer.")
+            )
+
+        while self._members.count():
+            item = self._members.takeAt(0)
+            if item is not None and (widget := item.widget()) is not None:
+                widget.deleteLater()
+        shown = state == "connected" and members is not None
+        self.members_title.setVisible(shown)
+        if not shown or members is None:
+            return
+        for member in members:
+            self._members.addWidget(self._member_row(member))
+
+    def _member_row(self, member: TeamMember) -> QWidget:
+        row = QWidget()
+        rows = QVBoxLayout(row)
+        rows.setContentsMargins(0, 0, 0, 0)
+        rows.setSpacing(0)
+        color = COLORS["success"] if member.online else COLORS["text_muted"]
+        name = member.display_name
+        if member.user_id == self.me:
+            name = self.tr("%1 (you)").replace("%1", name)
+        rows.addWidget(label(f'<span style="color:{color}">●</span> {name}', word_wrap=True))
+        run = member.current_run
+        if run is not None:
+            parts = [
+                self.tr("Training %1 %2")
+                .replace("%1", run.assistant_name or run.assistant_id)
+                .replace("%2", text.short_run(run.run_id))
+            ]
+            if run.step is not None and run.total_steps:
+                parts.append(text.integer(round(100 * run.step / run.total_steps)) + "%")
+            if run.loss is not None:
+                parts.append(self.tr("loss %1").replace("%1", text.number(run.loss)))
+            if run.eta_seconds is not None:
+                parts.append(self.tr("%1 left").replace("%1", text.duration(run.eta_seconds)))
+            detail = " · ".join(parts)
+        elif member.online:
+            detail = self.tr("Online")
+        elif member.last_seen is not None:
+            detail = self.tr("Last seen %1").replace("%1", text.relative_time(member.last_seen))
+        else:
+            detail = self.tr("Not seen yet")
+        rows.addWidget(label(detail, "Muted", word_wrap=True))
+        return row
 
     def set_activity(self, events: Sequence[Event], names: Mapping[str, str]) -> None:
         while self._activity.count():

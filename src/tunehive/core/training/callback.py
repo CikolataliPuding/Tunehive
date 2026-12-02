@@ -4,26 +4,19 @@ import math
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Any, TypedDict
+from typing import Any
 
 from transformers import TrainerCallback, TrainerControl, TrainerState, TrainingArguments
 
+from tunehive.core.training.types import EventSink, RunIds
 from tunehive.protocol.events import (
     EvaluationDone,
     EvaluationDonePayload,
-    Event,
     TrainingProgress,
     TrainingProgressPayload,
 )
 
-EventSink = Callable[[Event], None]
 Clock = Callable[[], float]
-
-
-class RunIds(TypedDict):
-    actor: str
-    assistant_id: str
-    run_id: str
 
 
 @dataclass(frozen=True)

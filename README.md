@@ -2,7 +2,7 @@
 
 Tunehive is a platform for building private AI assistants that specialize in an organization's own data, for places where data must not leave the premises: industrial sites, security teams, university labs. Training and inference run on your own hardware. Tunehive covers the full loop around the training engine: data → fine-tuning → evaluation → versioning → export, with an audit trail of every step.
 
-> **Status: Phase 1, work in progress.** The command line covers the whole loop and has been tested end to end on a 4 GB laptop GPU. The desktop app (Studio) has its first milestone: the window, project and assistant overview, and a Turkish translation. The team server (Hub) does not exist yet.
+> **Status: Phase 1, work in progress.** The command line covers the whole loop and has been tested end to end on a 4 GB laptop GPU. The desktop app (Studio) covers the same loop: pick a dataset and a base model, train with live curves, evaluate question by question, create versions and export them, in English or Turkish. A minimal team server (Hub) shows who is online and who is training what, with live progress, and keeps an append-only activity log.
 
 ## Contents
 
@@ -21,15 +21,16 @@ Tunehive is a platform for building private AI assistants that specialize in an 
 
 | Area | What you get |
 |---|---|
-| Datasets | JSONL in two formats: instruction (`instruction`, `input`, `output`) and chat (`messages`), detected automatically. Rows are validated with plain-language errors ("The 'output' column is missing or empty in 2 rows"). Each formatted dataset gets a content-hash ID. |
+| Datasets | JSONL, CSV or Parquet files, or a dataset fetched from the Hugging Face Hub, in two formats: instruction (`instruction`, `input`, `output`) and chat (`messages`), detected automatically. Rows are validated with plain-language errors ("The 'output' column is missing or empty in 2 rows"). Common column names (`question`/`answer`, `prompt`/`response`, ShareGPT `conversations`) are mapped, and the preview says so. Each formatted dataset gets a content-hash ID, the same whatever the file type. |
 | Validation split | Automatic and deterministic: duplicates are dropped, the same question never lands on both sides, and existing rows keep their side as the data grows. 10% of the data, at least 50 and at most 20% of the examples. A separate validation file also works. |
 | Training | LoRA and QLoRA supervised fine-tuning (TRL `SFTTrainer`), loss computed on the answer only, gradient checkpointing, validation loss at 10 points during the run. Training runs in a separate process: a crash or out-of-memory error never takes down the app. |
 | Memory check | `tunehive check` estimates GPU memory before you download any weights, calibrated on real measurements. |
 | Evaluation | Your own eval set, each question with its own check type (`exact`, `contains`, `regex`, `json`, `rouge_l`, `semantic`). The base model, the new candidate and the previous version answer side by side, and the report lists per question what improved and what regressed. |
 | Versions | An evaluated run becomes an immutable version (`v1`, `v2`, ...) that pins the adapter and the eval report by SHA-256. |
 | Export | A version as a merged standalone model or a LoRA adapter, with a model card and file hashes. |
-| Events | Every action is a typed event (`training.progress`, `version.created`, ...), stored in a local log that will later sync to the team server. |
-| Studio | Desktop app with a light theme, an assistant overview, a team panel (local activity for now), and English and Turkish UI. |
+| Events | Every action is a typed event (`training.progress`, `version.created`, ...), stored in a local log first and sent to the team server when one is connected. Offline, events wait and go out later. |
+| Hub | A small on-prem team server: per-user tokens issued by an admin, an append-only activity log, and a team panel (who is online, who is training what, step, loss, time left). Studio and the CLI connect to it. |
+| Studio | Desktop app: new-run wizard with data preview and memory check, live training view with loss and validation curves, evaluation screen with answers side by side and version creation, export as a merged model or an adapter, a team panel with your teammates' live training progress, English and Turkish UI. |
 
 ## Quick start
 
@@ -77,7 +78,18 @@ uv run tunehive-studio                 # UI language follows the system
 TUNEHIVE_LANG=tr uv run tunehive-studio  # force Turkish (PowerShell: $env:TUNEHIVE_LANG="tr")
 ```
 
-Studio opens the last project or offers to create one. In this milestone it shows assistants, versions, runs and recent activity. Its workflow steps point to the CLI commands above until they get their own screens.
+Studio opens the last project or offers to create one. The sidebar follows the workflow: dataset → model → training → evaluation → export. Training, evaluation and export run in subprocesses, so a crash or out-of-memory error never takes Studio down; closing Studio while a job runs asks first and cancels it cleanly. Runs started from the CLI show up in Studio too. Exports go to `exports/` in the project unless you pick another folder.
+
+### Team server (Hub)
+
+```bash
+uv run tunehive-hub user add "Ayşe Yılmaz" --admin   # prints the token once
+uv run tunehive-hub serve                             # http://127.0.0.1:8765
+```
+
+Each user connects once, with the token their admin gave them: in Studio, click the team server status in the top bar; on the command line, `tunehive hub connect http://hub-host:8765`. From then on Studio sends the open project's events every few seconds and shows the team in the right panel. `tunehive sync` sends a project's events by hand, `tunehive hub status` shows who is online. Other admin commands: `tunehive-hub user list`, `user disable ID`, `user token ID` (a new token; the old one stops working).
+
+The Hub speaks plain HTTP. Beyond one machine, put it behind a reverse proxy with TLS so tokens don't travel in clear (it warns when you bind to a non-local address).
 
 ## Concepts
 
@@ -124,7 +136,9 @@ Paths are relative to the recipe file. The project fills in `output_dir`, `assis
 
 A local model folder works too: `"model": {"source": "local", "ref": "../models/my-base"}`.
 
-### Datasets (JSONL, one example per line)
+### Datasets
+
+JSONL (one example per line), CSV with a header row, or Parquet. In JSONL:
 
 ```jsonl
 {"instruction": "What does the red light mean?", "input": "", "output": "Oil pressure is too low."}
@@ -133,7 +147,11 @@ A local model folder works too: `"model": {"source": "local", "ref": "../models/
               {"role": "assistant", "content": "Every 500 operating hours."}]}
 ```
 
-Chat examples are trained on the last assistant reply, rendered with the base model's own chat template.
+Chat examples are trained on the last assistant reply, rendered with the base model's own chat template. In CSV, a `messages` cell holds the conversation as a JSON list.
+
+Columns named `question`/`prompt`/`query`, `answer`/`response`/`completion`/`target` and `context`, or a ShareGPT `conversations` column (`from`/`value`), are mapped to these formats; the preview lists the mapping. Files that already use `instruction` or `messages` are never changed.
+
+A Hugging Face dataset is fetched once, on request (`tunehive dataset fetch org/name --split train`, or "From Hugging Face…" in Studio). The copy goes to the project's `data/` folder as Parquet, with a `.source.json` noting the repository, the exact commit and the license. Runs, versions and model cards record that source. Training always reads the local copy, so changes upstream never change a version. `tunehive dataset preview FILE` checks any dataset file.
 
 ### Eval sets
 
@@ -156,12 +174,14 @@ CLI (tunehive)                                    ├─▶ tunehive.core (no Qt
 Training / evaluation subprocess ◀── jobs ────────┘     evaluation · assistants · export
         │ JSON-line events on stdout
         ▼
-Local event log (SQLite) ──(Phase 2)──▶ Hub (team panel, audit log)
+Local event log (SQLite) ── HubClient (httpx2) ──▶ Hub (FastAPI + SQLite)
+        offline queue: sent when the Hub is reachable     tokens · activity log · team panel
 ```
 
 - **`tunehive.protocol`:** pydantic schemas for all events, shared by every component. They are versioned, allow-listed (unknown fields are rejected) and immutable.
 - **`tunehive.core`:** all logic, usable from scripts and tests without Qt.
 - **Jobs (`tunehive.core.jobs`):** training and evaluation run as subprocesses. The child writes only protocol lines to stdout: events, then a final result. Everything libraries print goes to stderr and the log file. Cancelling works through a cancel file, **not stdin**: on Windows, a thread blocked reading a stdin pipe deadlocks the child, which we hit and reproduced. If the child dies without a final event, the parent reports the failure on its behalf.
+- **Hub (`tunehive.hub`):** FastAPI over SQLite (PostgreSQL later). It takes the user from the token and ignores the `actor` a client sends, and it adds its own receive time and sequence number: client clocks are not trusted for ordering. The activity log is append-only, enforced by SQLite triggers. Sending a batch twice is harmless (events are deduplicated by ID), so the client marks events as sent only after the Hub confirmed them.
 - **Studio (`tunehive.studio`):** the UI thread never blocks. Loading projects and detecting the GPU run on a thread pool, and job events reach widgets as Qt signals. Light theme only. Every string goes through Qt translation, and numbers follow the UI locale ("1,18" in Turkish).
 
 ## Privacy and security
@@ -171,6 +191,8 @@ Local event log (SQLite) ──(Phase 2)──▶ Hub (team panel, audit log)
 - Failure events carry a message key, not raw error text, because tracebacks can contain paths.
 - Models are loaded only from `safetensors`. Pickle-based weights are refused, because they can run code.
 - Versions are written once (exclusive create, read-only files) and pin the adapter by SHA-256. Export refuses an adapter that changed afterwards.
+- The Hub receives events only, so metadata only. It stores tokens as SHA-256 hashes, never logs them, and Studio keeps its token in your user folder (`~/.tunehive/hub.json`), never in a project. Every request is validated against the same allow-listed schemas; errors are message keys that never echo the request; request bodies are capped at 2 MB; there are no interactive API docs to expose.
+- FastAPI depends on the OpenTelemetry *API* package, which does nothing by itself. A test makes sure no OpenTelemetry SDK or exporter is installed.
 - Every run record stores what is needed to reproduce it: the full config, dataset hash and template, base model revision and license, split seed and validation example hashes, and the versions of torch, transformers, peft, trl, datasets and accelerate.
 
 ## Testing
@@ -180,20 +202,21 @@ uv run pytest                     # everything (2–4 minutes on a laptop)
 uv run pytest -m "not slow"       # skip the subprocess tests (about 1 minute)
 ```
 
-There are **195 tests**, and they run on the CPU without downloading anything. A tiny two-layer GPT-2 model with its own small tokenizer is built locally for each test session. Qt tests run offscreen, so no display is needed. Six tests are marked `slow` because they start real subprocesses.
+There are **275 tests**, and they run on the CPU without downloading anything. A tiny two-layer GPT-2 model with its own small tokenizer is built locally for each test session. Qt tests run offscreen, so no display is needed. Eleven tests are marked `slow` because they start real subprocesses (four of them drive Studio through a full training run, evaluation or export).
 
 | Area | Tests | What they cover |
 |---|---|---|
 | Event protocol | 32 | Every event type round-trips through JSON; unknown fields, unknown schema versions, naive timestamps, NaN losses and local file paths are rejected. |
-| Datasets and splits | 32 | Both formats, error messages with row counts, Turkish text, dataset IDs; split sizes, determinism, stability as data grows, no question on both sides, conversations kept whole. |
-| Evaluation | 30 | Every check type; our own ROUGE-L, including Turkish letters (which `rouge-score` drops); eval set validation; improved/regressed with a tie margin; summaries carry no question text. |
+| Datasets and splits | 49 | JSONL, CSV (line breaks inside cells) and Parquet giving the same dataset ID, column mapping, Hugging Face fetching with provenance (no network: a fake loader), refused repository IDs; both formats, error messages with row counts, Turkish text, dataset IDs; split sizes, determinism, stability as data grows, no question on both sides, conversations kept whole. |
+| Evaluation | 31 | Every check type; our own ROUGE-L, including Turkish letters (which `rouge-score` drops); eval set validation; improved/regressed with a tie margin; summaries carry no question text; generation stays inside the model's context window. |
 | Assistants and versions | 22 | Projects, assistant IDs from Turkish names, recipes, run listing; train → evaluate → v1 → v2 end to end; read-only version files; stale reports refused. |
-| Training | 20 | Real (tiny) LoRA training in process: event order, no path leaks, run records, cancel, chat data, periodic validation; the progress throttle. |
+| Training | 26 | Real (tiny) LoRA training in process: event order, no path leaks, run records, cancel, chat data, periodic validation; the progress throttle; training from a Parquet file; rebuilding a run's curves from its events; dataset preview and model inspection for the wizard. |
 | Model sources and memory | 20 | Local and Hugging Face model IDs, license from model cards, parameter counts from safetensors headers, memory estimate rules. |
-| Studio | 16 | Theme, background tasks reporting on the UI thread, Turkish UI text and number format, **every UI string translated** (re-extracted with `lupdate` in the test), overview page, new assistant dialog, main window opening and remembering a project. |
-| CLI | 10 | Commands, plain-language errors, output formatting. |
-| Jobs and export | 10 | Evaluation in a real subprocess, cancelling it, a crashing worker reported as a failure; **batched generation gives the same answers as one by one**; the merged export gives the same output as base model + adapter. |
+| Studio | 46 | Theme, background tasks reporting on the UI thread, Turkish UI text and number format, **every UI string and core error message translated** (re-extracted with `lupdate` in the test), overview, wizard steps, training view, evaluation page; end to end from the main window: a run trained and reopened, closing Studio cancels a run, a run evaluated in a subprocess and turned into v1, a version exported as a merged model; syncing with the Hub, the team panel, the connection dialog, and keeping events local while the Hub is unreachable. |
+| CLI | 12 | Commands, plain-language errors, output formatting; Hub connect, status and sync; the CLI and Studio start without importing torch. |
+| Jobs and export | 12 | Evaluation and export in real subprocesses, cancelling them, a crashing worker reported as a failure; **batched generation gives the same answers as one by one**; the merged export gives the same output as base model + adapter; a cancelled export leaves no folder behind. |
 | Event log | 3 | Idempotent appends, ordering, the unsynced queue for the Hub. |
+| Hub | 22 | The API with FastAPI's test client: tokens required and stored only as hashes, the actor taken from the token, duplicates ignored, paging, the append-only log (triggers refuse UPDATE and DELETE), invalid events refused without echo, batch and body limits, presence and the team panel, stale runs, admin endpoints and CLI, no telemetry exporter; the client and the offline queue (a failed send keeps events queued). |
 
 The subprocess tests guard the problems we actually ran into: the Windows stdin deadlock, cancelling via the cancel file, and a killed child still producing a `training.failed` event.
 
@@ -234,7 +257,7 @@ v2 scored better on average but **regressed on the JSON-format question**: three
 ## Development
 
 - Python 3.12, `uv`, `ruff`, `mypy --strict`, `pytest`.
-- UI: `pyside6-essentials` (LGPL). Not PyQt, and not the `pyside6` meta package, whose add-ons include GPL modules such as Qt Charts. Charts will use pyqtgraph (MIT).
+- UI: `pyside6-essentials` (LGPL). Not PyQt, and not the `pyside6` meta package, whose add-ons include GPL modules such as Qt Charts. Charts use pyqtgraph (MIT).
 - After changing UI strings, run `uv run python scripts/update_translations.py` and translate the new entries in `src/tunehive/studio/translations/tunehive_tr.ts` (by hand or with `pyside6-linguist`).
 - Source code, comments and UI source strings are in English; translations come through Qt.
 
@@ -243,6 +266,7 @@ src/tunehive/
   protocol/      event schemas
   core/          datasets, models, training, evaluation, assistants, export, jobs, eventlog
   studio/        PySide6 app, theme, translations
+  hub/           FastAPI team server, its store and admin CLI
   cli.py         tunehive command
 tests/           mirrors src/, plus fixtures/
 scripts/         update_translations.py
@@ -252,17 +276,16 @@ scripts/         update_translations.py
 
 **Phase 1, still to do:**
 
-- Studio M2: new run wizard (data preview, model and memory check, settings) and live training view with loss and validation curves.
-- Studio M3: evaluation screen with side-by-side answers, and version creation.
-- Studio M4: export dialog and polish.
-- Minimal Hub: team panel, users with tokens, append-only activity log.
+- Hub: push the team panel over WebSockets instead of polling every 5 seconds; show the team's activity log in Studio; PostgreSQL for larger teams.
 
 **Known limitations:**
 
 - Only the last assistant reply of a multi-turn conversation is trained.
 - The memory estimate assumes every example is `max_length` long and was calibrated on one model and one GPU.
 - Training cannot be paused, only cancelled (pausing needs checkpoints).
-- Studio has a light theme only. Core error messages are not translated yet.
+- Studio has a light theme only.
+- Studio runs one job at a time (training, evaluation or export): each loads a model, and on a small GPU or laptop they would not fit side by side.
+- Evaluation and export show elapsed time but no progress percentage yet.
 
 **Later phases:** model registry, users and roles, local serving behind an OpenAI-compatible API, a chat app with answer feedback (Phase 2); document ingestion, local RAG, presets for non-experts (Phase 3); air-gapped installer, signed artifacts, SSO (Phase 4).
 

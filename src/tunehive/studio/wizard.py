@@ -4,16 +4,17 @@ import json
 from pathlib import Path
 from typing import Any, Literal
 
+from pydantic import ValidationError
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
+    QDialog,
     QDoubleSpinBox,
     QFileDialog,
     QFormLayout,
     QHBoxLayout,
     QHeaderView,
-    QLabel,
     QLineEdit,
     QProgressBar,
     QPushButton,
@@ -25,7 +26,7 @@ from PySide6.QtWidgets import (
 )
 
 from tunehive.core.datasets.preview import DatasetPreview, preview_dataset
-from tunehive.core.errors import TunehiveError
+from tunehive.core.datasets.sources import DatasetRef
 from tunehive.core.models.catalog import SUGGESTED_MODELS, ModelInfo, inspect_model
 from tunehive.core.models.hardware import HardwareInfo
 from tunehive.core.models.sources import ModelRef
@@ -33,7 +34,7 @@ from tunehive.core.training.history import RunHistory
 from tunehive.studio import text
 from tunehive.studio.charts import LossChart, MemoryPanel
 from tunehive.studio.draft import RunDraft
-from tunehive.studio.pages import fit_height, make_table, page_layout
+from tunehive.studio.pages import fit_height, make_table, page_header, page_layout
 from tunehive.studio.tasks import run_in_background
 from tunehive.studio.theme import COLORS
 from tunehive.studio.widgets import Card, InfoCard, label
@@ -46,35 +47,22 @@ def _short(value: Any) -> str:
     return flat if len(flat) <= _CELL_LIMIT else flat[: _CELL_LIMIT - 1] + "…"
 
 
-def _error_text(exc: Exception) -> str:
-    if isinstance(exc, TunehiveError):
-        return text.error_message(exc.key, exc.params)
-    return str(exc)
-
-
-def _header(title: str, subtitle: str) -> tuple[QHBoxLayout, QLabel]:
-    """A page title row; returns the row (for buttons) and the subtitle label."""
-    row = QHBoxLayout()
-    titles = QVBoxLayout()
-    titles.setSpacing(2)
-    titles.addWidget(label(title, "PageTitle"))
-    subtitle_label = label(subtitle, "PageSubtitle", word_wrap=True)
-    titles.addWidget(subtitle_label)
-    row.addLayout(titles, 1)
-    return row, subtitle_label
-
-
 class DatasetStep(QWidget):
     continue_requested = Signal()
     changed = Signal()
+    fetch_requested = Signal(object)
+    """A :class:`~tunehive.core.datasets.sources.DatasetRef` the user chose to download."""
 
     def __init__(self, draft: RunDraft, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self.draft = draft
         layout = page_layout(self)
-        header, _ = _header(
+        header, _ = page_header(
             self.tr("Dataset"),
-            self.tr("A JSONL file in instruction format or chat (messages) format."),
+            self.tr(
+                "A JSONL, CSV or Parquet file in instruction format or chat (messages) "
+                "format, or a dataset from Hugging Face."
+            ),
         )
         layout.addLayout(header)
 
@@ -83,7 +71,9 @@ class DatasetStep(QWidget):
         self.path = label(self.tr("No file chosen"), "Secondary")
         self.path.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.choose = QPushButton(self.tr("Choose file…"))
+        self.from_hub = QPushButton(self.tr("From Hugging Face…"))
         row.addWidget(self.path, 1)
+        row.addWidget(self.from_hub)
         row.addWidget(self.choose)
         file_card.body.addLayout(row)
         self.status = label("", "Secondary", word_wrap=True)
@@ -117,15 +107,43 @@ class DatasetStep(QWidget):
         layout.addStretch(1)
 
         self.choose.clicked.connect(self._ask_file)
+        self.from_hub.clicked.connect(self._ask_hub_dataset)
         self.next.clicked.connect(self.continue_requested)
         self._show(None)
 
     def _ask_file(self) -> None:
         path, _ = QFileDialog.getOpenFileName(
-            self, self.tr("Choose a dataset"), "", self.tr("JSON Lines (*.jsonl);;All files (*)")
+            self,
+            self.tr("Choose a dataset"),
+            "",
+            self.tr("Datasets (*.jsonl *.csv *.parquet);;All files (*)"),
         )
         if path:
             self.load(Path(path))
+
+    def _ask_hub_dataset(self) -> None:
+        dialog = HubDatasetDialog(self)
+        if dialog.exec() and dialog.ref is not None:
+            self.fetch_requested.emit(dialog.ref)
+
+    def show_fetching(self, ref: DatasetRef) -> None:
+        self.path.setText(ref.ref)
+        self.path.setToolTip("")
+        self._set_status(
+            self.tr("Downloading %1 from Hugging Face…").replace("%1", ref.ref), error=False
+        )
+        self.from_hub.setEnabled(False)
+        self.choose.setEnabled(False)
+
+    def fetch_failed(self, exc: Exception) -> None:
+        self.from_hub.setEnabled(True)
+        self.choose.setEnabled(True)
+        self._on_error(exc)
+
+    def fetched(self, path: Path) -> None:
+        self.from_hub.setEnabled(True)
+        self.choose.setEnabled(True)
+        self.load(path)
 
     def load(self, path: Path) -> None:
         self.path.setText(f"{path.parent.name}/{path.name}" if path.parent.name else path.name)
@@ -148,7 +166,7 @@ class DatasetStep(QWidget):
         self.draft.dataset_path = None
         self.draft.preview = None
         self._show(None)
-        self._set_status(_error_text(exc), error=True)
+        self._set_status(text.exception_message(exc), error=True)
         self.changed.emit()
 
     def _set_status(self, message: str, error: bool) -> None:
@@ -165,7 +183,17 @@ class DatasetStep(QWidget):
             return
         self.rows.set(text.integer(preview.num_rows), preview.name)
         formats = {"instruction": self.tr("Instruction"), "chat": self.tr("Chat")}
-        self.format.set(formats[preview.format])
+        source = preview.source
+        self.format.set(
+            formats[preview.format],
+            self.tr("From Hugging Face: %1 (%2), license %3")
+            .replace("%1", source.repo_id)
+            .replace("%2", source.split)
+            .replace("%3", source.license or self.tr("unknown"))
+            if source is not None
+            else "",
+        )
+        self.format.detail.setWordWrap(True)
         notes = [text.error_message(w.key, w.params) for w in preview.warnings]
         if preview.dropped_duplicates:
             notes.insert(
@@ -219,7 +247,7 @@ class ModelStep(QWidget):
         self.draft = draft
         self.hardware: HardwareInfo | None = None
         layout = page_layout(self)
-        header, _ = _header(
+        header, _ = page_header(
             self.tr("Model"),
             self.tr("The base model to fine-tune. Only its configuration and size are read now."),
         )
@@ -323,7 +351,7 @@ class ModelStep(QWidget):
         self.draft.model_ref = None
         self.draft.model = None
         self._show(None)
-        self._set_status(_error_text(exc), error=True)
+        self._set_status(text.exception_message(exc), error=True)
         self.changed.emit()
 
     def _set_status(self, message: str, error: bool) -> None:
@@ -358,7 +386,7 @@ class TrainingSetup(QWidget):
         self.draft = draft
         self.hardware: HardwareInfo | None = None
         layout = page_layout(self)
-        header, _ = _header(
+        header, _ = page_header(
             self.tr("Training"),
             self.tr("Check the settings, then start. Training runs in the background."),
         )
@@ -511,6 +539,7 @@ class TrainingView(QWidget):
 
     cancel_requested = Signal()
     new_run_requested = Signal()
+    evaluate_requested = Signal(str)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -519,11 +548,14 @@ class TrainingView(QWidget):
         self.memory_note: tuple[str, str] = ("—", "")
         layout = page_layout(self)
 
-        header, self.subtitle = _header(self.tr("Training"), "")
+        header, self.subtitle = page_header(self.tr("Training"), "")
         self.cancel = QPushButton(self.tr("Cancel training"))
         self.cancel.setObjectName("Danger")
         self.new_run = QPushButton(self.tr("New run"))
+        self.evaluate = QPushButton(self.tr("Evaluate this run"))
+        self.evaluate.setObjectName("Primary")
         header.addWidget(self.cancel, 0, Qt.AlignmentFlag.AlignTop)
+        header.addWidget(self.evaluate, 0, Qt.AlignmentFlag.AlignTop)
         header.addWidget(self.new_run, 0, Qt.AlignmentFlag.AlignTop)
         layout.addLayout(header)
 
@@ -575,6 +607,11 @@ class TrainingView(QWidget):
 
         self.cancel.clicked.connect(self._on_cancel)
         self.new_run.clicked.connect(self.new_run_requested)
+        self.evaluate.clicked.connect(self._on_evaluate)
+
+    def _on_evaluate(self) -> None:
+        if self.history is not None:
+            self.evaluate_requested.emit(self.history.run_id)
 
     def show_run(self, history: RunHistory, live: bool, memory: tuple[str, str]) -> None:
         self.history = history
@@ -603,6 +640,7 @@ class TrainingView(QWidget):
         if running and self.cancel.isEnabled():
             self.cancel.setText(self.tr("Cancel training"))
         self.new_run.setVisible(not running)
+        self.evaluate.setVisible(history.state == "finished")
         self.subtitle.setText(self.tr("Run %1").replace("%1", text.short_run(history.run_id)))
 
         banners = {
@@ -728,3 +766,66 @@ class TrainingStep(QStackedWidget):
 def recipe_json(draft: RunDraft) -> str:
     """The draft as a recipe file, for reuse from the command line."""
     return json.dumps(draft.recipe(), indent=2, ensure_ascii=False)
+
+
+class HubDatasetDialog(QDialog):
+    """Asks which Hugging Face dataset to download; downloading needs this explicit step."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.ref: DatasetRef | None = None
+        self.setWindowTitle(self.tr("Dataset from Hugging Face"))
+        self.setMinimumWidth(440)
+        layout = QVBoxLayout(self)
+        layout.setSpacing(8)
+        layout.addWidget(
+            label(
+                self.tr(
+                    "The dataset is downloaded from huggingface.co into this project's data "
+                    "folder, with a note of its exact version and license. Training then "
+                    "uses that local copy."
+                ),
+                "Secondary",
+                word_wrap=True,
+            )
+        )
+        form = QFormLayout()
+        self.repo = QLineEdit()
+        self.repo.setPlaceholderText("org/dataset-name")
+        self.split = QLineEdit("train")
+        self.config = QLineEdit()
+        self.config.setPlaceholderText(self.tr("optional"))
+        form.addRow(self.tr("Dataset"), self.repo)
+        form.addRow(self.tr("Split"), self.split)
+        form.addRow(self.tr("Subset"), self.config)
+        layout.addLayout(form)
+        self.error = label("", "ErrorText", word_wrap=True)
+        self.error.hide()
+        layout.addWidget(self.error)
+        buttons = QHBoxLayout()
+        buttons.addStretch(1)
+        cancel = QPushButton(self.tr("Cancel"))
+        self.download = QPushButton(self.tr("Download"))
+        self.download.setObjectName("Primary")
+        self.download.setDefault(True)
+        buttons.addWidget(cancel)
+        buttons.addWidget(self.download)
+        layout.addLayout(buttons)
+        cancel.clicked.connect(self.reject)
+        self.download.clicked.connect(self.submit)
+
+    def submit(self) -> None:
+        try:
+            self.ref = DatasetRef(
+                source="hf",
+                ref=self.repo.text().strip(),
+                split=self.split.text().strip() or "train",
+                config=self.config.text().strip() or None,
+            )
+        except ValidationError:
+            self.error.setText(
+                self.tr("Enter a dataset ID like org/name, and a split such as train.")
+            )
+            self.error.show()
+            return
+        self.accept()

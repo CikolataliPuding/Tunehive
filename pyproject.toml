@@ -7,6 +7,8 @@ dependencies = [
     "accelerate>=1.2",
     "bitsandbytes>=0.45; sys_platform != 'darwin'",
     "datasets>=3.2",
+    "fastapi>=0.115",
+    "httpx2>=2.0,<3",
     "peft>=0.14",
     "pydantic>=2.9",
     "pyqtgraph>=0.13.7",
@@ -15,11 +17,13 @@ dependencies = [
     "torch>=2.6",
     "transformers>=4.48",
     "trl>=0.14",
+    "uvicorn>=0.30",
 ]
 
 [project.scripts]
 tunehive = "tunehive.cli:main"
 tunehive-studio = "tunehive.studio.app:main"
+tunehive-hub = "tunehive.hub.cli:main"
 
 # CUDA builds of torch on Windows and Linux; macOS uses the default PyPI wheels (MPS/CPU).
 [[tool.uv.index]]
@@ -78,7 +82,16 @@ mypy_path = "$MYPY_CONFIG_FILE_DIR/src,$MYPY_CONFIG_FILE_DIR/tests"
 explicit_package_bases = true
 
 [[tool.mypy.overrides]]
-module = ["bitsandbytes.*", "datasets", "datasets.*", "pyqtgraph", "pyqtgraph.*", "tokenizers.*"]
+module = [
+    "bitsandbytes.*",
+    "datasets",
+    "datasets.*",
+    "pyarrow",
+    "pyarrow.*",
+    "pyqtgraph",
+    "pyqtgraph.*",
+    "tokenizers.*",
+]
 ignore_missing_imports = true
 
 [tool.pydantic-mypy]

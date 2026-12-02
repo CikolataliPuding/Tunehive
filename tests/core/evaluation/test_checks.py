@@ -185,3 +185,16 @@ def test_summary_and_event_metrics_have_no_text() -> None:
     assert metrics["candidate.pass_rate"] == 1.0
     assert metrics["candidate.rouge_l"] == 0.4
     assert all(isinstance(v, float | int) for v in metrics.values())
+
+
+def test_generation_stays_inside_the_context_window() -> None:
+    from types import SimpleNamespace
+
+    from tunehive.core.evaluation.generation import context_length, generation_budget
+
+    assert context_length(SimpleNamespace(n_positions=128)) == 128
+    assert context_length(SimpleNamespace(max_position_embeddings=4096, n_positions=1)) == 4096
+    assert context_length(SimpleNamespace()) is None
+    assert generation_budget(100, 256, 128) == 28
+    assert generation_budget(127, 256, 128) == 1
+    assert generation_budget(10, 256, None) == 256

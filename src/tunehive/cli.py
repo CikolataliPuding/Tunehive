@@ -3,6 +3,8 @@
     tunehive init [DIR] [--name NAME]          create a project
     tunehive assistant create NAME             create an assistant
     tunehive assistant list                    list assistants
+    tunehive dataset preview FILE              check a JSONL, CSV or Parquet dataset
+    tunehive dataset fetch ORG/NAME [--split S] download a Hugging Face dataset into data/
     tunehive check RECIPE                      estimate GPU memory before training
     tunehive train RECIPE --assistant ID       train a new run of an assistant
     tunehive runs ASSISTANT                    list an assistant's runs
@@ -15,6 +17,9 @@
                                                export a version for use elsewhere
     tunehive events [--run RUN]                show the local event log
     tunehive whoami [--set-name NAME]          show or change your display name
+    tunehive hub connect URL                   connect to a team server (asks for the token)
+    tunehive hub status | disconnect           show or remove the team server connection
+    tunehive sync                              send this project's events to the team server
 
 Commands find the project by searching from ``--project`` (default: the current
 folder) upwards. ``tunehive train CONFIG`` without ``--assistant`` still accepts a
@@ -22,6 +27,7 @@ full config with ``assistant_id`` and ``output_dir``, for scripts.
 """
 
 import argparse
+import getpass
 import json
 import subprocess
 import sys
@@ -97,6 +103,21 @@ def _parser() -> argparse.ArgumentParser:
     listing.set_defaults(handler=_assistant_list)
     project_option(listing)
 
+    dataset = commands.add_parser("dataset", help="check or fetch datasets")
+    dataset_commands = dataset.add_subparsers(dest="dataset_command", required=True)
+    preview = dataset_commands.add_parser("preview", help="check a dataset file")
+    preview.set_defaults(handler=_dataset_preview)
+    preview.add_argument("file", type=Path)
+    fetch = dataset_commands.add_parser(
+        "fetch", help="download a Hugging Face dataset into the project's data/ folder"
+    )
+    fetch.set_defaults(handler=_dataset_fetch)
+    fetch.add_argument("repo_id", help="for example org/name")
+    fetch.add_argument("--split", default="train")
+    fetch.add_argument("--config", default=None, help="the dataset's subset, if it has several")
+    fetch.add_argument("--revision", default=None, help="a commit or tag (default: latest)")
+    project_option(fetch)
+
     check = add("check", _check, "estimate GPU memory for a recipe before training")
     check.add_argument("recipe", type=Path)
 
@@ -151,6 +172,24 @@ def _parser() -> argparse.ArgumentParser:
 
     whoami = add("whoami", _whoami, "show or change your display name")
     whoami.add_argument("--set-name", dest="name")
+
+    hub = commands.add_parser("hub", help="connect to a team server (Tunehive Hub)")
+    hub_commands = hub.add_subparsers(dest="hub_command", required=True)
+    connect = hub_commands.add_parser("connect", help="save the Hub address and your token")
+    connect.set_defaults(handler=_hub_connect)
+    connect.add_argument("url", help="for example http://hub.example:8765")
+    connect.add_argument(
+        "--token-stdin",
+        action="store_true",
+        help="read the token from standard input instead of asking",
+    )
+    status = hub_commands.add_parser("status", help="show the connection and who is online")
+    status.set_defaults(handler=_hub_status)
+    disconnect = hub_commands.add_parser("disconnect", help="forget the Hub address and token")
+    disconnect.set_defaults(handler=_hub_disconnect)
+
+    sync = add("sync", _sync, "send this project's unsent events to the team server")
+    project_option(sync)
     return parser
 
 
@@ -215,6 +254,143 @@ def _whoami(args: argparse.Namespace) -> int:
     identity = set_display_name(args.name) if args.name else load_or_create_identity()
     print(f"{identity.display_name} ({identity.user_id})")
     return 0
+
+
+# --- datasets ---------------------------------------------------------------------------
+
+
+def _dataset_preview(args: argparse.Namespace) -> int:
+    from tunehive.core.datasets.preview import preview_dataset
+    from tunehive.core.datasets.sources import read_provenance
+
+    preview = preview_dataset(args.file)
+    print(f"{preview.name}: {preview.num_rows} rows, {preview.format} format")
+    print(f"Dataset version: {preview.version_id}")
+    print(f"Training / validation: {preview.train_rows} / {preview.validation_rows}")
+    if preview.dropped_duplicates:
+        print(f"{preview.dropped_duplicates} duplicate rows will be skipped.")
+    for warning in preview.warnings:
+        print("Note: " + render_message(warning.key, warning.params))
+    provenance = read_provenance(args.file)
+    if provenance is not None:
+        revision = (provenance.revision or "latest")[:12]
+        print(
+            f"From Hugging Face: {provenance.repo_id} ({provenance.split}, {revision}), "
+            f"license {provenance.license or 'unknown'}"
+        )
+    return 0
+
+
+def _dataset_fetch(args: argparse.Namespace) -> int:
+    from tunehive.core.datasets.sources import DATA_DIR, DatasetRef, fetch_dataset
+
+    project = Project.open(args.project)
+    try:
+        ref = DatasetRef(
+            source="hf",
+            ref=args.repo_id,
+            split=args.split,
+            config=args.config,
+            revision=args.revision,
+        )
+    except ValidationError:
+        print("That split, subset or revision name can't be used.", file=sys.stderr)
+        return EXIT_BAD_INPUT
+    print(f"Downloading {args.repo_id} ({args.split}) from Hugging Face...", flush=True)
+    path = fetch_dataset(ref, project.root / DATA_DIR)
+    print(f"Saved to {path.relative_to(project.root).as_posix()}")
+    print(f'Check it with: tunehive dataset preview "{_shown_path(path)}"')
+    return 0
+
+
+def _shown_path(path: Path) -> str:
+    """Relative to the current folder when possible (shorter), else absolute."""
+    import os
+
+    try:
+        return Path(os.path.relpath(path)).as_posix()
+    except ValueError:  # another drive on Windows
+        return str(path)
+
+
+# --- team server ----------------------------------------------------------------------
+
+
+def _hub_connect(args: argparse.Namespace) -> int:
+    from tunehive.core.sync.client import HubClient
+    from tunehive.core.sync.connection import HubConnection, save_connection
+
+    token = (
+        sys.stdin.readline().strip()
+        if args.token_stdin
+        else getpass.getpass("Token (from your Hub admin): ").strip()
+    )
+    try:
+        connection = HubConnection(url=args.url, token=token)
+    except ValidationError:
+        print(
+            "That is not a valid Hub address (http://... or https://...) and token.",
+            file=sys.stderr,
+        )
+        return EXIT_BAD_INPUT
+    with HubClient(connection) as client:
+        me = client.me()  # fails with a plain message if the Hub or the token is wrong
+    save_connection(connection)
+    print(f"Connected to {connection.url} as {me.display_name} ({me.user_id}).")
+    if connection.url.startswith("http://") and not _is_local_url(connection.url):
+        print("Warning: plain http; ask your admin for an https address.", file=sys.stderr)
+    return 0
+
+
+def _hub_status(args: argparse.Namespace) -> int:
+    from tunehive.core.sync.client import HubClient
+    from tunehive.core.sync.connection import load_connection
+
+    connection = load_connection()
+    if connection is None:
+        print("Not connected to a team server. Use: tunehive hub connect URL")
+        return 0
+    print(f"Hub: {connection.url} (token {connection.masked_token()})")
+    with HubClient(connection) as client:
+        team = client.team()
+    for member in team.members:
+        state = "online" if member.online else "offline"
+        line = f"  {member.display_name:<24} {state}"
+        run = member.current_run
+        if run is not None:
+            step = f" {run.step}/{run.total_steps}" if run.step is not None else ""
+            line += f"  training {run.assistant_id} #{run.run_id[:6]}{step}"
+        print(line)
+    return 0
+
+
+def _hub_disconnect(args: argparse.Namespace) -> int:
+    from tunehive.core.sync.connection import forget_connection
+
+    forget_connection()
+    print("Disconnected. Events stay in each project's local log.")
+    return 0
+
+
+def _sync(args: argparse.Namespace) -> int:
+    from tunehive.core.sync.client import HubClient, flush
+    from tunehive.core.sync.connection import load_connection
+
+    connection = load_connection()
+    if connection is None:
+        raise TunehiveError("hub.not_configured")
+    project = Project.open(args.project)
+    with project.event_log() as log, HubClient(connection) as client:
+        sent = flush(log, client)
+    print(f"Sent {sent} events to {connection.url}." if sent else "Nothing to send.")
+    return 0
+
+
+def _is_local_url(url: str) -> bool:
+    from urllib.parse import urlsplit
+
+    host = urlsplit(url).hostname or ""
+    return host in ("localhost", "127.0.0.1", "::1")
 
 
 # --- recipes, check and train ---------------------------------------------------------

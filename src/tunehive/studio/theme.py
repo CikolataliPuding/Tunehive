@@ -38,6 +38,10 @@ STATUS_COLORS: dict[str, tuple[str, str]] = {
     "failed": (COLORS["danger"], COLORS["danger_soft"]),
     "cancelled": (COLORS["text_secondary"], COLORS["canvas"]),
     "unknown": (COLORS["text_secondary"], COLORS["canvas"]),
+    # Evaluation: how the candidate answered a question compared with before.
+    "improved": (COLORS["success"], COLORS["success_soft"]),
+    "regressed": (COLORS["danger"], COLORS["danger_soft"]),
+    "unchanged": (COLORS["text_secondary"], COLORS["canvas"]),
 }
 
 
@@ -51,6 +55,13 @@ QScrollArea {{ border: none; background: transparent; }}
 QWidget#TopBar {{ background: {c["topbar"]}; }}
 QWidget#TopBar QLabel {{ color: {c["topbar_text"]}; }}
 QLabel#TopBarMuted {{ color: {c["topbar_muted"]}; }}
+QPushButton#HubButton {{
+    background: transparent; border: none; padding: 4px 8px; border-radius: 6px;
+    color: {c["topbar_muted"]};
+}}
+QPushButton#HubButton:hover {{ background: #38332B; color: {c["topbar_text"]}; }}
+QPushButton#HubButton[state="connected"] {{ color: #8FD3A8; }}
+QPushButton#HubButton[state="error"] {{ color: #F0A39A; }}
 QLabel#Brand {{ font-size: 12pt; font-weight: 600; }}
 QComboBox#AssistantSelector {{
     background: {c["topbar_control"]}; color: {c["topbar_text"]};
@@ -85,6 +96,11 @@ QPushButton#StepButton:checked {{
 }}
 QPushButton#StepButton:disabled {{ color: {c["text_muted"]}; }}
 QLabel#RecentRun {{ color: {c["text_secondary"]}; padding: 2px 10px; }}
+QPushButton#RecentRun {{
+    text-align: left; padding: 3px 10px; border: none; border-radius: 6px;
+    background: transparent; color: {c["text_secondary"]};
+}}
+QPushButton#RecentRun:hover {{ background: #EFEDE8; color: {c["text"]}; }}
 
 QFrame#Card {{ background: {c["card"]}; border: 1px solid {c["border"]}; border-radius: 10px; }}
 QLabel#PageTitle {{ font-size: 18pt; font-weight: 600; }}

@@ -13,6 +13,19 @@ MESSAGES: Mapping[str, str] = {
     "dataset.empty": "The dataset has no rows.",
     "dataset.invalid_json": "Line {line} of the dataset is not valid JSON.",
     "dataset.row_not_object": "Line {line} of the dataset is not a JSON object.",
+    "dataset.unsupported_format": (
+        "Files ending in '{suffix}' can't be read. Use JSONL, CSV or Parquet."
+    ),
+    "dataset.invalid_csv": "Line {line} of the CSV file has more cells than the header.",
+    "dataset.unreadable_parquet": "The Parquet file could not be read.",
+    "dataset.columns_mapped": "Columns were mapped to Tunehive's format: {mapping}.",
+    "dataset.hf_not_found": (
+        "Hugging Face has no dataset '{repo_id}', or it needs access you don't have."
+    ),
+    "dataset.hf_split_not_found": "The dataset has no split '{split}'.",
+    "dataset.hf_unavailable": (
+        "The dataset could not be downloaded from Hugging Face. Check the connection."
+    ),
     "dataset.missing_column": "The '{column}' column is missing or empty in {count} rows.",
     "dataset.wrong_type": "The '{column}' column must be text, but it is not in {count} rows.",
     "dataset.messages_invalid": (
@@ -63,6 +76,23 @@ MESSAGES: Mapping[str, str] = {
         "so it cannot be exported."
     ),
     "export.target_not_empty": "The export folder is not empty. Choose a new or empty folder.",
+    "export.out_of_memory": (
+        "The computer ran out of memory while merging the model. Export the adapter "
+        "instead, or close other programs and try again."
+    ),
+    "export.unexpected_error": (
+        "Export failed because of an unexpected error. See the log file for details."
+    ),
+    "hub.unauthorized": (
+        "The team server did not accept the token. Ask your Hub admin for a new one."
+    ),
+    "hub.forbidden": "Only a Hub admin can do this.",
+    "hub.not_found": "The team server has no such item.",
+    "hub.invalid_request": "The team server could not read the request.",
+    "hub.request_too_large": "The request is too large for the team server.",
+    "hub.unreachable": "The team server can't be reached. Events are kept here and sent later.",
+    "hub.unexpected_response": "The team server sent an unexpected response.",
+    "hub.not_configured": "No team server is set up. Connect to one first.",
     "model.not_found": "The base model could not be found.",
     "model.no_safetensors": (
         "This model has no safetensors weights. Tunehive does not load pickle-based "

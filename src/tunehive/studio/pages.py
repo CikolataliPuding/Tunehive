@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QHeaderView,
     QInputDialog,
+    QLabel,
     QLineEdit,
     QPlainTextEdit,
     QPushButton,
@@ -61,6 +62,48 @@ def make_table(headers: list[str], stretch: int) -> QTableWidget:
     table.verticalHeader().setDefaultSectionSize(36)
     table.horizontalHeader().setDefaultAlignment(Qt.AlignmentFlag.AlignLeft)
     return table
+
+
+def section_layout(widget: QWidget) -> QVBoxLayout:
+    """A plain vertical layout without margins, for sections inside a page."""
+    layout = QVBoxLayout(widget)
+    layout.setContentsMargins(0, 0, 0, 0)
+    layout.setSpacing(16)
+    return layout
+
+
+def page_header(title: str, subtitle: str) -> tuple[QHBoxLayout, QLabel]:
+    """A page title row; returns the row (for buttons) and the subtitle label."""
+    row = QHBoxLayout()
+    titles = QVBoxLayout()
+    titles.setSpacing(2)
+    titles.addWidget(label(title, "PageTitle"))
+    subtitle_label = label(subtitle, "PageSubtitle", word_wrap=True)
+    titles.addWidget(subtitle_label)
+    row.addLayout(titles, 1)
+    return row, subtitle_label
+
+
+def set_badge(table: QTableWidget, row: int, column: int, caption: str, status: str) -> None:
+    """Put a colored status pill in a table cell."""
+    holder = QWidget()
+    layout = QHBoxLayout(holder)
+    layout.setContentsMargins(4, 2, 4, 2)
+    layout.addWidget(Badge(caption, status))
+    layout.addStretch(1)
+    table.setCellWidget(row, column, holder)
+
+
+def fit_badge_column(table: QTableWidget, column: int) -> None:
+    """Cell widgets don't count for ResizeToContents: size a badge column by hand."""
+    header = table.horizontalHeader()
+    header.setSectionResizeMode(column, QHeaderView.ResizeMode.Fixed)
+    widths = [
+        w.sizeHint().width()
+        for row in range(table.rowCount())
+        if (w := table.cellWidget(row, column)) is not None
+    ]
+    table.setColumnWidth(column, max([header.sectionSizeHint(column), *widths]) + 8)
 
 
 def fit_height(table: QTableWidget) -> None:
@@ -136,6 +179,8 @@ class WelcomePage(QWidget):
 class OverviewPage(QWidget):
     new_run_requested = Signal()
     run_opened = Signal(str)
+    version_opened = Signal(str)
+    """A version's run ID: its evaluation is shown."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -182,6 +227,11 @@ class OverviewPage(QWidget):
         self.versions_empty = EmptyState(
             self.tr("No versions yet"),
             self.tr("Train a run, evaluate it, then turn it into a version."),
+        )
+        self.versions.setToolTip(self.tr("Double-click a version to see its evaluation"))
+        self._version_runs: list[str] = []
+        self.versions.cellDoubleClicked.connect(
+            lambda row, _column: self.version_opened.emit(self._version_runs[row])
         )
         self.versions_card.body.addWidget(self.versions)
         self.versions_card.body.addWidget(self.versions_empty)
@@ -243,6 +293,7 @@ class OverviewPage(QWidget):
             self.tr("%1 finished").replace("%1", text.integer(finished)),
         )
 
+        self._version_runs = [version.run_id for version in snapshot.versions]
         self.versions.setRowCount(len(snapshot.versions))
         for row, version in enumerate(snapshot.versions):
             val = version.validation_metrics.get("val_loss")
@@ -287,43 +338,11 @@ class OverviewPage(QWidget):
             ]
             for column, value in enumerate(cells):
                 self.runs.setItem(row, column, QTableWidgetItem(value))
-            badge_holder = QWidget()
-            badge_layout = QHBoxLayout(badge_holder)
-            badge_layout.setContentsMargins(4, 2, 4, 2)
-            badge_layout.addWidget(Badge(text.run_status(run.status), run.status))
-            badge_layout.addStretch(1)
-            self.runs.setCellWidget(row, 2, badge_holder)
-        # Cell widgets don't count for ResizeToContents: size the badge column by hand.
-        header = self.runs.horizontalHeader()
-        header.setSectionResizeMode(2, QHeaderView.ResizeMode.Fixed)
-        widths = [
-            w.sizeHint().width()
-            for row in range(self.runs.rowCount())
-            if (w := self.runs.cellWidget(row, 2)) is not None
-        ]
-        self.runs.setColumnWidth(2, max([header.sectionSizeHint(2), *widths]) + 8)
+            set_badge(self.runs, row, 2, text.run_status(run.status), run.status)
+        fit_badge_column(self.runs, 2)
         fit_height(self.runs)
         self.runs.setVisible(bool(snapshot.runs))
         self.runs_empty.setVisible(not snapshot.runs)
-
-
-class StepPage(QWidget):
-    """A workflow step that Studio does not cover yet; points to the CLI meanwhile."""
-
-    def __init__(self, title: str, body: str, command: str, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
-        layout = page_layout(self)
-        layout.addWidget(label(title, "PageTitle"))
-        card = Card()
-        card.body.setSpacing(8)
-        card.body.addWidget(label(body, "Secondary", word_wrap=True))
-        card.body.addWidget(label(self.tr("Until then, use the command line:"), "Muted"))
-        command_label = label(command)
-        command_label.setStyleSheet("font-family: Consolas, monospace;")
-        command_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        card.body.addWidget(command_label)
-        layout.addWidget(card)
-        layout.addStretch(1)
 
 
 class NewAssistantDialog(QDialog):
