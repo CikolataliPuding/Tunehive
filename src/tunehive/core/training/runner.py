@@ -100,6 +100,7 @@ def run_training(
         DatasetLoaded(
             actor=config.actor,
             assistant_id=config.assistant_id,
+            run_id=config.run_id,
             payload=DatasetLoadedPayload(
                 dataset_version_id=dataset.version_id,
                 dataset_name=dataset.name,

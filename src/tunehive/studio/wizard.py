@@ -1,0 +1,730 @@
+"""The new-run workflow: dataset, model and settings steps, and the training view."""
+
+import json
+from pathlib import Path
+from typing import Any, Literal
+
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QComboBox,
+    QDoubleSpinBox,
+    QFileDialog,
+    QFormLayout,
+    QHBoxLayout,
+    QHeaderView,
+    QLabel,
+    QLineEdit,
+    QProgressBar,
+    QPushButton,
+    QSpinBox,
+    QStackedWidget,
+    QTableWidgetItem,
+    QVBoxLayout,
+    QWidget,
+)
+
+from tunehive.core.datasets.preview import DatasetPreview, preview_dataset
+from tunehive.core.errors import TunehiveError
+from tunehive.core.models.catalog import SUGGESTED_MODELS, ModelInfo, inspect_model
+from tunehive.core.models.hardware import HardwareInfo
+from tunehive.core.models.sources import ModelRef
+from tunehive.core.training.history import RunHistory
+from tunehive.studio import text
+from tunehive.studio.charts import LossChart, MemoryPanel
+from tunehive.studio.draft import RunDraft
+from tunehive.studio.pages import fit_height, make_table, page_layout
+from tunehive.studio.tasks import run_in_background
+from tunehive.studio.theme import COLORS
+from tunehive.studio.widgets import Card, InfoCard, label
+
+_CELL_LIMIT = 160
+
+
+def _short(value: Any) -> str:
+    flat = " ".join(str(value).split())
+    return flat if len(flat) <= _CELL_LIMIT else flat[: _CELL_LIMIT - 1] + "…"
+
+
+def _error_text(exc: Exception) -> str:
+    if isinstance(exc, TunehiveError):
+        return text.error_message(exc.key, exc.params)
+    return str(exc)
+
+
+def _header(title: str, subtitle: str) -> tuple[QHBoxLayout, QLabel]:
+    """A page title row; returns the row (for buttons) and the subtitle label."""
+    row = QHBoxLayout()
+    titles = QVBoxLayout()
+    titles.setSpacing(2)
+    titles.addWidget(label(title, "PageTitle"))
+    subtitle_label = label(subtitle, "PageSubtitle", word_wrap=True)
+    titles.addWidget(subtitle_label)
+    row.addLayout(titles, 1)
+    return row, subtitle_label
+
+
+class DatasetStep(QWidget):
+    continue_requested = Signal()
+    changed = Signal()
+
+    def __init__(self, draft: RunDraft, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.draft = draft
+        layout = page_layout(self)
+        header, _ = _header(
+            self.tr("Dataset"),
+            self.tr("A JSONL file in instruction format or chat (messages) format."),
+        )
+        layout.addLayout(header)
+
+        file_card = Card()
+        row = QHBoxLayout()
+        self.path = label(self.tr("No file chosen"), "Secondary")
+        self.path.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.choose = QPushButton(self.tr("Choose file…"))
+        row.addWidget(self.path, 1)
+        row.addWidget(self.choose)
+        file_card.body.addLayout(row)
+        self.status = label("", "Secondary", word_wrap=True)
+        self.status.hide()
+        file_card.body.addWidget(self.status)
+        layout.addWidget(file_card)
+
+        cards = QHBoxLayout()
+        cards.setSpacing(12)
+        self.rows = InfoCard(self.tr("Rows"))
+        self.format = InfoCard(self.tr("Format"))
+        self.split = InfoCard(self.tr("Training / validation"))
+        for card in (self.rows, self.format, self.split):
+            cards.addWidget(card)
+        self.summary = QWidget()
+        self.summary.setLayout(cards)
+        layout.addWidget(self.summary)
+
+        self.sample_card = Card()
+        self.sample_card.body.addWidget(label(self.tr("First rows"), "CardTitle"))
+        self.sample = make_table([""], stretch=0)
+        self.sample_card.body.addWidget(self.sample)
+        layout.addWidget(self.sample_card)
+
+        footer = QHBoxLayout()
+        footer.addStretch(1)
+        self.next = QPushButton(self.tr("Continue to model"))
+        self.next.setObjectName("Primary")
+        footer.addWidget(self.next)
+        layout.addLayout(footer)
+        layout.addStretch(1)
+
+        self.choose.clicked.connect(self._ask_file)
+        self.next.clicked.connect(self.continue_requested)
+        self._show(None)
+
+    def _ask_file(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(
+            self, self.tr("Choose a dataset"), "", self.tr("JSON Lines (*.jsonl);;All files (*)")
+        )
+        if path:
+            self.load(Path(path))
+
+    def load(self, path: Path) -> None:
+        self.path.setText(f"{path.parent.name}/{path.name}" if path.parent.name else path.name)
+        self.path.setToolTip(str(path))
+        self._set_status(self.tr("Checking the dataset…"), error=False)
+        run_in_background(
+            lambda: preview_dataset(path),
+            lambda preview: self._on_preview(path, preview),
+            self._on_error,
+        )
+
+    def _on_preview(self, path: Path, preview: DatasetPreview) -> None:
+        self.draft.dataset_path = path
+        self.draft.preview = preview
+        self._set_status("", error=False)
+        self._show(preview)
+        self.changed.emit()
+
+    def _on_error(self, exc: Exception) -> None:
+        self.draft.dataset_path = None
+        self.draft.preview = None
+        self._show(None)
+        self._set_status(_error_text(exc), error=True)
+        self.changed.emit()
+
+    def _set_status(self, message: str, error: bool) -> None:
+        self.status.setObjectName("ErrorText" if error else "Secondary")
+        self.status.setStyleSheet("")  # re-apply the stylesheet for the new object name
+        self.status.setText(message)
+        self.status.setVisible(bool(message))
+
+    def _show(self, preview: DatasetPreview | None) -> None:
+        self.summary.setVisible(preview is not None)
+        self.sample_card.setVisible(preview is not None)
+        self.next.setVisible(preview is not None)
+        if preview is None:
+            return
+        self.rows.set(text.integer(preview.num_rows), preview.name)
+        formats = {"instruction": self.tr("Instruction"), "chat": self.tr("Chat")}
+        self.format.set(formats[preview.format])
+        notes = [text.error_message(w.key, w.params) for w in preview.warnings]
+        if preview.dropped_duplicates:
+            notes.insert(
+                0,
+                self.tr("%1 duplicate rows will be skipped.").replace(
+                    "%1", text.integer(preview.dropped_duplicates)
+                ),
+            )
+        self.split.set(
+            f"{text.integer(preview.train_rows)} / {text.integer(preview.validation_rows)}",
+            " ".join(notes),
+        )
+        self.split.detail.setWordWrap(True)
+
+        if preview.format == "chat":
+            headers = [self.tr("Conversation")]
+            rows = [
+                [
+                    " · ".join(
+                        f"{m.get('role')}: {_short(m.get('content', ''))}"
+                        for m in row.get("messages", [])
+                    )
+                ]
+                for row in preview.sample
+            ]
+        else:
+            headers = [self.tr("Instruction"), self.tr("Input"), self.tr("Output")]
+            rows = [
+                [_short(row.get(key, "") or "") for key in ("instruction", "input", "output")]
+                for row in preview.sample
+            ]
+        self.sample.setColumnCount(len(headers))
+        self.sample.setHorizontalHeaderLabels(headers)
+        # Long rows are elided; the columns share the card's width instead of widening it.
+        self.sample.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.sample.setRowCount(len(rows))
+        for r, values in enumerate(rows):
+            for c, value in enumerate(values):
+                item = QTableWidgetItem(_short(value))
+                item.setToolTip(str(value))
+                self.sample.setItem(r, c, item)
+        fit_height(self.sample)
+
+
+class ModelStep(QWidget):
+    continue_requested = Signal()
+    changed = Signal()
+
+    def __init__(self, draft: RunDraft, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.draft = draft
+        self.hardware: HardwareInfo | None = None
+        layout = page_layout(self)
+        header, _ = _header(
+            self.tr("Model"),
+            self.tr("The base model to fine-tune. Only its configuration and size are read now."),
+        )
+        layout.addLayout(header)
+
+        choose = Card()
+        choose.body.addWidget(label(self.tr("Suggested for small GPUs"), "CardTitle"))
+        for suggestion in SUGGESTED_MODELS:
+            detail = f"{suggestion.size} · {suggestion.license}"
+            if suggestion.gated:
+                detail += " · " + self.tr("needs Hugging Face access")
+            button = QPushButton(f"{suggestion.model_id}    {detail}")
+            button.setObjectName("StepButton")
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            button.clicked.connect(
+                lambda _=False, m=suggestion.model_id: self.check(ModelRef(source="hf", ref=m))
+            )
+            choose.body.addWidget(button)
+        choose.body.addSpacing(6)
+        choose.body.addWidget(label(self.tr("Or enter a model"), "CardLabel"))
+        row = QHBoxLayout()
+        self.entry = QLineEdit()
+        self.entry.setPlaceholderText(self.tr("org/model-name"))
+        self.browse = QPushButton(self.tr("Local folder…"))
+        self.check_button = QPushButton(self.tr("Check"))
+        row.addWidget(self.entry, 1)
+        row.addWidget(self.browse)
+        row.addWidget(self.check_button)
+        choose.body.addLayout(row)
+        self.status = label("", "Secondary", word_wrap=True)
+        self.status.hide()
+        choose.body.addWidget(self.status)
+        layout.addWidget(choose)
+
+        cards = QHBoxLayout()
+        cards.setSpacing(12)
+        self.name = InfoCard(self.tr("Base model"))
+        self.parameters = InfoCard(self.tr("Parameters"))
+        self.license = InfoCard(self.tr("License"))
+        self.memory = MemoryPanel()
+        for card in (self.name, self.parameters, self.license, self.memory):
+            cards.addWidget(card)
+        self.summary = QWidget()
+        self.summary.setLayout(cards)
+        layout.addWidget(self.summary)
+
+        footer = QHBoxLayout()
+        footer.addStretch(1)
+        self.next = QPushButton(self.tr("Continue to training"))
+        self.next.setObjectName("Primary")
+        footer.addWidget(self.next)
+        layout.addLayout(footer)
+        layout.addStretch(1)
+
+        self.check_button.clicked.connect(self._check_entry)
+        self.entry.returnPressed.connect(self._check_entry)
+        self.browse.clicked.connect(self._ask_folder)
+        self.next.clicked.connect(self.continue_requested)
+        self._show(None)
+
+    def set_hardware(self, hardware: HardwareInfo | None) -> None:
+        self.hardware = hardware
+        self.refresh_memory()
+
+    def refresh_memory(self) -> None:
+        estimate = self.draft.estimate(self.hardware)
+        waiting = self.tr("Detecting the GPU…") if self.hardware is None else None
+        self.memory.set_estimate(estimate, waiting)
+
+    def _check_entry(self) -> None:
+        value = self.entry.text().strip()
+        if not value:
+            self._set_status(self.tr("Enter a model ID or choose a folder."), error=True)
+            return
+        source: Literal["hf", "local"] = "local" if Path(value).is_dir() else "hf"
+        self.check(ModelRef(source=source, ref=value))
+
+    def _ask_folder(self) -> None:
+        folder = QFileDialog.getExistingDirectory(self, self.tr("Choose a model folder"))
+        if folder:
+            self.entry.setText(folder)
+            self.check(ModelRef(source="local", ref=folder))
+
+    def check(self, ref: ModelRef) -> None:
+        self.entry.setText(ref.ref)
+        self._set_status(self.tr("Reading %1…").replace("%1", ref.ref), error=False)
+        run_in_background(
+            lambda: inspect_model(ref),
+            lambda info: self._on_model(ref, info),
+            self._on_error,
+        )
+
+    def _on_model(self, ref: ModelRef, info: ModelInfo) -> None:
+        self.draft.model_ref = ref
+        self.draft.model = info
+        self._set_status("", error=False)
+        self._show(info)
+        self.changed.emit()
+
+    def _on_error(self, exc: Exception) -> None:
+        self.draft.model_ref = None
+        self.draft.model = None
+        self._show(None)
+        self._set_status(_error_text(exc), error=True)
+        self.changed.emit()
+
+    def _set_status(self, message: str, error: bool) -> None:
+        self.status.setObjectName("ErrorText" if error else "Secondary")
+        self.status.setStyleSheet("")
+        self.status.setText(message)
+        self.status.setVisible(bool(message))
+
+    def _show(self, info: ModelInfo | None) -> None:
+        self.summary.setVisible(info is not None)
+        self.next.setVisible(info is not None)
+        if info is None:
+            return
+        resolved = info.resolved
+        revision = resolved.revision[:10] if resolved.revision else ""
+        self.name.set(resolved.model_id, revision)
+        billions = info.shape.num_parameters / 1e9
+        self.parameters.set(
+            self.tr("%1 billion").replace("%1", text.number(billions, 2)),
+            self.tr("%1 layers").replace("%1", text.integer(info.shape.num_layers)),
+        )
+        self.license.set(resolved.license or self.tr("Unknown"))
+        self.refresh_memory()
+
+
+class TrainingSetup(QWidget):
+    start_requested = Signal()
+    go_to = Signal(str)
+
+    def __init__(self, draft: RunDraft, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.draft = draft
+        self.hardware: HardwareInfo | None = None
+        layout = page_layout(self)
+        header, _ = _header(
+            self.tr("Training"),
+            self.tr("Check the settings, then start. Training runs in the background."),
+        )
+        layout.addLayout(header)
+
+        cards = QHBoxLayout()
+        cards.setSpacing(12)
+        self.dataset = InfoCard(self.tr("Dataset"))
+        self.model = InfoCard(self.tr("Base model"))
+        self.memory = MemoryPanel()
+        for card in (self.dataset, self.model, self.memory):
+            cards.addWidget(card)
+        layout.addLayout(cards)
+
+        settings = Card()
+        settings.body.addWidget(label(self.tr("Settings"), "CardTitle"))
+        form = QFormLayout()
+        form.setHorizontalSpacing(24)
+        form.setVerticalSpacing(10)
+        self.method = QComboBox()
+        self.method.addItem(self.tr("QLoRA (4-bit, needs an NVIDIA GPU)"), "qlora")
+        self.method.addItem(self.tr("LoRA"), "lora")
+        self.epochs = QDoubleSpinBox()
+        self.epochs.setRange(0.1, 50)
+        self.epochs.setSingleStep(0.5)
+        self.epochs.setDecimals(1)
+        self.batch = QSpinBox()
+        self.batch.setRange(1, 64)
+        self.max_length = QSpinBox()
+        self.max_length.setRange(64, 8192)
+        self.max_length.setSingleStep(64)
+        self.learning_rate = QDoubleSpinBox()
+        self.learning_rate.setDecimals(6)
+        self.learning_rate.setRange(0.000001, 0.01)
+        self.learning_rate.setSingleStep(0.00005)
+        self.rank = QSpinBox()
+        self.rank.setRange(1, 256)
+        self.checkpointing = QCheckBox(self.tr("Use less memory, about 30% slower"))
+        form.addRow(self.tr("Method"), self.method)
+        form.addRow(self.tr("Epochs"), self.epochs)
+        form.addRow(self.tr("Batch size"), self.batch)
+        form.addRow(self.tr("Max length (tokens)"), self.max_length)
+        form.addRow(self.tr("Learning rate"), self.learning_rate)
+        form.addRow(self.tr("LoRA rank"), self.rank)
+        form.addRow(self.tr("Gradient checkpointing"), self.checkpointing)
+        settings.body.addLayout(form)
+        layout.addWidget(settings)
+
+        footer = QHBoxLayout()
+        self.missing = label("", "Secondary", word_wrap=True)
+        footer.addWidget(self.missing, 1)
+        self.start = QPushButton(self.tr("Start training"))
+        self.start.setObjectName("Primary")
+        footer.addWidget(self.start)
+        layout.addLayout(footer)
+        layout.addStretch(1)
+
+        self.start.clicked.connect(self._on_start)
+        for spin in (self.epochs, self.learning_rate):
+            spin.valueChanged.connect(self._read_form)
+        for box in (self.batch, self.max_length, self.rank):
+            box.valueChanged.connect(self._read_form)
+        self.method.currentIndexChanged.connect(self._read_form)
+        self.checkpointing.toggled.connect(self._read_form)
+        self.refresh()
+
+    def set_hardware(self, hardware: HardwareInfo | None) -> None:
+        self.hardware = hardware
+        self.draft.adapt_to(hardware)
+        self.refresh()
+
+    def refresh(self) -> None:
+        """Show the draft: chosen dataset and model, settings and the memory estimate."""
+        widgets = (
+            self.method,
+            self.epochs,
+            self.batch,
+            self.max_length,
+            self.learning_rate,
+            self.rank,
+            self.checkpointing,
+        )
+        for widget in widgets:
+            widget.blockSignals(True)
+        draft = self.draft
+        self.method.setCurrentIndex(max(0, self.method.findData(draft.method)))
+        self.epochs.setValue(draft.num_epochs)
+        self.batch.setValue(draft.batch_size)
+        self.max_length.setValue(draft.max_length)
+        self.learning_rate.setValue(draft.learning_rate)
+        self.rank.setValue(draft.lora_r)
+        self.checkpointing.setChecked(draft.gradient_checkpointing)
+        for widget in widgets:
+            widget.blockSignals(False)
+
+        preview = draft.preview
+        if preview is not None:
+            self.dataset.set(
+                preview.name,
+                self.tr("%1 rows").replace("%1", text.integer(preview.num_rows)),
+            )
+        else:
+            self.dataset.set(self.tr("Not chosen"))
+        if draft.model is not None:
+            self.model.set(draft.model.resolved.model_id, draft.method.upper())
+        else:
+            self.model.set(self.tr("Not chosen"))
+        self.memory.set_estimate(
+            draft.estimate(self.hardware),
+            self.tr("Choose a model to see the estimate.") if draft.model is None else None,
+        )
+
+        missing = draft.missing()
+        messages = {
+            "dataset": self.tr("choose a dataset"),
+            "model": self.tr("choose a base model"),
+        }
+        if missing:
+            self.missing.setText(
+                self.tr("Before you start: %1.").replace(
+                    "%1", ", ".join(messages[m] for m in missing)
+                )
+            )
+        else:
+            self.missing.setText("")
+        self.start.setEnabled(not missing)
+
+    def _read_form(self) -> None:
+        draft = self.draft
+        draft.method = "qlora" if self.method.currentData() == "qlora" else "lora"
+        draft.num_epochs = self.epochs.value()
+        draft.batch_size = self.batch.value()
+        draft.max_length = self.max_length.value()
+        draft.learning_rate = self.learning_rate.value()
+        draft.lora_r = self.rank.value()
+        draft.gradient_checkpointing = self.checkpointing.isChecked()
+        self.memory.set_estimate(draft.estimate(self.hardware), None)
+        if draft.model is not None:
+            self.model.set(draft.model.resolved.model_id, draft.method.upper())
+
+    def _on_start(self) -> None:
+        if self.draft.missing():
+            self.go_to.emit(self.draft.missing()[0])
+            return
+        self.start_requested.emit()
+
+
+class TrainingView(QWidget):
+    """Live progress of a run, or the record of a finished one."""
+
+    cancel_requested = Signal()
+    new_run_requested = Signal()
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.history: RunHistory | None = None
+        self.live = False
+        self.memory_note: tuple[str, str] = ("—", "")
+        layout = page_layout(self)
+
+        header, self.subtitle = _header(self.tr("Training"), "")
+        self.cancel = QPushButton(self.tr("Cancel training"))
+        self.cancel.setObjectName("Danger")
+        self.new_run = QPushButton(self.tr("New run"))
+        header.addWidget(self.cancel, 0, Qt.AlignmentFlag.AlignTop)
+        header.addWidget(self.new_run, 0, Qt.AlignmentFlag.AlignTop)
+        layout.addLayout(header)
+
+        self.banner = label("", "Secondary", word_wrap=True)
+        self.banner.hide()
+        layout.addWidget(self.banner)
+
+        cards = QHBoxLayout()
+        cards.setSpacing(12)
+        self.dataset = InfoCard(self.tr("Dataset"))
+        self.model = InfoCard(self.tr("Base model"))
+        self.memory = InfoCard(self.tr("GPU memory"))
+        for card in (self.dataset, self.model, self.memory):
+            cards.addWidget(card)
+        layout.addLayout(cards)
+
+        progress = Card()
+        row = QHBoxLayout()
+        row.setSpacing(28)
+        self.percent = label("0%", "BigNumber")
+        row.addWidget(self.percent)
+        self.step = label("", "Secondary")
+        self.epoch = label("", "Secondary")
+        self.eta = label("", "Secondary")
+        self.loss = label("", "Secondary")
+        for widget in (self.step, self.epoch, self.eta, self.loss):
+            row.addWidget(widget)
+        row.addStretch(1)
+        progress.body.addLayout(row)
+        self.bar = QProgressBar()
+        self.bar.setRange(0, 1000)
+        self.bar.setTextVisible(False)
+        progress.body.addWidget(self.bar)
+        layout.addWidget(progress)
+
+        bottom = QHBoxLayout()
+        bottom.setSpacing(12)
+        self.chart = LossChart()
+        bottom.addWidget(self.chart, 3)
+        params = Card()
+        params.body.addWidget(label(self.tr("Hyperparameters"), "CardTitle"))
+        self.params = make_table([self.tr("Name"), self.tr("Value")], stretch=0)
+        self.params.horizontalHeader().hide()
+        params.body.addWidget(self.params)
+        params.body.addStretch(1)
+        bottom.addWidget(params, 2)
+        layout.addLayout(bottom)
+        layout.addStretch(1)
+
+        self.cancel.clicked.connect(self._on_cancel)
+        self.new_run.clicked.connect(self.new_run_requested)
+
+    def show_run(self, history: RunHistory, live: bool, memory: tuple[str, str]) -> None:
+        self.history = history
+        self.live = live
+        self.memory_note = memory
+        self.cancel.setEnabled(True)
+        self.refresh()
+
+    def set_live(self, live: bool, memory: tuple[str, str] | None = None) -> None:
+        self.live = live
+        if memory is not None:
+            self.memory_note = memory
+        self.refresh()
+
+    def _on_cancel(self) -> None:
+        self.cancel.setEnabled(False)
+        self.cancel.setText(self.tr("Cancelling…"))
+        self.cancel_requested.emit()
+
+    def refresh(self) -> None:
+        history = self.history
+        if history is None:
+            return
+        running = self.live and history.state in ("preparing", "running")
+        self.cancel.setVisible(running)
+        if running and self.cancel.isEnabled():
+            self.cancel.setText(self.tr("Cancel training"))
+        self.new_run.setVisible(not running)
+        self.subtitle.setText(self.tr("Run %1").replace("%1", text.short_run(history.run_id)))
+
+        banners = {
+            "preparing": (COLORS["info"], self.tr("Loading the dataset and the model…")),
+            "finished": (COLORS["success"], self.tr("Training finished.")),
+            "cancelled": (COLORS["text_secondary"], self.tr("Training was cancelled.")),
+        }
+        if history.state == "failed":
+            message = text.error_message(history.error_code or "training.unexpected_error")
+            self._banner(COLORS["danger"], self.tr("Training failed: %1").replace("%1", message))
+        elif history.state in banners and (self.live or history.state != "preparing"):
+            self._banner(*banners[history.state])
+        else:
+            self.banner.hide()
+
+        if history.dataset is not None:
+            formats = {"instruction": self.tr("instruction"), "chat": self.tr("chat")}
+            self.dataset.set(
+                history.dataset.dataset_name or "—",
+                self.tr("%1 rows · %2 format")
+                .replace("%1", text.integer(history.dataset.num_rows))
+                .replace("%2", formats.get(history.dataset.format, history.dataset.format)),
+            )
+        if history.started is not None:
+            self.model.set(history.started.base_model_id, history.started.method.upper())
+            self._fill_params(history.started.hyperparameters)
+        self.memory.set(*self.memory_note)
+
+        fraction = history.fraction
+        self.percent.setText(text.integer(round(fraction * 100)) + "%")
+        self.bar.setValue(int(fraction * 1000))
+        progress = history.progress
+        total = history.total_steps
+        self.step.setText(
+            self.tr("Step %1 / %2")
+            .replace("%1", text.integer(progress.step if progress else 0))
+            .replace("%2", text.integer(total) if total else "—")
+        )
+        epoch = progress.epoch if progress else None
+        self.epoch.setText(
+            self.tr("Epoch %1").replace("%1", text.number(epoch, 1)) if epoch is not None else ""
+        )
+        if running and progress is not None and progress.eta_seconds is not None:
+            self.eta.setText(
+                self.tr("About %1 left").replace("%1", text.duration(progress.eta_seconds))
+            )
+        elif history.duration_seconds is not None:
+            self.eta.setText(
+                self.tr("Took %1").replace("%1", text.duration(history.duration_seconds))
+            )
+        else:
+            self.eta.setText("")
+        loss = (
+            history.final_loss
+            if history.final_loss is not None
+            else (progress.loss if progress else None)
+        )
+        self.loss.setText(
+            self.tr("Train loss %1").replace("%1", text.number(loss)) if loss is not None else ""
+        )
+        self.chart.set_data(history.train_loss, history.validation_loss, total)
+
+    def _banner(self, color: str, message: str) -> None:
+        self.banner.setText(f'<span style="color:{color}">●</span> {message}')
+        self.banner.show()
+
+    def _fill_params(self, values: dict[str, bool | int | float | str]) -> None:
+        names = {
+            "lora_r": self.tr("LoRA rank"),
+            "lora_alpha": self.tr("LoRA alpha"),
+            "lora_dropout": self.tr("Dropout"),
+            "learning_rate": self.tr("Learning rate"),
+            "num_epochs": self.tr("Epochs"),
+            "batch_size": self.tr("Batch size"),
+            "gradient_accumulation_steps": self.tr("Gradient accumulation"),
+            "max_length": self.tr("Max length"),
+            "seed": self.tr("Seed"),
+            "gradient_checkpointing": self.tr("Gradient checkpointing"),
+            "max_steps": self.tr("Max steps"),
+            "lora_target_modules": self.tr("LoRA targets"),
+        }
+        rows = [(names.get(k, k), v) for k, v in values.items()]
+        self.params.setRowCount(len(rows))
+        for r, (name, value) in enumerate(rows):
+            if isinstance(value, bool):
+                shown = self.tr("on") if value else self.tr("off")
+            elif isinstance(value, float):
+                shown = (
+                    f"{value:.0e}".replace("e-0", "e-")
+                    if 0 < abs(value) < 0.001
+                    else text.number(value, 2)
+                )
+            elif isinstance(value, int):
+                shown = text.integer(value)
+            else:
+                shown = str(value)
+            self.params.setItem(r, 0, QTableWidgetItem(name))
+            item = QTableWidgetItem(shown)
+            item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+            self.params.setItem(r, 1, item)
+        fit_height(self.params)
+
+
+class TrainingStep(QStackedWidget):
+    """The training step: settings before a run starts, the live view afterwards."""
+
+    def __init__(self, draft: RunDraft, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setup = TrainingSetup(draft)
+        self.view = TrainingView()
+        self.addWidget(self.setup)
+        self.addWidget(self.view)
+        self.view.new_run_requested.connect(self.show_setup)
+
+    def show_setup(self) -> None:
+        self.setup.refresh()
+        self.setCurrentWidget(self.setup)
+
+    def show_view(self) -> None:
+        self.setCurrentWidget(self.view)
+
+
+def recipe_json(draft: RunDraft) -> str:
+    """The draft as a recipe file, for reuse from the command line."""
+    return json.dumps(draft.recipe(), indent=2, ensure_ascii=False)

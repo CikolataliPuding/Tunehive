@@ -68,9 +68,30 @@ def run_status(status: str) -> str:
     return labels.get(status, translate("StudioText", "Unknown"))
 
 
-def error_message(key: str) -> str:
+def error_message(key: str, params: Mapping[str, object] | None = None) -> str:
     """Plain-language error text. Core messages are English until they get translations."""
-    return translate("StudioText", MESSAGES[key]) if key in MESSAGES else render_message(key)
+    if key not in MESSAGES:
+        return render_message(key, params)
+    template = translate("StudioText", MESSAGES[key])
+    try:
+        return template.format(**(params or {}))
+    except (KeyError, IndexError):
+        return template
+
+
+def duration(seconds: float) -> str:
+    total = max(0, round(seconds))
+    hours, rest = divmod(total, 3600)
+    minutes, secs = divmod(rest, 60)
+    if hours:
+        return (
+            translate("StudioText", "%1 h %2 min")
+            .replace("%1", integer(hours))
+            .replace("%2", integer(minutes))
+        )
+    if minutes:
+        return translate("StudioText", "%1 min").replace("%1", integer(minutes))
+    return translate("StudioText", "%1 s").replace("%1", integer(secs))
 
 
 def describe_event(event: Event, names: Mapping[str, str]) -> str:

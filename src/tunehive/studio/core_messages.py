@@ -1,0 +1,103 @@
+"""Core messages (``tunehive.core.errors.MESSAGES``), listed for the translation tool.
+
+lupdate only extracts literal strings, so every core message template appears here
+verbatim. ``text.error_message`` translates them at runtime with the same context.
+``tests/studio`` checks that this list matches ``MESSAGES``; regenerate it with
+``scripts/update_translations.py --sync-core`` after changing core messages.
+"""
+
+from PySide6.QtCore import QT_TRANSLATE_NOOP
+
+CORE_MESSAGES = (
+    QT_TRANSLATE_NOOP("StudioText", "The dataset file could not be found."),
+    QT_TRANSLATE_NOOP("StudioText", "The dataset file could not be read as UTF-8 text."),
+    QT_TRANSLATE_NOOP("StudioText", "The dataset has no rows."),
+    QT_TRANSLATE_NOOP("StudioText", "Line {line} of the dataset is not valid JSON."),
+    QT_TRANSLATE_NOOP("StudioText", "Line {line} of the dataset is not a JSON object."),
+    QT_TRANSLATE_NOOP("StudioText", "The '{column}' column is missing or empty in {count} rows."),
+    QT_TRANSLATE_NOOP(
+        "StudioText", "The '{column}' column must be text, but it is not in {count} rows."
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "The 'messages' column must be a list of messages with a role (system, user or assistant) and text content, but it is not in {count} rows.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText", "{count} conversations have no assistant reply after a user message."
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "This model has no chat template, so it cannot be trained on chat data. Use a chat model or the instruction format.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "The dataset has only {count} examples, too few for a validation split. Training without validation.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "Only {count} validation examples (fewer than 50), so validation loss will be noisy.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "{count} training examples ask the same question as a validation example and were left out of training.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "{count} rows of the eval set are not valid (first: row {first}). Each row needs a prompt, a check type and what that check needs (a reference, pattern or keywords).",
+    ),
+    QT_TRANSLATE_NOOP("StudioText", "The eval set uses these IDs more than once: {ids}."),
+    QT_TRANSLATE_NOOP(
+        "StudioText", "Run '{run_id}' has not finished successfully, so it cannot be evaluated."
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText", "Run '{run_id}' has no evaluation report yet. Run 'tunehive evaluate' first."
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "The evaluation of run '{run_id}' was compared with an older version. Evaluate it again before creating a version.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "Evaluation failed because of an unexpected error. See the log file for details.",
+    ),
+    QT_TRANSLATE_NOOP("StudioText", "The background process stopped unexpectedly."),
+    QT_TRANSLATE_NOOP("StudioText", "Run '{run_id}' is already version {version_id}."),
+    QT_TRANSLATE_NOOP("StudioText", "There is no version '{version_id}' of this assistant."),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "The adapter of version {version_id} has changed since the version was created, so it cannot be exported.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText", "The export folder is not empty. Choose a new or empty folder."
+    ),
+    QT_TRANSLATE_NOOP("StudioText", "The base model could not be found."),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "This model has no safetensors weights. Tunehive does not load pickle-based weight files, because they can run code.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "The size of this model could not be read, so its memory use cannot be estimated.",
+    ),
+    QT_TRANSLATE_NOOP("StudioText", "No Tunehive project found here. Run 'tunehive init' first."),
+    QT_TRANSLATE_NOOP("StudioText", "There is already a Tunehive project in this folder."),
+    QT_TRANSLATE_NOOP("StudioText", "There is no assistant '{assistant_id}' in this project."),
+    QT_TRANSLATE_NOOP("StudioText", "An assistant with the ID '{assistant_id}' already exists."),
+    QT_TRANSLATE_NOOP("StudioText", "'{field}' is set by the project. Remove it from the recipe."),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "The recipe is for a different assistant than '{assistant_id}'. Remove its 'assistant_id' or use the matching assistant.",
+    ),
+    QT_TRANSLATE_NOOP("StudioText", "A run with the ID '{run_id}' already exists."),
+    QT_TRANSLATE_NOOP("StudioText", "QLoRA needs an NVIDIA GPU with CUDA."),
+    QT_TRANSLATE_NOOP("StudioText", "The selected device '{device}' is not available."),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "The device ran out of memory. Try a smaller batch size, a shorter maximum length or QLoRA.",
+    ),
+    QT_TRANSLATE_NOOP("StudioText", "The training process stopped unexpectedly."),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "Training failed because of an unexpected error. See the log file for details.",
+    ),
+)

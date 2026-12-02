@@ -2,6 +2,7 @@
 
     uv run python scripts/update_translations.py           # update .ts and build .qm
     uv run python scripts/update_translations.py --check   # fail if strings are untranslated
+    uv run python scripts/update_translations.py --sync-core  # after changing core messages
 
 ``pyside6-lupdate`` collects every ``self.tr(...)`` and ``translate("Context", ...)``
 from the Studio sources into ``translations/tunehive_<lang>.ts``, keeping existing
@@ -21,6 +22,7 @@ ROOT = Path(__file__).resolve().parents[1]
 STUDIO = ROOT / "src" / "tunehive" / "studio"
 TRANSLATIONS = STUDIO / "translations"
 LANGUAGES = ("tr",)
+CORE_MESSAGES_FILE = STUDIO / "core_messages.py"
 
 
 def tool(name: str) -> str:
@@ -44,6 +46,21 @@ def unfinished(ts_file: Path) -> list[str]:
         if translation is None or translation.get("type") == "unfinished":
             missing.append(source)
     return missing
+
+
+def sync_core() -> int:
+    """Write core_messages.py: every core message as a literal lupdate can extract."""
+    sys.path.insert(0, str(ROOT / "src"))
+    from tunehive.core.errors import MESSAGES
+
+    header = CORE_MESSAGES_FILE.read_text(encoding="utf-8").split("CORE_MESSAGES = (")[0]
+    lines = [header + "CORE_MESSAGES = ("]
+    for value in MESSAGES.values():
+        lines.append(f'    QT_TRANSLATE_NOOP("StudioText", {value!r}),')
+    lines.append(")")
+    CORE_MESSAGES_FILE.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    subprocess.run([tool("ruff"), "format", str(CORE_MESSAGES_FILE)], check=True)
+    return 0
 
 
 def check() -> int:
@@ -89,4 +106,6 @@ def update() -> int:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true")
-    sys.exit(check() if parser.parse_args().check else update())
+    parser.add_argument("--sync-core", action="store_true")
+    args = parser.parse_args()
+    sys.exit(check() if args.check else sync_core() if args.sync_core else update())
