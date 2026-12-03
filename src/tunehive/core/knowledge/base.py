@@ -4,6 +4,7 @@ Layout, inside ``assistants/<id>/knowledge/``::
 
     knowledge.json          the documents (name, hash, pages, chunks) and settings
     documents/<sha256>.<ext> a copy of every document, by content hash
+    documents/<sha256>.text.json  its text, for documents read with OCR (slow to repeat)
     index/index.json        what the index was built from (knowledge version, model)
     index/chunks.jsonl      the chunks, in index order
     index/vectors.safetensors  one normalized embedding per chunk
@@ -29,7 +30,14 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 from tunehive.core.errors import TunehiveError
 from tunehive.core.fileio import write_model_json
 from tunehive.core.knowledge.chunking import CHUNKING_ID, Chunk, ChunkSettings, chunk_document
-from tunehive.core.knowledge.documents import read_document
+from tunehive.core.knowledge.documents import (
+    Document,
+    OcrMode,
+    OcrRecord,
+    file_sha256,
+    read_document,
+)
+from tunehive.core.knowledge.ocr import Progress
 
 KNOWLEDGE_DIR = "knowledge"
 MANIFEST = "knowledge.json"
@@ -56,6 +64,8 @@ class DocumentEntry(BaseModel):
     chunks: int
     added_at: AwareDatetime
     added_by: str
+    ocr: OcrRecord | None = None
+    """Set when scanned pages were read with OCR: which pages, and by what."""
 
 
 DEFAULT_MIN_SCORE = 0.23
@@ -134,18 +144,31 @@ class KnowledgeBase:
         return self.manifest().documents
 
     def add(
-        self, path: Path, actor: str, now: datetime | None = None
+        self,
+        path: Path,
+        actor: str,
+        now: datetime | None = None,
+        *,
+        ocr: OcrMode = "auto",
+        progress: Progress | None = None,
     ) -> tuple[DocumentEntry, bool]:
-        """Add a document (a copy is kept); returns its entry and whether it is new."""
-        document = read_document(path)
+        """Add a document (a copy is kept); returns its entry and whether it is new.
+
+        Scanned PDF pages are read with ``ocr``; ``progress(done, total)`` follows them.
+        """
         manifest = self.manifest()
-        existing = next((d for d in manifest.documents if d.sha256 == document.sha256), None)
-        if existing is not None:
-            return existing, False
+        if path.is_file():
+            sha256 = file_sha256(path)
+            existing = next((d for d in manifest.documents if d.sha256 == sha256), None)
+            if existing is not None:  # don't read (or OCR) it again
+                return existing, False
+        document = read_document(path, ocr, progress)
         chunks = chunk_document(document, manifest.chunking)
         copy_name = f"{document.sha256}{path.suffix.lower()}"
         (self.folder / DOCUMENTS).mkdir(parents=True, exist_ok=True)
         shutil.copyfile(path, self.folder / DOCUMENTS / copy_name)
+        if document.ocr is not None:
+            write_model_json(self._text_file(document.sha256), document)
         entry = DocumentEntry(
             sha256=document.sha256,
             name=document.name,
@@ -156,6 +179,7 @@ class KnowledgeBase:
             chunks=len(chunks),
             added_at=now or datetime.now(UTC),
             added_by=actor,
+            ocr=document.ocr,
         )
         self._save(manifest.model_copy(update={"documents": [*manifest.documents, entry]}))
         return entry, True
@@ -175,6 +199,7 @@ class KnowledgeBase:
         remaining = [d for d in manifest.documents if d.sha256 != entry.sha256]
         self._save(manifest.model_copy(update={"documents": remaining}))
         (self.folder / DOCUMENTS / entry.file).unlink(missing_ok=True)
+        self._text_file(entry.sha256).unlink(missing_ok=True)
         return entry
 
     def chunks(self) -> list[Chunk]:
@@ -182,10 +207,18 @@ class KnowledgeBase:
         manifest = self.manifest()
         chunks: list[Chunk] = []
         for entry in manifest.documents:
-            copy = self.folder / DOCUMENTS / entry.file
-            document = read_document(copy).model_copy(update={"name": entry.name})
+            document = self._read(entry).model_copy(update={"name": entry.name})
             chunks.extend(chunk_document(document, manifest.chunking))
         return chunks
+
+    def _read(self, entry: DocumentEntry) -> Document:
+        """A document's text as it was read when added: OCR text comes from its saved
+        copy, so indexing never repeats OCR (or reads pages a newer engine would)."""
+        saved = self._text_file(entry.sha256)
+        if entry.ocr is not None and saved.is_file():
+            return Document.model_validate_json(saved.read_text(encoding="utf-8"))
+        copy = self.folder / DOCUMENTS / entry.file
+        return read_document(copy, "auto" if entry.ocr is not None else "off")
 
     # --- the index ------------------------------------------------------------------------
 
@@ -279,6 +312,9 @@ class KnowledgeBase:
         return VectorIndex(self.folder / INDEX, info)
 
     # --- helpers --------------------------------------------------------------------------
+
+    def _text_file(self, sha256: str) -> Path:
+        return self.folder / DOCUMENTS / f"{sha256}.text.json"
 
     def _save(self, manifest: KnowledgeManifest) -> None:
         self.folder.mkdir(parents=True, exist_ok=True)

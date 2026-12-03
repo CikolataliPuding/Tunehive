@@ -4,7 +4,7 @@ import shutil
 import time
 from collections.abc import Callable
 from pathlib import Path
-from typing import Any, TextIO
+from typing import Any, TextIO, cast
 
 from pydantic import ValidationError
 from PySide6.QtCore import QEventLoop, QSettings, QTimer
@@ -91,7 +91,7 @@ from tunehive.studio.knowledge import KnowledgePage
 from tunehive.studio.pages import NewAssistantDialog, OverviewPage, WelcomePage
 from tunehive.studio.publish import PublishPage
 from tunehive.studio.sync import SyncClient
-from tunehive.studio.tasks import run_in_background, run_with_progress
+from tunehive.studio.tasks import run_in_background, run_with_progress, run_with_updates
 from tunehive.studio.theme import THEME_KEY, ThemeName, current_theme
 from tunehive.studio.wizard import DatasetStep, ModelStep, TrainingStep
 
@@ -651,14 +651,22 @@ class MainWindow(QMainWindow):
         actor = self.identity.user_id
         page.set_busy(True, self.tr("Reading the documents…"))
 
-        def add() -> list[str]:
+        def add(report: Callable[[object], None]) -> list[str]:
             problems: list[str] = []
             for path in paths:
+
+                def progress(done: int, total: int, name: str = path.name) -> None:
+                    report((name, done, total))
+
                 try:
-                    base.add(path, actor)
+                    base.add(path, actor, progress=progress)
                 except TunehiveError as exc:
                     problems.append(text.error_message(exc.key, exc.params))
             return problems
+
+        def reading(update: object) -> None:
+            name, done, total = cast(tuple[str, int, int], update)
+            page.show_reading_progress(name, done, total)
 
         def done(problems: list[str]) -> None:
             page.set_busy(False)
@@ -670,7 +678,7 @@ class MainWindow(QMainWindow):
             page.set_busy(False)
             self._on_error(exc)
 
-        run_in_background(add, done, failed)
+        run_with_updates(add, reading, done, failed)
 
     def remove_document(self, sha256: str) -> None:
         base = self._knowledge_base()

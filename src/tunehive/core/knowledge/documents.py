@@ -1,7 +1,8 @@
 """Reading documents as text, page by page: PDF, Word, and plain text files.
 
-Everything is read locally. A PDF made of scanned images has no text to read; that
-is reported plainly (reading text from images, OCR, comes later).
+Everything is read locally. PDF pages that have no text but do have something drawn on
+them (scanned pages) are read with OCR (:mod:`tunehive.core.knowledge.ocr`); each keeps
+its page number, and the document records which pages were read that way.
 """
 
 import hashlib
@@ -12,6 +13,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict
 
 from tunehive.core.errors import TunehiveError
+from tunehive.core.knowledge.ocr import OcrEngine, Progress
 
 DocumentKind = Literal["pdf", "docx", "text"]
 TEXT_SUFFIXES = frozenset({".txt", ".md", ".log", ".csv", ".json", ".yaml", ".yml", ".xml", ".ini"})
@@ -28,6 +30,25 @@ class Page(BaseModel):
     text: str
 
 
+OcrMode = OcrEngine | Literal["auto", "off"]
+"""How scanned PDF pages are read: with this engine; ``"auto"``, with the installed
+Tesseract (an error says how to install it when it is missing); or ``"off"``, not at all
+(they stay empty)."""
+
+
+class OcrRecord(BaseModel):
+    """Which pages of a document were read with OCR, and by what."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    engine: str
+    """For example "tesseract 5.3.4"."""
+    languages: str
+    """Tesseract's language codes, for example "tur+eng"."""
+    pages: list[int]
+    """1-based page numbers."""
+
+
 class Document(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -35,6 +56,7 @@ class Document(BaseModel):
     sha256: str
     kind: DocumentKind
     pages: list[Page]
+    ocr: OcrRecord | None = None
 
     @property
     def characters(self) -> int:
@@ -49,8 +71,11 @@ def file_sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def read_document(path: Path) -> Document:
-    """The text of a document. Raises ``TunehiveError`` with a plain message."""
+def read_document(path: Path, ocr: OcrMode = "auto", progress: Progress | None = None) -> Document:
+    """The text of a document. Raises ``TunehiveError`` with a plain message.
+
+    ``progress(done, total)`` follows the scanned pages being read with OCR.
+    """
     kind = SUFFIXES.get(path.suffix.lower())
     if kind is None:
         raise TunehiveError("knowledge.unsupported_format", suffix=path.suffix or path.name)
@@ -65,10 +90,46 @@ def read_document(path: Path) -> Document:
     else:
         pages = [Page(number=1, text=_read_text(path))]
     pages = [Page(number=p.number, text=clean_text(p.text)) for p in pages]
+    record = None
+    if kind == "pdf" and ocr != "off":
+        pages, record = _read_scanned_pages(path, pages, ocr, progress)
     if not any(page.text.strip() for page in pages):
         key = "knowledge.no_text_pdf" if kind == "pdf" else "knowledge.empty"
         raise TunehiveError(key, name=path.name)
-    return Document(name=path.name, sha256=file_sha256(path), kind=kind, pages=pages)
+    return Document(name=path.name, sha256=file_sha256(path), kind=kind, pages=pages, ocr=record)
+
+
+def _read_scanned_pages(
+    path: Path,
+    pages: list[Page],
+    ocr: OcrEngine | Literal["auto"],
+    progress: Progress | None,
+) -> tuple[list[Page], OcrRecord | None]:
+    """Fill in the pages that have no text but are not blank, with OCR."""
+    from pypdfium2 import PdfiumError
+
+    from tunehive.core.knowledge import ocr as ocr_module
+
+    empty = [page.number for page in pages if not page.text]
+    if not empty:
+        return pages, None
+    try:
+        blank = ocr_module.blank_pages(path, empty)
+        scanned = [number for number in empty if number not in blank]
+        if not scanned:
+            return pages, None
+        engine = ocr_module.default_engine() if ocr == "auto" else ocr
+        if engine is None:
+            raise TunehiveError("knowledge.ocr_missing", name=path.name)
+        texts = ocr_module.ocr_pages(path, scanned, engine, progress)
+    except PdfiumError as exc:
+        raise TunehiveError("knowledge.unreadable", name=path.name) from exc
+    read = [
+        Page(number=p.number, text=clean_text(texts[p.number])) if p.number in texts else p
+        for p in pages
+    ]
+    record = OcrRecord(engine=engine.description, languages=engine.languages, pages=scanned)
+    return read, record
 
 
 def clean_text(text: str) -> str:

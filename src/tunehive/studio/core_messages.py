@@ -223,7 +223,31 @@ CORE_MESSAGES = (
     ),
     QT_TRANSLATE_NOOP(
         "StudioText",
-        "The PDF '{name}' has no text to read; it may be scanned pages. Reading text from images is not supported yet.",
+        "No text could be found in the PDF '{name}'. If it is scanned, the scan may be too faint or blurry to read.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "The PDF '{name}' has scanned pages. Reading them needs the free Tesseract OCR program with Turkish language data, which Tunehive does not download itself. On Windows, install Tesseract from the UB Mannheim installer and tick Turkish under the additional languages; on Linux, install the 'tesseract-ocr' and 'tesseract-ocr-tur' packages. Then add the document again. If Tesseract is installed somewhere else, set TUNEHIVE_TESSERACT to its path.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "TUNEHIVE_TESSERACT is set to '{path}', but the Tesseract program is not there.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "The Tesseract program at '{path}' does not start. Reinstall it, then try again.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "Tesseract is installed, but its language data for {languages} is missing. Add it (on Windows, run the Tesseract installer again and tick the language; on Linux, install the 'tesseract-ocr-<language>' package), then try again.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "TUNEHIVE_OCR_LANGUAGES must be Tesseract language codes joined with '+', like 'tur+eng', not '{languages}'.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "Tesseract could not read page {page} of '{name}'. See the log file for details.",
     ),
     QT_TRANSLATE_NOOP("StudioText", "The document '{name}' has no text."),
     QT_TRANSLATE_NOOP("StudioText", "There is no document '{name}' in this assistant's knowledge."),
