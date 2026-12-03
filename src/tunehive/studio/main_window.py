@@ -102,6 +102,9 @@ from tunehive.studio.wizard import DatasetStep, ModelStep, TrainingStep
 
 LAST_PROJECT_KEY = "last_project"
 REMOTE_POLL_MS = 3000
+DEVELOPER_MODE_KEY = "training/developer_mode"
+"""Developer mode is on until the user turns it off (the first user trains models)."""
+
 SSH_RETRY_KEYS = frozenset({"ssh.unreachable", "ssh.timeout", "ssh.unknown_host"})
 """Connection problems that following a run on an SSH server rides out."""
 
@@ -280,6 +283,11 @@ class MainWindow(QMainWindow):
         setup_.ssh_model_download_requested.connect(self.download_server_model)
         setup_.ssh_model_send_requested.connect(self.send_server_model)
         setup_.tokens_requested.connect(self.show_tokens)
+        saved_mode = self.settings.value(DEVELOPER_MODE_KEY, "true")
+        setup_.set_developer_mode(str(saved_mode).lower() != "false")
+        setup_.developer_mode_changed.connect(
+            lambda on: self.settings.setValue(DEVELOPER_MODE_KEY, "true" if on else "false")
+        )
         self.training_step.view.cancel_requested.connect(self.cancel_run)
         self.training_step.view.evaluate_requested.connect(self.open_evaluation)
         self.evaluation_page.run_selected.connect(self.load_evaluation)

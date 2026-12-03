@@ -179,6 +179,14 @@ QPushButton#TopBarButton {{
     border: 1px solid {c["topbar_border"]}; border-radius: 6px; padding: 4px 10px;
 }}
 QPushButton#TopBarButton:hover {{ background: {c["topbar_hover"]}; }}
+QPushButton#PresetButton {{
+    background: {c["card"]}; border: 1px solid {c["border_strong"]}; border-radius: 8px;
+    padding: 10px 14px; font-weight: 600;
+}}
+QPushButton#PresetButton:hover {{ background: {c["hover"]}; }}
+QPushButton#PresetButton:checked {{
+    background: {c["accent_soft"]}; border: 2px solid {c["accent"]}; color: {c["text"]};
+}}
 QPushButton#LinkButton {{
     background: transparent; border: none; color: {c["accent"]}; padding: 4px 0;
     font-weight: 600;

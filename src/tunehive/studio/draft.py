@@ -11,6 +11,7 @@ from tunehive.core.models.hardware import HardwareInfo
 from tunehive.core.models.sources import ModelRef
 from tunehive.core.models.vram import MemoryEstimate, estimate_training_memory
 from tunehive.core.training.config import AdvancedSettings
+from tunehive.core.training.presets import Preset, choose_preset
 
 SSH_PREFIX = "ssh:"
 """``RunDraft.target`` of a server reached over SSH: ``ssh:<host>``."""
@@ -43,6 +44,8 @@ class RunDraft:
     lora_r: int = 16
     gradient_checkpointing: bool = True
     advanced: AdvancedSettings = field(default_factory=AdvancedSettings)
+    preset: Preset | None = None
+    """The simple mode's choice; None in developer mode (the values are set by hand)."""
     device: Literal["auto", "cuda", "mps", "cpu"] = "auto"
     lengths: LengthStats | None = None
     """Token counts of the examples with the chosen model's tokenizer."""
@@ -88,6 +91,35 @@ class RunDraft:
             return None
         resolved = self.model.resolved
         return str(self.dataset_path.resolve()), f"{resolved.load_from}@{resolved.revision}"
+
+    def apply_preset(self, hardware: HardwareInfo | None) -> None:
+        """Turn the chosen preset into settings for this dataset and hardware."""
+        if self.preset is None:
+            return
+        rows = self.preview.num_rows if self.preview is not None else 0
+
+        def estimate(method: str, lora_r: int, batch: int, length: int) -> MemoryEstimate | None:
+            if self.model is None or hardware is None:
+                return None
+            return estimate_training_memory(
+                self.model.shape,
+                method="qlora" if method == "qlora" else "lora",
+                lora_r=lora_r,
+                batch_size=batch,
+                max_length=length,
+                gradient_checkpointing=True,
+                hardware=hardware,
+            )
+
+        chosen = choose_preset(self.preset, hardware, self.lengths, rows, estimate)
+        self.method = chosen.method
+        self.num_epochs = chosen.num_epochs
+        self.batch_size = chosen.batch_size
+        self.max_length = chosen.max_length
+        self.learning_rate = chosen.learning_rate
+        self.lora_r = chosen.lora_r
+        self.gradient_checkpointing = chosen.gradient_checkpointing
+        self.advanced = chosen.advanced
 
     def estimate(self, hardware: HardwareInfo | None) -> MemoryEstimate | None:
         if self.model is None or hardware is None:

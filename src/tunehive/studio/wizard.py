@@ -7,6 +7,7 @@ from typing import Any, Literal
 from pydantic import ValidationError
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
+    QButtonGroup,
     QCheckBox,
     QComboBox,
     QDialog,
@@ -34,6 +35,7 @@ from tunehive.core.models.sources import ModelRef
 from tunehive.core.ssh.client import ServerCheck
 from tunehive.core.ssh.protocol import ModelStatus
 from tunehive.core.training.history import RunHistory
+from tunehive.core.training.presets import PRESETS
 from tunehive.protocol.jobs import WorkerInfo
 from tunehive.studio import text
 from tunehive.studio.advanced import AdvancedPanel
@@ -436,6 +438,7 @@ class TrainingSetup(QWidget):
     ssh_model_send_requested = Signal(str, str, object)
     """This computer sends its copy of the base model to the server."""
     tokens_requested = Signal()
+    developer_mode_changed = Signal(bool)
     """Show the dataset's tokens with the chosen model's tokenizer."""
 
     def __init__(self, draft: RunDraft, parent: QWidget | None = None) -> None:
@@ -460,8 +463,38 @@ class TrainingSetup(QWidget):
         layout.addLayout(cards)
 
         settings = Card()
-        settings.body.addWidget(label(self.tr("Settings"), "CardTitle"))
+        title_row = QHBoxLayout()
+        title_row.addWidget(label(self.tr("Settings"), "CardTitle"))
+        title_row.addStretch(1)
+        self.developer = QCheckBox(self.tr("Developer mode"))
+        self.developer.setToolTip(
+            self.tr("Show and edit every training setting instead of choosing a preset.")
+        )
+        title_row.addWidget(self.developer)
+        settings.body.addLayout(title_row)
+        self.preset_row = QWidget()
+        preset_layout = QVBoxLayout(self.preset_row)
+        preset_layout.setContentsMargins(0, 0, 0, 4)
+        preset_buttons = QHBoxLayout()
+        self.preset_group = QButtonGroup(self)
+        self.preset_buttons: dict[str, QPushButton] = {}
+        for name, title in (
+            ("fast", self.tr("Fast")),
+            ("balanced", self.tr("Balanced")),
+            ("best", self.tr("Best quality")),
+        ):
+            button = QPushButton(title)
+            button.setCheckable(True)
+            button.setObjectName("PresetButton")
+            self.preset_group.addButton(button)
+            self.preset_buttons[name] = button
+            preset_buttons.addWidget(button)
+        preset_layout.addLayout(preset_buttons)
+        self.preset_note = label("", "Secondary", word_wrap=True)
+        preset_layout.addWidget(self.preset_note)
+        settings.body.addWidget(self.preset_row)
         form = QFormLayout()
+        self.form = form
         form.setHorizontalSpacing(24)
         form.setVerticalSpacing(10)
         self.target = QComboBox()
@@ -565,6 +598,9 @@ class TrainingSetup(QWidget):
         self.method.currentIndexChanged.connect(self._read_form)
         self.checkpointing.toggled.connect(self._read_form)
         self.advanced.changed.connect(self._read_form)
+        self.developer.toggled.connect(self._on_developer)
+        for name, button in self.preset_buttons.items():
+            button.clicked.connect(lambda _=False, n=name: self._choose_preset(n))
         self.advanced_toggle.toggled.connect(self._show_advanced)
         self.tokens_button.clicked.connect(self.tokens_requested)
         self.target.currentIndexChanged.connect(self._on_target)
@@ -573,7 +609,70 @@ class TrainingSetup(QWidget):
         self.server_model_download.clicked.connect(lambda: self._get_server_model("downloading"))
         self.server_model_send.clicked.connect(lambda: self._get_server_model("sending"))
         self.set_workers([])
+        self.set_developer_mode(True)
+
+    # --- simple mode (presets) and developer mode -----------------------------------------
+
+    def set_developer_mode(self, on: bool) -> None:
+        """Developer mode shows every setting; simple mode picks them from a preset."""
+        self.developer.blockSignals(True)
+        self.developer.setChecked(on)
+        self.developer.blockSignals(False)
+        self._apply_mode(on)
+
+    def _on_developer(self, on: bool) -> None:
+        self._apply_mode(on)
+        self.developer_mode_changed.emit(on)
+
+    def _apply_mode(self, on: bool) -> None:
+        if on:
+            self.draft.preset = None  # keep the preset's values as a starting point
+        elif self.draft.preset is None:
+            self.draft.preset = "balanced"
+        for widget in (
+            self.method,
+            self.epochs,
+            self.batch,
+            self.max_length,
+            self.learning_rate,
+            self.rank,
+            self.checkpointing,
+        ):
+            self.form.setRowVisible(widget, on)
+        self.advanced_toggle.setVisible(on)
+        self.advanced.setVisible(on and self.advanced_toggle.isChecked())
+        self.preset_row.setVisible(not on)
         self.refresh()
+
+    def _choose_preset(self, name: str) -> None:
+        if name in PRESETS:
+            self.draft.preset = name
+            self.refresh()
+
+    def _show_preset(self) -> None:
+        draft = self.draft
+        if draft.preset is None:
+            return
+        for name, button in self.preset_buttons.items():
+            button.setChecked(name == draft.preset)
+        descriptions = {
+            "fast": self.tr("A quick first try: one pass over the data, a small adapter."),
+            "balanced": self.tr("A good default: two passes, a medium adapter."),
+            "best": self.tr(
+                "More passes and a larger adapter; stops early when the validation loss stops "
+                "improving. Takes longest."
+            ),
+        }
+        method = "QLoRA" if draft.method == "qlora" else "LoRA"
+        summary = (
+            self.tr("%1 · %2 epochs · batch %3 · max length %4 · LoRA rank %5")
+            .replace("%1", method)
+            .replace("%2", text.number(draft.num_epochs, 0))
+            .replace("%3", text.integer(draft.batch_size))
+            .replace("%4", text.integer(draft.max_length))
+            .replace("%5", text.integer(draft.lora_r))
+        )
+        self.preset_note.setText(descriptions[draft.preset] + " " + summary)
 
     def _show_advanced(self, shown: bool) -> None:
         self.advanced.setVisible(shown)
@@ -867,6 +966,7 @@ class TrainingSetup(QWidget):
         for widget in widgets:
             widget.blockSignals(True)
         draft = self.draft
+        draft.apply_preset(draft.training_hardware(self.hardware))
         self.method.setCurrentIndex(max(0, self.method.findData(draft.method)))
         self.epochs.setValue(draft.num_epochs)
         self.batch.setValue(draft.batch_size)
@@ -878,6 +978,7 @@ class TrainingSetup(QWidget):
             widget.blockSignals(False)
         self.advanced.set_settings(draft.advanced)
         self._label_advanced()
+        self._show_preset()
 
         preview = draft.preview
         if preview is not None:
