@@ -17,6 +17,9 @@ def render_model_card(
     dtype: str | None,
 ) -> str:
     base = version.base_model
+    dataset, method = version.dataset, version.method
+    if dataset is None or method is None:
+        raise ValueError("only trained versions are exported")
     front_matter = ["---"]
     if base.license:
         front_matter.append(f"license: {base.license}")
@@ -25,7 +28,7 @@ def render_model_card(
         "library_name: " + ("peft" if export_format == "adapter" else "transformers"),
         "tags:",
         "  - tunehive",
-        f"  - {version.method}",
+        f"  - {method}",
         "---",
     ]
 
@@ -48,16 +51,16 @@ def render_model_card(
         f"- Base model: `{base.model_id}`"
         + (f" at revision `{base.revision}`" if base.revision else ""),
         f"- Base model license: {base.license or 'unknown, check the base model'}",
-        f"- Training: {version.method.upper()} supervised fine-tuning",
-        f"- Dataset: {version.dataset.name or 'not shared'}, {version.dataset.num_rows} rows, "
-        f"{version.dataset.format} format, `{version.dataset.version_id}`",
+        f"- Training: {method.upper()} supervised fine-tuning",
+        f"- Dataset: {dataset.name or 'not shared'}, {dataset.num_rows} rows, "
+        f"{dataset.format} format, `{dataset.version_id}`",
         *(
             [
                 f"- Dataset source: Hugging Face `{source.repo_id}` ({source.split})"
                 + (f" at revision `{source.revision}`" if source.revision else "")
                 + f", license {source.license or 'unknown'}"
             ]
-            if (source := version.dataset.source) is not None
+            if (source := dataset.source) is not None
             else []
         ),
         f"- Adapter SHA-256: `{version.adapter_sha256}`",

@@ -2,6 +2,7 @@
 
 The base model is loaded once, as it was trained (4-bit for QLoRA). Adapters are
 attached by name; base answers come from the same model with adapters disabled.
+A documents-only evaluation uses the base model alone (:func:`generate_plain_answers`).
 Decoding is greedy with a fixed ``max_new_tokens`` so results are comparable.
 """
 
@@ -12,6 +13,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from tunehive.core.datasets.formatting import DatasetFormat, instruction_prompt
+from tunehive.core.errors import TunehiveError
 from tunehive.core.evaluation.evalset import EvalItem
 from tunehive.core.models.hardware import detect_hardware, free_device_memory
 from tunehive.core.models.sources import ResolvedModel
@@ -72,75 +74,130 @@ def generate_answers(
 
     Checks ``cancel_requested`` between batches and raises ``JobCancelledError``.
     """
-    import torch
     from peft import PeftModel
-    from transformers.utils import logging as hf_logging
 
-    from tunehive.core.jobs.child import JobCancelledError
     from tunehive.core.training.runner import choose_device, load_base_model
 
-    hf_logging.disable_progress_bar()  # type: ignore[no-untyped-call]
     hardware = detect_hardware()
     device = choose_device(device_preference, method, hardware)
     model, tokenizer = load_base_model(resolved, method, device, hardware)
-    tokenizer.padding_side = "left"
-    # A prompt longer than the context keeps its end: that's where the question is.
-    tokenizer.truncation_side = "left"
-    context = context_length(model.config)
-
     names = list(adapters)
     peft_model = PeftModel.from_pretrained(model, str(adapters[names[0]]), adapter_name=names[0])
     for name in names[1:]:
         peft_model.load_adapter(str(adapters[name]), adapter_name=name)
     if method != "qlora":
         peft_model.to(device)
-    peft_model.eval()
-    peft_model.config.use_cache = True
-
     prompts = [render_prompt(tokenizer, item, dataset_format) for item in items]
-    add_special_tokens = dataset_format == "instruction"
-    pad_token_id = tokenizer.pad_token_id or tokenizer.eos_token_id
 
-    def answer_all(model: Any) -> list[str]:
+    results: dict[str, list[str]] = {}
+    try:
+        answer = _Answerer(
+            peft_model, tokenizer, device, dataset_format, settings, cancel_requested
+        )
+        with peft_model.disable_adapter():
+            results[BASE] = answer(prompts)
+        for name in names:
+            peft_model.set_adapter(name)
+            results[name] = answer(prompts)
+    finally:
+        del peft_model, model
+        free_device_memory()
+    return results
+
+
+def generate_plain_answers(
+    resolved: ResolvedModel,
+    device_preference: str,
+    item_sets: Mapping[str, Sequence[EvalItem]],
+    settings: GenerationSettings,
+    cancel_requested: Callable[[], bool] = lambda: False,
+) -> dict[str, list[str]]:
+    """Answers of the base model alone (no adapter), one list per named question set.
+
+    Used for documents-only versions: the model is loaded once, in full precision as
+    serving loads it, and prompts use its chat template.
+    """
+    from tunehive.core.training.runner import choose_device, load_base_model
+
+    hardware = detect_hardware()
+    device = choose_device(device_preference, "lora", hardware)
+    model, tokenizer = load_base_model(resolved, "lora", device, hardware)
+    if not getattr(tokenizer, "chat_template", None):
+        raise TunehiveError("evaluation.needs_chat_model")
+    model.to(device)  # type: ignore[arg-type]
+    results: dict[str, list[str]] = {}
+    try:
+        answer = _Answerer(model, tokenizer, device, "chat", settings, cancel_requested)
+        for name, items in item_sets.items():
+            results[name] = answer([render_prompt(tokenizer, item, "chat") for item in items])
+    finally:
+        del model
+        free_device_memory()
+    return results
+
+
+class _Answerer:
+    """Greedy, batched generation for a loaded model (left padding, context-aware)."""
+
+    def __init__(
+        self,
+        model: Any,
+        tokenizer: Any,
+        device: str,
+        dataset_format: DatasetFormat,
+        settings: GenerationSettings,
+        cancel_requested: Callable[[], bool],
+    ) -> None:
+        from transformers.utils import logging as hf_logging
+
+        hf_logging.disable_progress_bar()  # type: ignore[no-untyped-call]
+        model.eval()
+        model.config.use_cache = True
+        tokenizer.padding_side = "left"
+        # A prompt longer than the context keeps its end: that's where the question is.
+        tokenizer.truncation_side = "left"
+        self.model = model
+        self.tokenizer = tokenizer
+        self.device = device
+        self.settings = settings
+        self.cancel_requested = cancel_requested
+        self.context = context_length(model.config)
+        self.add_special_tokens = dataset_format == "instruction"
+        self.pad_token_id = tokenizer.pad_token_id or tokenizer.eos_token_id
+
+    def __call__(self, prompts: Sequence[str]) -> list[str]:
+        import torch
+
+        from tunehive.core.jobs.child import JobCancelledError
+
+        tokenizer, context = self.tokenizer, self.context
         answers: list[str] = []
-        for start in range(0, len(prompts), settings.batch_size):
-            if cancel_requested():
+        for start in range(0, len(prompts), self.settings.batch_size):
+            if self.cancel_requested():
                 raise JobCancelledError
-            batch = prompts[start : start + settings.batch_size]
+            batch = list(prompts[start : start + self.settings.batch_size])
             inputs = tokenizer(
                 batch,
                 return_tensors="pt",
                 padding=True,
-                add_special_tokens=add_special_tokens,
+                add_special_tokens=self.add_special_tokens,
                 truncation=context is not None,
                 max_length=context - 1 if context is not None else None,
-            ).to(device)
+            ).to(self.device)
             prompt_tokens = int(inputs["input_ids"].shape[1])
             with torch.no_grad():
-                output = model.generate(
+                output = self.model.generate(
                     **inputs,
                     max_new_tokens=generation_budget(
-                        prompt_tokens, settings.max_new_tokens, context
+                        prompt_tokens, self.settings.max_new_tokens, context
                     ),
                     do_sample=False,
-                    pad_token_id=pad_token_id,
+                    pad_token_id=self.pad_token_id,
                 )
             # Left padding: every row's prompt ends at the same position.
-            new_tokens = output[:, inputs["input_ids"].shape[1] :]
+            new_tokens = output[:, prompt_tokens:]
             answers += [
                 str(text).strip()
                 for text in tokenizer.batch_decode(new_tokens, skip_special_tokens=True)
             ]
         return answers
-
-    results: dict[str, list[str]] = {}
-    try:
-        with peft_model.disable_adapter():
-            results[BASE] = answer_all(peft_model)
-        for name in names:
-            peft_model.set_adapter(name)
-            results[name] = answer_all(peft_model)
-    finally:
-        del peft_model, model
-        free_device_memory()
-    return results

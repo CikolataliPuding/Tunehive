@@ -144,7 +144,7 @@ def test_evaluate_and_create_versions(
 
     v1 = create_version(project, "support", "r1", actor=ACTOR, sink=events.append)
     assert (v1.version_id, v1.previous_version_id) == ("v1", None)
-    assert v1.eval_report_sha256 and len(v1.adapter_sha256) == 64
+    assert v1.eval_report_sha256 and len(v1.adapter_sha256 or "") == 64
     created = events[-1]
     assert isinstance(created, VersionCreated)
     assert (created.version_id, created.run_id) == ("v1", "r1")

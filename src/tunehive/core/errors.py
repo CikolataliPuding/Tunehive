@@ -150,8 +150,23 @@ MESSAGES: Mapping[str, str] = {
         "The assistant's documents changed since they were indexed. Index them again first."
     ),
     "version.knowledge_changed": (
-        "The assistant's documents changed after this run was evaluated. Evaluate it again "
-        "so the version is tested with the documents it will use."
+        "The assistant's documents changed after the evaluation. Evaluate again so the "
+        "version is tested with the documents it will use."
+    ),
+    "version.no_adapter": (
+        "Version {version_id} answers from the assistant's documents with the base model; "
+        "it has no trained adapter."
+    ),
+    "version.no_documents_evaluation": (
+        "Evaluate the base model with the assistant's documents before creating a "
+        "documents-only version."
+    ),
+    "version.evaluation_already_versioned": (
+        "This evaluation is already version {version_id}. Evaluate again to make a new version."
+    ),
+    "evaluation.needs_chat_model": (
+        "This model has no chat template. Answering from documents without training needs "
+        "a chat (instruct) model."
     ),
     "model.not_found": "The base model could not be found.",
     "model.no_safetensors": (

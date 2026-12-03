@@ -83,6 +83,9 @@ def export_version(
 
     assistant = project.get_assistant(assistant_id)
     version = get_version(project, assistant_id, version_id)
+    if version.run_id is None or version.adapter_sha256 is None:
+        # A documents-only version is the base model plus documents: nothing to export.
+        raise TunehiveError("version.no_adapter", version_id=version_id)
     adapter_dir = version_adapter_dir(project, version)
     if _sha256_file(adapter_dir / ADAPTER_WEIGHTS) != version.adapter_sha256:
         raise TunehiveError("export.adapter_changed", version_id=version_id)
@@ -148,6 +151,7 @@ def _merge(
     hf_logging.disable_progress_bar()  # type: ignore[no-untyped-call]
     base = version.base_model
     if base.source == "local":
+        assert version.run_id is not None  # only trained versions are exported
         config = read_run_record(project.runs_dir(version.assistant_id) / version.run_id).config
         load_from, revision = config.model.ref, None
     else:

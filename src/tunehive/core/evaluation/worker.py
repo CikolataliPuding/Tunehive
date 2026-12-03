@@ -29,21 +29,40 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         from tunehive.core.assistants.project import Project
-        from tunehive.core.assistants.versions import evaluate_for_version
+        from tunehive.core.assistants.versions import (
+            evaluate_documents_only,
+            evaluate_for_version,
+        )
         from tunehive.core.evaluation.evalset import load_eval_set
         from tunehive.core.evaluation.process import EvaluationJob
 
         job = EvaluationJob.model_validate_json(args.job.read_text(encoding="utf-8"))
-        evaluate_for_version(
-            Project.open(job.project_root),
-            job.assistant_id,
-            job.run_id,
-            load_eval_set(job.eval_set_path),
-            actor=job.actor,
-            sink=channel.emit,
-            settings=job.settings,
-            cancel_requested=cancel_file.exists,
-        )
+        project = Project.open(job.project_root)
+        eval_set = load_eval_set(job.eval_set_path)
+        if job.run_id is not None:
+            evaluate_for_version(
+                project,
+                job.assistant_id,
+                job.run_id,
+                eval_set,
+                actor=job.actor,
+                sink=channel.emit,
+                settings=job.settings,
+                cancel_requested=cancel_file.exists,
+            )
+        else:
+            assert job.base_model is not None  # checked by EvaluationJob
+            evaluate_documents_only(
+                project,
+                job.assistant_id,
+                job.base_model,
+                eval_set,
+                actor=job.actor,
+                sink=channel.emit,
+                device=job.device,
+                settings=job.settings,
+                cancel_requested=cancel_file.exists,
+            )
     except JobCancelledError:
         channel.finish(JobResult(status="cancelled"))
         return 0
