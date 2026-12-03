@@ -19,7 +19,7 @@ from tunehive.core.models.hardware import HardwareInfo
 from tunehive.protocol.events import Id, MessageKey
 from tunehive.protocol.jobs import RemoteTraining, Sha256
 
-SSH_PROTOCOL = 1
+SSH_PROTOCOL = 2
 """Bumped when the commands or these schemas change incompatibly."""
 
 STATE_PREFIX = "@@tunehive-state "
@@ -108,3 +108,45 @@ def build_fingerprint() -> str:
             digest.update(path.read_bytes().replace(b"\r\n", b"\n"))
             digest.update(b"\0")
     return digest.hexdigest()[:16]
+
+
+# --- base models on the server ------------------------------------------------------------
+
+MODEL_ID_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,95}/[A-Za-z0-9][A-Za-z0-9._-]{0,95}$")
+"""A Hugging Face model id (``org/name``); it becomes two folder names on the server."""
+MODEL_REVISION_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
+MODEL_FILE_PATTERN = re.compile(
+    r"^(?:[A-Za-z0-9_][A-Za-z0-9._-]{0,127}/){0,4}[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$"
+)
+"""A file inside a model folder: at most five levels, no ``..``, no absolute paths."""
+MAX_MODEL_FILE_BYTES = 64 * 1024**3
+MODEL_DOWNLOAD_TIMEOUT = 6 * 3600.0
+ModelState = Literal["ready", "cached", "missing"]
+
+
+class ModelStatus(_Model):
+    """Whether the server can train with a base model without downloading it."""
+
+    state: ModelState
+    """``ready``: in the server's models folder; ``cached``: in its Hugging Face cache;
+    ``missing``: training would have to download it."""
+    revision: Annotated[str, Field(max_length=64)] | None = None
+    """The revision the server's copy came from, when it knows it."""
+    size_bytes: Annotated[int, Field(ge=0)] | None = None
+    free_disk_bytes: Annotated[int, Field(ge=0)] | None = None
+
+
+class StagedFiles(_Model):
+    """Files of a model being sent that already arrived (to resume a transfer)."""
+
+    files: dict[str, Sha256] = Field(default_factory=dict)
+
+
+def valid_model_id(model_id: str) -> bool:
+    return bool(MODEL_ID_PATTERN.fullmatch(model_id)) and ".." not in model_id
+
+
+def valid_model_file(name: str) -> bool:
+    return bool(MODEL_FILE_PATTERN.fullmatch(name)) and not any(
+        part in (".", "..") for part in name.split("/")
+    )

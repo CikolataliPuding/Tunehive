@@ -54,6 +54,8 @@ from tunehive.core.ssh.client import (
     start_ssh_run,
 )
 from tunehive.core.ssh.hosts import list_hosts
+from tunehive.core.ssh.models import download_on_server, model_status, send_model
+from tunehive.core.ssh.protocol import ModelStatus
 from tunehive.core.sync.client import HubClient
 from tunehive.core.sync.connection import HubConnection, load_connection
 from tunehive.core.sync.registry import submit_version
@@ -270,6 +272,10 @@ class MainWindow(QMainWindow):
         self.training_step.setup.go_to.connect(self.show_step)
         self.training_step.setup.ssh_check_requested.connect(self.check_ssh_server)
         self.training_step.setup.ssh_setup_requested.connect(self.setup_ssh_server)
+        setup_ = self.training_step.setup
+        setup_.ssh_model_check_requested.connect(self.check_server_model)
+        setup_.ssh_model_download_requested.connect(self.download_server_model)
+        setup_.ssh_model_send_requested.connect(self.send_server_model)
         self.training_step.view.cancel_requested.connect(self.cancel_run)
         self.training_step.view.evaluate_requested.connect(self.open_evaluation)
         self.evaluation_page.run_selected.connect(self.load_evaluation)
@@ -1093,6 +1099,56 @@ class MainWindow(QMainWindow):
             setup.set_ssh_error(host, _as_tunehive_error(exc))
 
         run_in_background(install, lambda result: setup.set_ssh_check(host, result), failed)
+
+    def check_server_model(self, host: str, model_id: str, revision: str | None) -> None:
+        setup = self.training_step.setup
+
+        def check() -> ModelStatus:
+            return model_status(SshServer(host), model_id, revision)
+
+        def failed(exc: Exception) -> None:
+            setup.set_server_model_error(host, model_id, _as_tunehive_error(exc))
+
+        run_in_background(
+            check, lambda status: setup.set_server_model(host, model_id, status), failed
+        )
+
+    def download_server_model(self, host: str, model_id: str, revision: str | None) -> None:
+        """The user asked the server to download the model from Hugging Face."""
+        setup = self.training_step.setup
+
+        def download() -> ModelStatus:
+            return download_on_server(SshServer(host), model_id, revision)
+
+        def failed(exc: Exception) -> None:
+            setup.set_server_model_error(host, model_id, _as_tunehive_error(exc))
+
+        run_in_background(
+            download, lambda status: setup.set_server_model(host, model_id, status), failed
+        )
+
+    def send_server_model(self, host: str, model_id: str, revision: str | None) -> None:
+        """Send this computer's copy of the model, file by file, hash-checked."""
+        setup = self.training_step.setup
+
+        def send(report: Callable[[Any], None]) -> ModelStatus | None:
+            return send_model(
+                SshServer(host), model_id, revision, lambda done, total: report((done, total))
+            )
+
+        def sent(status: ModelStatus | None) -> None:
+            if status is not None:
+                setup.set_server_model(host, model_id, status)
+
+        def failed(exc: Exception) -> None:
+            setup.set_server_model_error(host, model_id, _as_tunehive_error(exc))
+
+        run_with_updates(
+            send,
+            lambda value: setup.set_server_model_sent(host, model_id, *value),
+            sent,
+            failed,
+        )
 
     def start_ssh_run(self, config: TrainingConfig, host: str) -> None:
         setup = self.training_step.setup

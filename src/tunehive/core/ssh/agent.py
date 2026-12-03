@@ -7,6 +7,11 @@
     cancel RUN                     ask the run to stop
     result RUN > result.zip        the finished run's adapter, run record and log
     clean RUN                      remove the run's files
+    model-status MODEL [--revision R]  is the base model on the server? (JSON)
+    model-staged MODEL             files of a model being sent that already arrived
+    model-put MODEL FILE SHA256 < file  one file of a model, hash-checked
+    model-done MODEL [--revision R]    put a completely sent model in place
+    model-download MODEL [--revision R] download the model from Hugging Face there
     run RUN --root DIR             (internal) the detached runner
 
 Each run lives in ``<root>/<run_id>/`` (``root`` is ``$TUNEHIVE_HOME/ssh-jobs``).
@@ -26,6 +31,7 @@ import hashlib
 import json
 import logging
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -46,16 +52,22 @@ from tunehive.core.ssh.protocol import (
     ERROR_PREFIX,
     EXIT_REFUSED,
     MAX_EVENTS_PER_ANSWER,
+    MAX_MODEL_FILE_BYTES,
     MAX_WAIT_SECONDS,
+    MODEL_REVISION_PATTERN,
     RUN_ID_PATTERN,
     SSH_PROTOCOL,
     STATE_PREFIX,
     JobStatus,
+    ModelStatus,
     Refusal,
     ServerInfo,
     ServerResult,
     SshJob,
+    StagedFiles,
     build_fingerprint,
+    valid_model_file,
+    valid_model_id,
 )
 from tunehive.protocol.jobs import MAX_UPLOAD_BYTES
 
@@ -63,6 +75,7 @@ log = logging.getLogger("tunehive.ssh.agent")
 
 JOBS_DIR = "ssh-jobs"
 MODELS_DIR = "models"
+SHA256_PATTERN = re.compile(r"^[0-9a-f]{64}$")
 JOB_FILE = "job.json"
 EVENTS_FILE = "events.jsonl"
 RESULT_FILE = "result.json"
@@ -71,6 +84,9 @@ ALIVE_FILE = "alive"
 CANCEL_MARK = "CANCEL"
 RUNNER_LOG = "runner.log"
 DATA_DIR = "data"
+INCOMING_SUFFIX = ".incoming"
+MANIFEST_FILE = ".tunehive-incoming.json"
+MARKER_FILE = ".tunehive-model.json"
 ALIVE_SECONDS = 5.0
 LOST_AFTER_SECONDS = 120.0
 POLL_SECONDS = 1.0
@@ -92,9 +108,18 @@ def spawn_detached(args: list[str], log_path: Path) -> None:
 
 
 class Agent:
-    def __init__(self, root: Path, models_dir: Path | None = None, spawn: Spawn | None = None):
+    def __init__(
+        self,
+        root: Path,
+        models_dir: Path | None = None,
+        spawn: Spawn | None = None,
+        model_store: Path | None = None,
+    ):
         self.root = root
         self.models_dir = models_dir
+        """Where training looks for models (None while the folder does not exist yet)."""
+        self.model_store = model_store or models_dir or root.parent / MODELS_DIR
+        """Where models are put: the same folder, made when the first model arrives."""
         self.spawn = spawn or spawn_detached
 
     def job_dir(self, run_id: str) -> Path:
@@ -322,6 +347,100 @@ class Agent:
             status="finished", result_sha256=sha, result_size=archive.stat().st_size
         )
 
+    # --- base models ------------------------------------------------------------------
+    # A model lives in ``<model_store>/<org>/<name>/``, where training finds it (see
+    # ``model_on_server``). Files being sent go to ``<org>/<name>.incoming/`` first; the
+    # folder replaces the old one only when ``model-done`` finds it complete.
+
+    def _model_dirs(self, model_id: str) -> tuple[Path, Path]:
+        if not valid_model_id(model_id):
+            raise TunehiveError("ssh.invalid_request")
+        org, name = model_id.split("/")
+        folder = self.model_store / org / name
+        return folder, folder.with_name(name + INCOMING_SUFFIX)
+
+    def model_status(self, model_id: str, revision: str | None) -> ModelStatus:
+        folder, _incoming = self._model_dirs(model_id)
+        free = _free_disk(self.model_store)
+        if (folder / "config.json").is_file():
+            marker = _read_marker(folder)
+            return ModelStatus(
+                state="ready",
+                revision=marker.get("revision") if marker else None,
+                size_bytes=_folder_size(folder),
+                free_disk_bytes=free,
+            )
+        if _in_hf_cache(model_id, revision):
+            return ModelStatus(state="cached", revision=revision, free_disk_bytes=free)
+        return ModelStatus(state="missing", free_disk_bytes=free)
+
+    def model_staged(self, model_id: str) -> StagedFiles:
+        _folder, incoming = self._model_dirs(model_id)
+        return StagedFiles(files=_read_manifest(incoming))
+
+    def model_put(self, model_id: str, name: str, sha256: str, source: BinaryIO) -> None:
+        """One file of a model sent from the client, kept only if its bytes match."""
+        _folder, incoming = self._model_dirs(model_id)
+        if not valid_model_file(name) or not SHA256_PATTERN.fullmatch(sha256):
+            raise TunehiveError("ssh.invalid_request")
+        target = incoming.joinpath(*name.split("/"))
+        if not target.resolve().is_relative_to(incoming.resolve()):
+            raise TunehiveError("ssh.invalid_request")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        partial = target.with_name(target.name + ".part")
+        digest = hashlib.sha256()
+        size = 0
+        with partial.open("wb") as out:
+            while block := source.read(1024 * 1024):
+                size += len(block)
+                if size > MAX_MODEL_FILE_BYTES:
+                    out.close()
+                    partial.unlink(missing_ok=True)
+                    raise TunehiveError("ssh.too_large")
+                digest.update(block)
+                out.write(block)
+        if digest.hexdigest() != sha256:
+            partial.unlink(missing_ok=True)
+            raise TunehiveError("ssh.model_damaged")
+        os.replace(partial, target)
+        manifest = _read_manifest(incoming)
+        manifest[name] = sha256
+        write_model_json(incoming / MANIFEST_FILE, StagedFiles(files=manifest))
+
+    def model_done(self, model_id: str, revision: str | None) -> ModelStatus:
+        """Put a completely sent (or downloaded) model in place of the old copy."""
+        folder, incoming = self._model_dirs(model_id)
+        if not (incoming / "config.json").is_file():
+            raise TunehiveError("ssh.model_incomplete")
+        (incoming / MANIFEST_FILE).unlink(missing_ok=True)
+        marker = {"model_id": model_id, "revision": revision}
+        (incoming / MARKER_FILE).write_text(json.dumps(marker) + "\n", encoding="utf-8")
+        old = folder.with_name(folder.name + ".old")
+        if old.exists():
+            shutil.rmtree(old)
+        if folder.exists():
+            os.replace(folder, old)
+        os.replace(incoming, folder)
+        shutil.rmtree(old, ignore_errors=True)
+        log.info("model %s (%s) is ready", model_id, revision or "no revision")
+        return self.model_status(model_id, revision)
+
+    def model_download(self, model_id: str, revision: str | None) -> ModelStatus:
+        """Download the model from Hugging Face on the server (the user asked for it)."""
+        _folder, incoming = self._model_dirs(model_id)
+        if revision is not None and not MODEL_REVISION_PATTERN.fullmatch(revision):
+            raise TunehiveError("ssh.invalid_request")
+        from huggingface_hub import snapshot_download
+
+        incoming.mkdir(parents=True, exist_ok=True)
+        try:
+            snapshot_download(model_id, revision=revision, local_dir=incoming)
+        except Exception as exc:
+            log.warning("downloading %s failed: %s", model_id, exc)
+            raise TunehiveError("ssh.model_download_failed") from exc
+        shutil.rmtree(incoming / ".cache", ignore_errors=True)  # huggingface_hub's own notes
+        return self.model_done(model_id, revision)
+
 
 def _keep_alive(job_dir: Path, stop: threading.Event) -> None:
     while not stop.is_set():
@@ -340,6 +459,50 @@ def _complete_lines(path: Path) -> list[str]:
     return [line for line in lines[:-1] if line.strip()]
 
 
+def _free_disk(path: Path) -> int | None:
+    probe = path
+    while not probe.exists() and probe.parent != probe:
+        probe = probe.parent
+    try:
+        return shutil.disk_usage(probe).free
+    except OSError:
+        return None
+
+
+def _folder_size(folder: Path) -> int:
+    return sum(f.stat().st_size for f in folder.rglob("*") if f.is_file())
+
+
+def _read_marker(folder: Path) -> dict[str, Any] | None:
+    try:
+        data = json.loads((folder / MARKER_FILE).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _read_manifest(incoming: Path) -> dict[str, str]:
+    try:
+        return dict(
+            StagedFiles.model_validate_json(
+                (incoming / MANIFEST_FILE).read_text(encoding="utf-8")
+            ).files
+        )
+    except (OSError, ValidationError):
+        return {}
+
+
+def _in_hf_cache(model_id: str, revision: str | None) -> bool:
+    """Whether the server's Hugging Face cache has the model (no network access)."""
+    from huggingface_hub import try_to_load_from_cache
+
+    try:
+        found = try_to_load_from_cache(model_id, "config.json", revision=revision)
+    except Exception:
+        return False
+    return isinstance(found, str)
+
+
 # --- command line --------------------------------------------------------------------
 
 
@@ -347,6 +510,12 @@ def default_root() -> Path:
     from tunehive.core.identity import tunehive_home
 
     return tunehive_home() / JOBS_DIR
+
+
+def default_model_store() -> Path:
+    from tunehive.core.identity import tunehive_home
+
+    return tunehive_home() / MODELS_DIR
 
 
 def default_models_dir() -> Path | None:
@@ -376,6 +545,15 @@ def main(
     upload.add_argument("sha256")
     for name in ("start", "cancel", "result", "clean"):
         commands.add_parser(name).add_argument("run_id")
+    for name in ("model-status", "model-download", "model-done"):
+        model = commands.add_parser(name)
+        model.add_argument("model_id")
+        model.add_argument("--revision", default=None)
+    commands.add_parser("model-staged").add_argument("model_id")
+    put = commands.add_parser("model-put")
+    put.add_argument("model_id")
+    put.add_argument("name")
+    put.add_argument("sha256")
     events = commands.add_parser("events")
     events.add_argument("run_id")
     events.add_argument("--after", type=int, default=0)
@@ -396,6 +574,7 @@ def main(
         root or default_root(),
         models_dir if root is not None else default_models_dir(),
         spawn,
+        model_store=None if root is not None else default_model_store(),
     )
     try:
         match args.command:
@@ -413,6 +592,20 @@ def main(
                 agent.result(args.run_id, out)
             case "clean":
                 agent.clean(args.run_id)
+            case "model-status":
+                status = agent.model_status(args.model_id, args.revision)
+                out.write((status.model_dump_json() + "\n").encode("utf-8"))
+            case "model-staged":
+                staged = agent.model_staged(args.model_id)
+                out.write((staged.model_dump_json() + "\n").encode("utf-8"))
+            case "model-put":
+                agent.model_put(args.model_id, args.name, args.sha256, source)
+            case "model-done":
+                status = agent.model_done(args.model_id, args.revision)
+                out.write((status.model_dump_json() + "\n").encode("utf-8"))
+            case "model-download":
+                status = agent.model_download(args.model_id, args.revision)
+                out.write((status.model_dump_json() + "\n").encode("utf-8"))
     except TunehiveError as exc:
         return _refuse(out, exc)
     out.flush()

@@ -143,6 +143,20 @@ CORE_MESSAGES = (
     ),
     QT_TRANSLATE_NOOP("StudioText", "{host} did not answer in time."),
     QT_TRANSLATE_NOOP(
+        "StudioText", "A model file was damaged on the way to the server. Send it again."
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText", "The model did not arrive completely on the server. Send it again."
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "{host} could not download the model. Check that it can reach Hugging Face, or send the model from this computer.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "This computer does not have the model either. Download it here first (choose it in the Base model step), or let the server download it.",
+    ),
+    QT_TRANSLATE_NOOP(
         "StudioText", "Tunehive could not make its SSH key. See the log file for details."
     ),
     QT_TRANSLATE_NOOP(
