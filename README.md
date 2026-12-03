@@ -377,4 +377,4 @@ scripts/         update_translations.py
 
 ## License
 
-MIT, see [LICENSE](LICENSE). Dependencies keep their own licenses: Studio uses PySide6 (LGPL) and pyqtgraph (MIT), not PyQt or Qt Charts (GPL); base models and datasets have their own licenses, which Tunehive records for every run and version.
+MIT, see [LICENSE](LICENSE). Dependencies keep their own licenses: Studio uses PySide6 (LGPL) and pyqtgraph (MIT), not PyQt or Qt Charts (GPL); scanned PDF pages are rendered with pypdfium2/PDFium (Apache-2.0 or BSD-3-Clause) and read by Tesseract (Apache-2.0), which runs as a separate program you install yourself and is neither linked nor bundled; base models and datasets have their own licenses, which Tunehive records for every run and version.
