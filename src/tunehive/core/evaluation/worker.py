@@ -50,8 +50,7 @@ def main(argv: list[str] | None = None) -> int:
                 settings=job.settings,
                 cancel_requested=cancel_file.exists,
             )
-        else:
-            assert job.base_model is not None  # checked by EvaluationJob
+        elif job.base_model is not None:  # EvaluationJob requires one of the two
             evaluate_documents_only(
                 project,
                 job.assistant_id,

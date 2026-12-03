@@ -312,7 +312,8 @@ def test_documents_only_is_offered_when_the_assistant_has_documents(
     with qtbot.waitSignal(page.run_selected) as selected:
         page.set_runs([], [], has_documents=True)
     assert selected.args == [DOCUMENTS_ONLY]
-    assert page.setup.isVisibleTo(page) and not page.no_runs.isVisibleTo(page)
+    assert page.setup.isVisibleTo(page)
+    assert not page.no_runs.isVisibleTo(page)
     assert page.base_model.isVisibleTo(page)
     assert "No training needed" in page.compare_note.text()
 
@@ -330,7 +331,8 @@ def test_documents_only_is_offered_when_the_assistant_has_documents(
     # With runs too, a run is selected first and the base model field goes away.
     page.set_runs([finished_run("r1")], [], has_documents=True)
     page.select_run("r1")
-    assert page.runs.count() == 2 and not page.base_model.isVisibleTo(page)
+    assert page.runs.count() == 2
+    assert not page.base_model.isVisibleTo(page)
 
 
 def test_a_documents_only_report_compares_with_and_without_documents(qtbot: QtBot) -> None:
@@ -344,7 +346,8 @@ def test_a_documents_only_report_compares_with_and_without_documents(qtbot: QtBo
         latest_version_id=None,
         next_version_id="v1",
     )
-    assert details.documents_only and details.can_create_version
+    assert details.documents_only
+    assert details.can_create_version
     page.show_details(details)
     assert page.answers["base"].title.text() == "Without the documents"
     assert page.answers["candidate"].title.text() == "With the documents"
@@ -408,7 +411,8 @@ def test_load_documents_evaluation_finds_its_version(tmp_path: Path) -> None:
     base.add(more, IDENTITY.user_id)
     base.build_index(words, "test/words", "r1")
     evaluation = load_evaluation(project, "support", DOCUMENTS_ONLY)
-    assert evaluation.knowledge_changed and evaluation.version_id == "v1"
+    assert evaluation.knowledge_changed
+    assert evaluation.version_id == "v1"
 
 
 def words(texts: Sequence[str]) -> list[list[float]]:
@@ -474,7 +478,8 @@ def test_version_the_documents_only_assistant_from_studio(
         assert (version.kind, version.run_id) == ("documents", None)
         qtbot.waitUntil(lambda: window.overview.versions.rowCount() == 1, timeout=10_000)
         run_cell = window.overview.versions.item(0, 2)
-        assert run_cell is not None and run_cell.text() == "Documents only"
+        assert run_cell is not None
+        assert run_cell.text() == "Documents only"
         assert window.overview.base_model.detail.text() == "Documents only"
         assert window.export_page.version.count() == 0  # nothing to export without an adapter
     finally:

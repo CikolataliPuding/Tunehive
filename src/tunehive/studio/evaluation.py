@@ -266,23 +266,16 @@ class EvaluationPage(QWidget):
         self.runs.blockSignals(True)
         self.runs.clear()
         for run in runs:
-            if run.status != "finished":
-                continue
-            parts = [text.short_run(run.run_id)]
-            if run.started_at is not None:
-                parts.append(text.relative_time(run.started_at))
-            parts.append(run.base_model)
-            if run.final_loss is not None:
-                parts.append(self.tr("loss %1").replace("%1", text.number(run.final_loss)))
-            if run.run_id in versioned:
-                parts.append(versioned[run.run_id])
-            self.runs.addItem(" · ".join(parts), run.run_id)
+            if run.status == "finished":
+                self.runs.addItem(self._run_label(run, versioned.get(run.run_id)), run.run_id)
         if has_documents:
             self.runs.addItem(
                 self.tr("No training: a base model with the documents"), DOCUMENTS_ONLY
             )
         index = self.runs.findData(selected) if selected else -1
-        self.runs.setCurrentIndex(index if index >= 0 else 0 if self.runs.count() else -1)
+        if index < 0:
+            index = 0 if self.runs.count() else -1
+        self.runs.setCurrentIndex(index)
         self.runs.blockSignals(False)
 
         has_runs = self.runs.count() > 0
@@ -295,6 +288,17 @@ class EvaluationPage(QWidget):
             self.results.hide()
         elif self.current_run_id() != selected or self.details is None:
             self._on_run_changed()
+
+    def _run_label(self, run: RunSummary, version_id: str | None) -> str:
+        parts = [text.short_run(run.run_id)]
+        if run.started_at is not None:
+            parts.append(text.relative_time(run.started_at))
+        parts.append(run.base_model)
+        if run.final_loss is not None:
+            parts.append(self.tr("loss %1").replace("%1", text.number(run.final_loss)))
+        if version_id is not None:
+            parts.append(version_id)
+        return " · ".join(parts)
 
     def current_run_id(self) -> str | None:
         """The selected run's ID, or ``DOCUMENTS_ONLY`` for the base model with documents."""

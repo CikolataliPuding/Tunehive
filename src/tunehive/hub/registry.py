@@ -166,32 +166,12 @@ def check_package(path: Path) -> CheckedPackage:
     invalid = RegistryError(422, "registry.invalid_package")
     try:
         with zipfile.ZipFile(path) as package:
-            entries = [i for i in package.infolist() if not i.is_dir()]
-            if len(entries) > MAX_PACKAGE_FILES:
-                raise invalid
-            names = {i.filename for i in entries}
-            if MANIFEST_FILE not in names:
-                raise invalid
-            manifest = PackageManifest.model_validate_json(package.read(MANIFEST_FILE))
-            listed = set(manifest.files)
-            if names - {MANIFEST_FILE} != listed:
-                raise invalid
-            for info in entries:
-                if info.filename == MANIFEST_FILE:
-                    continue
-                digest = hashlib.sha256()
-                with package.open(info) as handle:
-                    while block := handle.read(1024 * 1024):
-                        digest.update(block)
-                if digest.hexdigest() != manifest.files[info.filename]:
-                    raise invalid
+            manifest = _checked_manifest(package)
             version = VersionInfo.model_validate_json(package.read(VERSION_FILE))
-            if not _expected_files(version, listed):
+            if not _expected_files(version, set(manifest.files)) or not _same_documents(
+                package, version
+            ):
                 raise invalid
-            if version.knowledge is not None:
-                index = _KnowledgeInfo.model_validate_json(package.read(KNOWLEDGE_INDEX))
-                if index.knowledge_version_id != version.knowledge.knowledge_version_id:
-                    raise invalid
     except (zipfile.BadZipFile, ValidationError, KeyError, ValueError) as exc:
         raise invalid from exc
     if (
@@ -201,6 +181,41 @@ def check_package(path: Path) -> CheckedPackage:
     ):
         raise invalid
     return CheckedPackage(manifest=manifest, info=version)
+
+
+def _checked_manifest(package: zipfile.ZipFile) -> PackageManifest:
+    """The manifest, if it lists exactly the package's files with their right hashes."""
+    invalid = RegistryError(422, "registry.invalid_package")
+    entries = [i for i in package.infolist() if not i.is_dir()]
+    if len(entries) > MAX_PACKAGE_FILES:
+        raise invalid
+    names = {i.filename for i in entries}
+    if MANIFEST_FILE not in names:
+        raise invalid
+    manifest = PackageManifest.model_validate_json(package.read(MANIFEST_FILE))
+    if names - {MANIFEST_FILE} != set(manifest.files):
+        raise invalid
+    for info in entries:
+        expected = manifest.files.get(info.filename)
+        if info.filename != MANIFEST_FILE and _sha256(package, info) != expected:
+            raise invalid
+    return manifest
+
+
+def _sha256(package: zipfile.ZipFile, info: zipfile.ZipInfo) -> str:
+    digest = hashlib.sha256()
+    with package.open(info) as handle:
+        while block := handle.read(1024 * 1024):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def _same_documents(package: zipfile.ZipFile, version: VersionInfo) -> bool:
+    """The index in the package is the one the version names (if it has documents)."""
+    if version.knowledge is None:
+        return True
+    index = _KnowledgeInfo.model_validate_json(package.read(KNOWLEDGE_INDEX))
+    return index.knowledge_version_id == version.knowledge.knowledge_version_id
 
 
 def _expected_files(version: VersionInfo, files: set[str]) -> bool:

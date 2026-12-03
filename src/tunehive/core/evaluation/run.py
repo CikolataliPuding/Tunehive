@@ -93,20 +93,7 @@ def evaluate_run(
         adapters[PREVIOUS] = previous[1]
     questions, not_found = with_passages(eval_set.items, retriever)
     asked = [item for index, item in enumerate(questions) if index not in not_found]
-    generated = (
-        {variant: [] for variant in (BASE, *adapters)}
-        if not asked
-        else generate(
-            _resolved_from_record(record),
-            record.config.method,
-            "chat" if record.dataset.format == "chat" else "instruction",
-            record.config.device,
-            adapters,
-            asked,
-            settings,
-            cancel_requested,
-        )
-    )
+    generated = _generate_for_run(generate, record, adapters, asked, settings, cancel_requested)
     answers = {
         variant: _fill_not_found(texts, len(questions), not_found, retriever)
         for variant, texts in generated.items()
@@ -203,6 +190,32 @@ def evaluate_base(
     write_model_json(out_dir / REPORT_FILE, report)
     _emit_done(sink, actor, assistant_id, None, report)
     return report
+
+
+def _generate_for_run(
+    generate: GenerateFn,
+    record: RunRecord,
+    adapters: Mapping[str, Path],
+    items: Sequence[EvalItem],
+    settings: GenerationSettings,
+    cancel_requested: Callable[[], bool],
+) -> dict[str, list[str]]:
+    """Answers of the base model and every adapter; nothing to generate without questions."""
+    if not items:
+        return {variant: [] for variant in (BASE, *adapters)}
+    dataset_format: Literal["instruction", "chat"] = (
+        "chat" if record.dataset.format == "chat" else "instruction"
+    )
+    return generate(
+        _resolved_from_record(record),
+        record.config.method,
+        dataset_format,
+        record.config.device,
+        adapters,
+        items,
+        settings,
+        cancel_requested,
+    )
 
 
 def with_passages(

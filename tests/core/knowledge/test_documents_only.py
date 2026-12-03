@@ -154,11 +154,13 @@ def test_the_base_model_is_evaluated_with_and_without_the_documents(
         "Emniyet valfi basıncı en fazla kaç bar?"
     ]
     assert "10 bar" in plain.sets["candidate"][0].input
-    assert plain.resolved is not None and plain.resolved.model_id == "local/tiny-gpt2"
+    assert plain.resolved is not None
+    assert plain.resolved.model_id == "local/tiny-gpt2"
 
     report_file = documents_eval_dir(project, "bakim") / "eval_report.json"
     report = json.loads(report_file.read_text(encoding="utf-8"))
-    assert report["run_id"] is None and report["report_version"] == 2
+    assert report["run_id"] is None
+    assert report["report_version"] == 2
     assert report["base_model"] == {
         "model_id": "local/tiny-gpt2",
         "source": "local",
@@ -190,7 +192,8 @@ def test_a_documents_only_version_needs_no_run(
     )
     assert version.base_model.model_id == "local/tiny-gpt2"
     assert version.base_model.license == "mit"
-    assert version.knowledge is not None and version.knowledge.documents == 1
+    assert version.knowledge is not None
+    assert version.knowledge.documents == 1
     assert version.prompt_format == "chat"
     assert "transformers" in version.library_versions
     folder = versions_dir(project, "bakim") / "v1"
@@ -212,7 +215,8 @@ def test_a_documents_only_version_needs_no_run(
     )
     assert event.payload.knowledge_version_id == version.knowledge.knowledge_version_id
     # Metadata only: no questions, answers or file paths.
-    assert "Emniyet" not in event.model_dump_json() and "proj" not in event.model_dump_json()
+    assert "Emniyet" not in event.model_dump_json()
+    assert "proj" not in event.model_dump_json()
 
     with pytest.raises(TunehiveError) as again:
         create_documents_version(project, "bakim", actor=ACTOR, sink=lambda e: None)
@@ -234,15 +238,10 @@ def test_changed_documents_need_a_new_evaluation(
 def test_documents_only_needs_documents_and_an_evaluation(
     project: Project, tmp_path: Path, tiny_model_dir: Path
 ) -> None:
+    model, eval_set, plain = local_model(tiny_model_dir), evals(tmp_path), Plain()
     with pytest.raises(TunehiveError) as no_documents:
         evaluate_documents_only(
-            project,
-            "bakim",
-            local_model(tiny_model_dir),
-            evals(tmp_path),
-            actor=ACTOR,
-            sink=lambda e: None,
-            generate=Plain(),
+            project, "bakim", model, eval_set, actor=ACTOR, sink=lambda e: None, generate=plain
         )
     assert no_documents.value.key == "knowledge.no_documents"
     with pytest.raises(TunehiveError) as no_evaluation:
@@ -280,17 +279,18 @@ def test_a_base_model_without_a_chat_template_is_refused(
     data.pop("chat_template", None)
     config.write_text(json.dumps(data), encoding="utf-8")
     (plain_model / "chat_template.jinja").unlink(missing_ok=True)
-    base = index_documents(project, tmp_path)
+    retriever = retriever_for(index_documents(project, tmp_path))
+    model, eval_set = ModelRef(source="local", ref=str(plain_model)), evals(tmp_path)
     with pytest.raises(TunehiveError) as info:
         evaluate_documents_only(
             project,
             "bakim",
-            ModelRef(source="local", ref=str(plain_model)),
-            evals(tmp_path),
+            model,
+            eval_set,
             actor=ACTOR,
             sink=lambda e: None,
             device="cpu",
-            retriever=retriever_for(base),
+            retriever=retriever,
         )
     assert info.value.key == "evaluation.needs_chat_model"
 
@@ -408,8 +408,9 @@ def test_the_package_and_serving_have_no_adapter(
         lambda e: with_version(e, format_version=1),
     ]
     for edit in damaged:
+        bad = repacked(edit)
         with pytest.raises(RegistryError):
-            check_package(repacked(edit))
+            check_package(bad)
 
     served_dir = tmp_path / "served"
     unpack_for_serving(package, served_dir)
@@ -431,7 +432,8 @@ def test_the_package_and_serving_have_no_adapter(
             max_new_tokens=4,
         )
     )
-    assert result.sources and result.prompt_tokens > 40
+    assert result.sources
+    assert result.prompt_tokens > 40
     covered_not = served.generate(
         GenerateRequest(
             messages=[ChatMessage(role="user", content="Uzay gemisi")], max_new_tokens=4
@@ -493,7 +495,8 @@ def test_a_trained_version_after_a_documents_only_one(
         generate=generate,
         retriever=retriever_for(base),
     )
-    assert report.previous_version_id is None and report.summary.compared_with == "base"
+    assert report.previous_version_id is None
+    assert report.summary.compared_with == "base"
     version = create_version(project, "bakim", "r1", actor=ACTOR, sink=lambda e: None)
     assert (version.version_id, version.kind, version.previous_version_id) == (
         "v2",
