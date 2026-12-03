@@ -13,6 +13,7 @@ from pathlib import Path
 from tunehive.core.assistants.project import Project
 from tunehive.core.assistants.versions import (
     ADAPTER_WEIGHTS,
+    KNOWLEDGE_COPY,
     REPORT_COPY,
     VERSION_FILE,
     get_version,
@@ -42,6 +43,10 @@ def build_package(project: Project, assistant_id: str, version_id: str, target: 
     for path in sorted(adapter.rglob("*")):
         if path.is_file():
             files[f"{ADAPTER_DIR}/{path.relative_to(adapter).as_posix()}"] = path
+    if version.knowledge is not None:
+        knowledge = folder / KNOWLEDGE_COPY
+        for path in sorted(knowledge.iterdir()):
+            files[f"{KNOWLEDGE_COPY}/{path.name}"] = path
     manifest = PackageManifest(
         project_id=project.file.project_id,
         assistant_id=assistant_id,

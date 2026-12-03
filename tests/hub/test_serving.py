@@ -114,7 +114,11 @@ def test_a_member_asks_and_rates_an_answer(team: Team) -> None:
     assert body["object"] == "chat.completion"
     assert body["choices"][0]["message"] == {"role": "assistant", "content": "En fazla 10 bar."}
     assert body["usage"] == {"prompt_tokens": 12, "completion_tokens": 5, "total_tokens": 17}
-    assert body["tunehive"] == {"assistant_id": team.assistant_id, "version_id": "v1"}
+    assert body["tunehive"] == {
+        "assistant_id": team.assistant_id,
+        "version_id": "v1",
+        "sources": [],
+    }
     assistant_id, version_id, request = team.serving.calls[0]
     assert (assistant_id, version_id, request.max_new_tokens) == (team.assistant_id, "v1", 64)
 

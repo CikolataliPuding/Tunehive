@@ -2111,76 +2111,86 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
     </message>
     <message>
         <location filename="../core_messages.py" line="164"/>
+        <source>The assistant&apos;s documents changed since they were indexed. Index them again first.</source>
+        <translation>Asistanın belgeleri dizinlendikten sonra değişti. Önce yeniden dizinleyin.</translation>
+    </message>
+    <message>
+        <location filename="../core_messages.py" line="168"/>
+        <source>The assistant&apos;s documents changed after this run was evaluated. Evaluate it again so the version is tested with the documents it will use.</source>
+        <translation>Asistanın belgeleri bu run değerlendirildikten sonra değişti. Versiyonun kullanacağı belgelerle test edilmesi için yeniden değerlendirin.</translation>
+    </message>
+    <message>
+        <location filename="../core_messages.py" line="172"/>
         <source>The base model could not be found.</source>
         <translation>Temel model bulunamadı.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="165"/>
+        <location filename="../core_messages.py" line="173"/>
         <source>This model has no safetensors weights. Tunehive does not load pickle-based weight files, because they can run code.</source>
         <translation>Bu modelin safetensors ağırlıkları yok. Tunehive, kod çalıştırabildikleri için pickle tabanlı ağırlık dosyalarını yüklemez.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="169"/>
+        <location filename="../core_messages.py" line="177"/>
         <source>The size of this model could not be read, so its memory use cannot be estimated.</source>
         <translation>Bu modelin boyutu okunamadı, bu yüzden bellek kullanımı tahmin edilemiyor.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="173"/>
+        <location filename="../core_messages.py" line="181"/>
         <source>No Tunehive project found here. Run &apos;tunehive init&apos; first.</source>
         <translation>Burada bir Tunehive projesi bulunamadı. Önce &apos;tunehive init&apos; çalıştırın.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="174"/>
+        <location filename="../core_messages.py" line="182"/>
         <source>There is already a Tunehive project in this folder.</source>
         <translation>Bu klasörde zaten bir Tunehive projesi var.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="175"/>
+        <location filename="../core_messages.py" line="183"/>
         <source>There is no assistant &apos;{assistant_id}&apos; in this project.</source>
         <translation>Bu projede &apos;{assistant_id}&apos; adlı bir asistan yok.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="176"/>
+        <location filename="../core_messages.py" line="184"/>
         <source>An assistant with the ID &apos;{assistant_id}&apos; already exists.</source>
         <translation>&apos;{assistant_id}&apos; kimlikli bir asistan zaten var.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="177"/>
+        <location filename="../core_messages.py" line="185"/>
         <source>&apos;{field}&apos; is set by the project. Remove it from the recipe.</source>
         <translation>&apos;{field}&apos; alanını proje belirler. Tariften çıkarın.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="178"/>
+        <location filename="../core_messages.py" line="186"/>
         <source>The recipe is for a different assistant than &apos;{assistant_id}&apos;. Remove its &apos;assistant_id&apos; or use the matching assistant.</source>
         <translation>Bu tarif &apos;{assistant_id}&apos; dışında bir asistan için. &apos;assistant_id&apos; alanını çıkarın ya da eşleşen asistanı kullanın.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="182"/>
+        <location filename="../core_messages.py" line="190"/>
         <source>A run with the ID &apos;{run_id}&apos; already exists.</source>
         <translation>&apos;{run_id}&apos; kimlikli bir çalışma zaten var.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="183"/>
+        <location filename="../core_messages.py" line="191"/>
         <source>QLoRA needs an NVIDIA GPU with CUDA.</source>
         <translation>QLoRA, CUDA destekli bir NVIDIA GPU gerektirir.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="184"/>
+        <location filename="../core_messages.py" line="192"/>
         <source>The selected device &apos;{device}&apos; is not available.</source>
         <translation>Seçilen &apos;{device}&apos; cihazı kullanılamıyor.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="185"/>
+        <location filename="../core_messages.py" line="193"/>
         <source>The device ran out of memory. Try a smaller batch size, a shorter maximum length or QLoRA.</source>
         <translation>Cihazın belleği yetmedi. Daha küçük bir batch boyutu, daha kısa bir maksimum uzunluk ya da QLoRA deneyin.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="189"/>
+        <location filename="../core_messages.py" line="197"/>
         <source>The training process stopped unexpectedly.</source>
         <translation>Eğitim işlemi beklenmedik şekilde durdu.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="190"/>
+        <location filename="../core_messages.py" line="198"/>
         <source>Training failed because of an unexpected error. See the log file for details.</source>
         <translation>Eğitim beklenmeyen bir hata nedeniyle başarısız oldu. Ayrıntılar için günlük dosyasına bakın.</translation>
     </message>

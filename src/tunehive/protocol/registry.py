@@ -68,6 +68,8 @@ class RegistryVersion(_Model):
     improved: int
     regressed: int
     unchanged: int
+    knowledge_version_id: Id | None = None
+    """The documents the version answers with (RAG), if any."""
     created_by: Id
     """Who made the version in their project."""
     submitted_by: Id

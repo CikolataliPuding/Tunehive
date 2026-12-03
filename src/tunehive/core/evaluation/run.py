@@ -20,6 +20,7 @@ from tunehive.core.evaluation.report import (
 )
 from tunehive.core.fileio import write_model_json
 from tunehive.core.jobs.child import JobCancelledError
+from tunehive.core.knowledge.retrieval import Retriever
 from tunehive.core.models.sources import ResolvedModel
 from tunehive.core.text import normalize_text
 from tunehive.core.training.config import TrainingConfig
@@ -57,10 +58,13 @@ def evaluate_run(
     embedder_factory: Callable[[], Embedder] | None = None,
     generate: GenerateFn = generate_answers,
     cancel_requested: Callable[[], bool] = lambda: False,
+    retriever: Retriever | None = None,
 ) -> EvalReport:
     """Generate answers (base, candidate, previous version), score them, save the report.
 
     ``previous`` is ``(version_id, adapter_dir)`` of the assistant's latest version.
+    With a ``retriever`` (the assistant's documents), every question without its own
+    ``input`` gets the best passages as context, for every variant alike.
     Emits ``evaluation.done`` with summary numbers only.
     """
     settings = settings or GenerationSettings()
@@ -71,13 +75,21 @@ def evaluate_run(
     adapters = {CANDIDATE: run_dir / ADAPTER_DIR}
     if previous is not None:
         adapters[PREVIOUS] = previous[1]
+    questions = list(eval_set.items)
+    if retriever is not None:
+        questions = [
+            item
+            if item.input.strip()
+            else item.model_copy(update={"input": retriever.context(item.prompt)[0]})
+            for item in questions
+        ]
     answers = generate(
         _resolved_from_record(record),
         record.config.method,
         "chat" if record.dataset.format == "chat" else "instruction",
         record.config.device,
         adapters,
-        eval_set.items,
+        questions,
         settings,
         cancel_requested,
     )
@@ -122,6 +134,9 @@ def evaluate_run(
         semantic_model_revision=getattr(embedder, "revision", None),
         previous_version_id=previous[0] if previous else None,
         training_overlap=training_overlap(record.config, eval_set),
+        knowledge_version_id=(
+            retriever.info.knowledge_version_id if retriever is not None else None
+        ),
         items=items,
         summary=summary,
     )

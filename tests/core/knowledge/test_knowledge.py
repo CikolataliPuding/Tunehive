@@ -239,3 +239,16 @@ def _pdf_with_pages(texts: list[str]) -> bytes:
         f"trailer\n<< /Size {len(objects) + 1} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n".encode()
     )
     return bytes(out)
+
+
+def test_the_overlap_starts_at_a_sentence() -> None:
+    text = (
+        "Galata Kulesi 1348 yılında Cenevizliler tarafından yapılmıştır. "
+        "Osmanlı döneminde yangın gözetleme kulesi olarak kullanılmıştır.\n\n"
+        "Selimiye Camii Edirne'dedir ve 1575 yılında tamamlanmıştır. Mimar Sinan bu yapıyı "
+        "ustalık eseri olarak nitelendirmiştir."
+    )
+    first, second = split_text(text, ChunkSettings(size=200, overlap=80))
+    assert second.startswith("Osmanlı döneminde")  # a whole sentence, not its middle
+    assert second.endswith("nitelendirmiştir.")
+    assert "Cenevizliler" in first

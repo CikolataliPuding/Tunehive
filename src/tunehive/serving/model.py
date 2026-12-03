@@ -10,23 +10,34 @@ from pathlib import Path
 from threading import Lock
 from typing import Any, Literal
 
-from tunehive.core.assistants.versions import VERSION_FILE, VersionRecord
+from tunehive.core.assistants.versions import KNOWLEDGE_COPY, VERSION_FILE, VersionRecord
 from tunehive.core.datasets.formatting import instruction_prompt
 from tunehive.core.evaluation.generation import context_length, generation_budget
+from tunehive.core.knowledge.base import INDEX_FILE
+from tunehive.core.knowledge.retrieval import Retriever, Source
 from tunehive.core.models.hardware import detect_hardware
 from tunehive.core.models.sources import ResolvedModel, model_on_server, resolve_model
 from tunehive.core.training.types import ADAPTER_DIR
-from tunehive.protocol.serving import ChatMessage, GenerateRequest, GenerateResult
+from tunehive.protocol.serving import AnswerSource, ChatMessage, GenerateRequest, GenerateResult
 
 
-def render_chat(tokenizer: Any, messages: list[ChatMessage], dataset_format: str) -> str:
-    """The prompt for a conversation, formatted like the version's training data."""
+def render_chat(
+    tokenizer: Any, messages: list[ChatMessage], dataset_format: str, context: str = ""
+) -> str:
+    """The prompt for a conversation, formatted like the version's training data.
+
+    ``context`` (passages of the assistant's documents) goes where evaluation put it:
+    the instruction format's input, or before the question in the last user message.
+    """
     if dataset_format == "chat":
         turns = [{"role": m.role, "content": m.content} for m in messages]
+        if context:
+            last = max(i for i, turn in enumerate(turns) if turn["role"] == "user")
+            turns[last] = {"role": "user", "content": f"{context}\n\n{turns[last]['content']}"}
         text: str = tokenizer.apply_chat_template(turns, tokenize=False, add_generation_prompt=True)
         return text
     question = next((m.content for m in reversed(messages) if m.role == "user"), "")
-    return instruction_prompt({"instruction": question})
+    return instruction_prompt({"instruction": question, "input": context})
 
 
 class ServedModel:
@@ -62,12 +73,21 @@ class ServedModel:
         self.tokenizer = tokenizer
         self.context = context_length(model.config)
         self.dataset_format = self.version.dataset.format
+        knowledge = version_dir / KNOWLEDGE_COPY
+        self.retriever: Retriever | None = (
+            Retriever.open(knowledge) if (knowledge / INDEX_FILE).is_file() else None
+        )
         self._lock = Lock()
 
     def generate(self, request: GenerateRequest) -> GenerateResult:
         import torch
 
-        prompt = render_chat(self.tokenizer, request.messages, self.dataset_format)
+        context: str = ""
+        found: list[Source] = []
+        if self.retriever is not None:
+            question = next((m.content for m in reversed(request.messages) if m.role == "user"), "")
+            context, found = self.retriever.context(question)
+        prompt = render_chat(self.tokenizer, request.messages, self.dataset_format, context)
         inputs = self.tokenizer(
             [prompt],
             return_tensors="pt",
@@ -100,4 +120,5 @@ class ServedModel:
             prompt_tokens=prompt_tokens,
             completion_tokens=completion_tokens,
             finish_reason="stop" if ended else "length",
+            sources=[AnswerSource.model_validate(s.model_dump()) for s in found],
         )

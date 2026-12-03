@@ -25,6 +25,15 @@ from tunehive.core.evaluation.generation import GenerationSettings
 from tunehive.core.evaluation.generation import generate_answers as _default_generate
 from tunehive.core.evaluation.report import EvalReport, EvalSummary
 from tunehive.core.evaluation.run import GenerateFn, evaluate_run, read_report
+from tunehive.core.knowledge.base import (
+    CHUNKS_FILE,
+    INDEX,
+    INDEX_FILE,
+    VECTORS_FILE,
+    KnowledgeBase,
+    knowledge_folder,
+)
+from tunehive.core.knowledge.retrieval import Retriever
 from tunehive.core.training.record import BaseModelRecord, DatasetRecord, read_run_record
 from tunehive.core.training.types import ADAPTER_DIR, EventSink
 from tunehive.protocol.events import VersionCreated, VersionCreatedPayload
@@ -32,7 +41,20 @@ from tunehive.protocol.events import VersionCreated, VersionCreatedPayload
 VERSIONS_DIR = "versions"
 VERSION_FILE = "version.json"
 REPORT_COPY = "eval_report.json"
+KNOWLEDGE_COPY = "knowledge"
 ADAPTER_WEIGHTS = "adapter_model.safetensors"
+
+
+class KnowledgeRecord(BaseModel):
+    """The documents a version answers with: its own copy of the search index."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    knowledge_version_id: str
+    documents: int
+    chunks: int
+    embedding_model_id: str
+    embedding_model_revision: str | None
 
 
 class VersionRecord(BaseModel):
@@ -56,6 +78,8 @@ class VersionRecord(BaseModel):
     eval_set_hash: str
     eval_report_sha256: str
     eval_summary: EvalSummary
+    knowledge: KnowledgeRecord | None = None
+    """Documents given as context to every answer (RAG), copied into ``knowledge/``."""
 
 
 def versions_dir(project: Project, assistant_id: str) -> Path:
@@ -91,6 +115,28 @@ def version_adapter_dir(project: Project, version: VersionRecord) -> Path:
     return project.runs_dir(version.assistant_id) / version.run_id / ADAPTER_DIR
 
 
+def version_knowledge_dir(project: Project, version: VersionRecord) -> Path:
+    """The version's own copy of the search index (only if it has documents)."""
+    return versions_dir(project, version.assistant_id) / version.version_id / KNOWLEDGE_COPY
+
+
+def assistant_retriever(project: Project, assistant_id: str) -> Retriever | None:
+    """The assistant's current documents for answering, or None if it has none.
+
+    Refuses an index that no longer matches the documents: answers (and their
+    evaluation) must use the documents as they are now.
+    """
+    base = KnowledgeBase(knowledge_folder(project.assistant_dir(assistant_id)))
+    if not base.documents():
+        return None
+    info = base.index_info()
+    if info is None:
+        raise TunehiveError("knowledge.no_index")
+    if not base.is_current(info.embedding_model_id, info.embedding_model_revision):
+        raise TunehiveError("knowledge.index_outdated")
+    return Retriever.open(base.folder / INDEX)
+
+
 def evaluate_for_version(
     project: Project,
     assistant_id: str,
@@ -103,9 +149,16 @@ def evaluate_for_version(
     embedder_factory: Callable[[], Embedder] | None = None,
     generate: GenerateFn = _default_generate,
     cancel_requested: Callable[[], bool] = lambda: False,
+    retriever: Retriever | Literal["auto"] | None = "auto",
 ) -> EvalReport:
-    """Evaluate a run, comparing it with the assistant's latest version (if any)."""
+    """Evaluate a run, comparing it with the assistant's latest version (if any).
+
+    With ``retriever="auto"``, an assistant with indexed documents is evaluated with
+    them as context, the way it will answer.
+    """
     project.get_assistant(assistant_id)
+    if retriever == "auto":
+        retriever = assistant_retriever(project, assistant_id)
     previous = latest_version(project, assistant_id)
     return evaluate_run(
         project.runs_dir(assistant_id) / run_id,
@@ -119,6 +172,7 @@ def evaluate_for_version(
         embedder_factory=embedder_factory,
         generate=generate,
         cancel_requested=cancel_requested,
+        retriever=retriever,
     )
 
 
@@ -144,10 +198,30 @@ def create_version(
     if report.previous_version_id != (previous.version_id if previous else None):
         raise TunehiveError("evaluation.report_outdated", run_id=run_id)
 
+    knowledge: KnowledgeRecord | None = None
+    index_dir: Path | None = None
+    if report.knowledge_version_id is not None:
+        base = KnowledgeBase(knowledge_folder(project.assistant_dir(assistant_id)))
+        info = base.index_info()
+        if info is None or info.knowledge_version_id != report.knowledge_version_id:
+            raise TunehiveError("version.knowledge_changed")
+        index_dir = base.folder / INDEX
+        knowledge = KnowledgeRecord(
+            knowledge_version_id=info.knowledge_version_id,
+            documents=info.documents,
+            chunks=info.chunks,
+            embedding_model_id=info.embedding_model_id,
+            embedding_model_revision=info.embedding_model_revision,
+        )
+
     number = previous.number + 1 if previous else 1
     version_id = f"v{number}"
     folder = versions_dir(project, assistant_id) / version_id
     folder.mkdir(parents=True, exist_ok=False)
+    if index_dir is not None:
+        (folder / KNOWLEDGE_COPY).mkdir()
+        for name in (INDEX_FILE, CHUNKS_FILE, VECTORS_FILE):
+            _write_once(folder / KNOWLEDGE_COPY / name, (index_dir / name).read_bytes())
 
     report_bytes = (run_dir / "eval_report.json").read_bytes()
     version = VersionRecord(
@@ -168,6 +242,7 @@ def create_version(
         eval_set_hash=report.eval_set_hash,
         eval_report_sha256=hashlib.sha256(report_bytes).hexdigest(),
         eval_summary=report.summary,
+        knowledge=knowledge,
     )
     _write_once(folder / REPORT_COPY, report_bytes)
     _write_once(folder / VERSION_FILE, (version.model_dump_json(indent=2) + "\n").encode("utf-8"))

@@ -161,6 +161,14 @@ CORE_MESSAGES = (
     QT_TRANSLATE_NOOP("StudioText", "Add documents to the assistant's knowledge first."),
     QT_TRANSLATE_NOOP("StudioText", "The documents are not indexed yet. Index them first."),
     QT_TRANSLATE_NOOP("StudioText", "The search index is damaged. Index the documents again."),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "The assistant's documents changed since they were indexed. Index them again first.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "The assistant's documents changed after this run was evaluated. Evaluate it again so the version is tested with the documents it will use.",
+    ),
     QT_TRANSLATE_NOOP("StudioText", "The base model could not be found."),
     QT_TRANSLATE_NOOP(
         "StudioText",

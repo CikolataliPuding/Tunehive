@@ -13,7 +13,8 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from tunehive.core.knowledge.documents import Document
 
-CHUNKING_ID = "paragraphs-v1"
+CHUNKING_ID = "paragraphs-v2"
+"""Changes whenever splitting changes, so older indexes are seen as out of date."""
 
 
 class ChunkSettings(BaseModel):
@@ -102,9 +103,20 @@ def _split_long(paragraph: str, size: int) -> list[str]:
 
 
 def _tail(text: str, overlap: int) -> str:
-    """The last ``overlap`` characters, starting at a word boundary."""
-    if overlap <= 0 or len(text) <= overlap:
-        return "" if overlap <= 0 else text
+    """The end of a chunk to repeat at the start of the next one.
+
+    It starts at a sentence beginning if one is within twice ``overlap`` characters of
+    the end (a passage should not open mid-sentence), else at a word boundary.
+    """
+    if overlap <= 0:
+        return ""
+    if len(text) <= overlap:
+        return text
+    window = text[-2 * overlap :]
+    starts = [m.end() for m in re.finditer(r"(?<=[.!?…:;])\s+|\n+", window)]
+    starts = [i for i in starts if i < len(window)]
+    if starts:
+        return window[starts[0] :].strip()
     tail = text[-overlap:]
     space = tail.find(" ")
     return tail[space + 1 :] if 0 <= space < len(tail) - 1 else tail
