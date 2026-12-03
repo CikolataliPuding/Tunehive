@@ -656,13 +656,21 @@ class MainWindow(QMainWindow):
         page = self.knowledge_page
         actor = self.identity.user_id
         page.set_busy(True, self.tr("Loading the embedding model (downloaded once, about 470 MB)…"))
+        # What the assistant answers when its documents don't cover a question.
+        not_found = self.tr("I couldn't find the answer to this in the documents.")
 
         def build(report: Callable[[int, int], None]) -> IndexInfo:
             from tunehive.core.evaluation.embeddings import TransformerEmbedder
 
             embedder = TransformerEmbedder()
             self._embedder = embedder  # reused for searching
-            info = base.build_index(embedder, embedder.model_id, embedder.revision, report)
+            info = base.build_index(
+                embedder,
+                embedder.model_id,
+                embedder.revision,
+                report,
+                not_found_answer=not_found,
+            )
             with project.event_log() as log:
                 log.record(
                     KnowledgeIndexed(

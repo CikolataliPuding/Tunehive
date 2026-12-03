@@ -79,6 +79,16 @@ Other commands: `tunehive events` (the local event log) and `tunehive whoami --s
 
 ### Studio (desktop app)
 
+**Install on Windows** (current user, no admin rights): from a checkout, run
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\install-studio.ps1
+```
+
+It copies Tunehive to `%LOCALAPPDATA%\Programs\Tunehive`, installs the exact package versions from `uv.lock` into their own environment and adds **Tunehive Studio** to the desktop and the Start menu. Run it again to update; `-Uninstall` removes it (projects, settings and `~\.tunehive` stay). It needs [uv](https://docs.astral.sh/uv/).
+
+**From a checkout** (for development):
+
 ```bash
 uv run tunehive-studio                 # UI language follows the system
 TUNEHIVE_LANG=tr uv run tunehive-studio  # force Turkish (PowerShell: $env:TUNEHIVE_LANG="tr")
@@ -136,6 +146,7 @@ Documents are read locally (PDF page by page, Word with its tables, text files i
 
 - *Evaluation:* every eval question without its own `input` gets the best passages as context, for the base model, the run and the previous version alike, so the report measures the assistant as it will answer. If the documents changed since indexing, evaluation stops and asks you to index again; the report records the knowledge version.
 - *Versions:* creating a version copies the index into the version (write-once), so a version keeps answering with the documents it was evaluated with. If the documents changed after the evaluation, the version is refused until the run is evaluated again.
+- *"I don't know":* if even the best passage is far from the question (match score below 0.23, measured on Turkish questions: every question the documents answered scored at least 0.24, 11 of 14 unrelated ones scored lower), the assistant answers that it couldn't find it in the documents instead of letting the model guess, in evaluation and serving alike. Studio writes that answer in its UI language; the CLI takes `--not-found-answer` and `--min-score`. Both travel with the index into every version.
 - *Serving and Chat:* the version's package carries its index; the serving process finds the passages for each question, puts them where the training format puts context, and returns them as sources (`tunehive.sources` in the API: number, document, page, score). Chat shows them under the answer.
 
 Like a dataset version, a **knowledge version** is derived from the documents' hashes, the passage settings and the embedding model: the same documents always give the same knowledge version. The `knowledge.indexed` event carries counts and that ID only, never document names or text.

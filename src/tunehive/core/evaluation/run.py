@@ -75,24 +75,11 @@ def evaluate_run(
     adapters = {CANDIDATE: run_dir / ADAPTER_DIR}
     if previous is not None:
         adapters[PREVIOUS] = previous[1]
-    questions = list(eval_set.items)
+    questions, not_found = _with_documents(list(eval_set.items), retriever)
+    asked = [item for index, item in enumerate(questions) if index not in not_found]
+    answers = _answer(generate, asked, record, adapters, settings, cancel_requested)
     if retriever is not None:
-        questions = [
-            item
-            if item.input.strip()
-            else item.model_copy(update={"input": retriever.context(item.prompt)[0]})
-            for item in questions
-        ]
-    answers = generate(
-        _resolved_from_record(record),
-        record.config.method,
-        "chat" if record.dataset.format == "chat" else "instruction",
-        record.config.device,
-        adapters,
-        questions,
-        settings,
-        cancel_requested,
-    )
+        answers = _with_not_found(answers, not_found, len(questions), retriever.not_found_answer)
 
     if cancel_requested():
         raise JobCancelledError
@@ -152,6 +139,62 @@ def evaluate_run(
         )
     )
     return report
+
+
+def _with_documents(
+    questions: list[EvalItem], retriever: Retriever | None
+) -> tuple[list[EvalItem], set[int]]:
+    """Questions with their passages, and which ones the documents don't cover.
+
+    A question with its own ``input`` keeps it. An uncovered one is answered "not found"
+    without the model, the way it is served.
+    """
+    if retriever is None:
+        return questions, set()
+    with_context: list[EvalItem] = []
+    not_found: set[int] = set()
+    for index, item in enumerate(questions):
+        if item.input.strip():
+            with_context.append(item)
+            continue
+        context, found = retriever.context(item.prompt)
+        if not found:
+            not_found.add(index)
+        with_context.append(item.model_copy(update={"input": context}))
+    return with_context, not_found
+
+
+def _answer(
+    generate: GenerateFn,
+    items: list[EvalItem],
+    record: RunRecord,
+    adapters: Mapping[str, Path],
+    settings: GenerationSettings,
+    cancel_requested: Callable[[], bool],
+) -> dict[str, list[str]]:
+    if not items:
+        return {variant: [] for variant in (BASE, *adapters)}
+    return generate(
+        _resolved_from_record(record),
+        record.config.method,
+        "chat" if record.dataset.format == "chat" else "instruction",
+        record.config.device,
+        adapters,
+        items,
+        settings,
+        cancel_requested,
+    )
+
+
+def _with_not_found(
+    answers: Mapping[str, list[str]], not_found: set[int], total: int, text: str
+) -> dict[str, list[str]]:
+    """Every variant's answers in question order, with ``text`` for uncovered ones."""
+    filled: dict[str, list[str]] = {}
+    for variant, texts in answers.items():
+        remaining = iter(texts)
+        filled[variant] = [text if i in not_found else next(remaining) for i in range(total)]
+    return filled
 
 
 def read_report(run_dir: Path) -> EvalReport | None:
