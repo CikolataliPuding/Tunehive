@@ -133,17 +133,28 @@ PANEL_HEADERS = {
         "base-uri 'none'; form-action 'self'"
     ),
 }
+MEDIA_TYPES = {
+    ".html": "text/html; charset=utf-8",
+    ".js": "text/javascript; charset=utf-8",
+    ".css": "text/css; charset=utf-8",
+    ".svg": "image/svg+xml",
+    ".png": "image/png",
+    ".webmanifest": "application/manifest+json",
+}
+"""Media types of the static pages' files, by suffix."""
+PANEL_INDEX = "index.html"
 PANEL_FILES = (
-    ("", "index.html", "text/html; charset=utf-8"),
-    ("app.js", "app.js", "text/javascript; charset=utf-8"),
-    ("app.css", "app.css", "text/css; charset=utf-8"),
-    ("sw.js", "sw.js", "text/javascript; charset=utf-8"),
-    ("manifest.webmanifest", "manifest.webmanifest", "application/manifest+json"),
-    ("icon-192.png", "icon-192.png", "image/png"),
-    ("icon-512.png", "icon-512.png", "image/png"),
-    ("apple-touch-icon.png", "apple-touch-icon.png", "image/png"),
+    PANEL_INDEX,
+    "app.js",
+    "app.css",
+    "sw.js",
+    "manifest.webmanifest",
+    "icon-192.png",
+    "icon-512.png",
+    "apple-touch-icon.png",
 )
-"""(route under /panel/, file in PANEL_DIR, media type); the logo comes from the assets."""
+"""The files in PANEL_DIR, each served at /panel/<name> (the index at /panel/). The logo
+comes from the assets."""
 _PANEL_ORIGIN = re.compile(
     r"^(https://[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*"
     r"|http://(localhost|127\.0\.0\.1))(:[0-9]{1,5})?$"
@@ -768,10 +779,10 @@ def create_app(
 
     # A fixed route per file, read once at startup: no part of a request picks a file.
     for route, path, media_type in (
-        ("/chat", CHAT_DIR / "index.html", "text/html; charset=utf-8"),
-        ("/chat/app.js", CHAT_DIR / "app.js", "text/javascript; charset=utf-8"),
-        ("/chat/app.css", CHAT_DIR / "app.css", "text/css; charset=utf-8"),
-        ("/chat/logo.svg", LOGO_FILE, "image/svg+xml"),
+        ("/chat", CHAT_DIR / "index.html", MEDIA_TYPES[".html"]),
+        ("/chat/app.js", CHAT_DIR / "app.js", MEDIA_TYPES[".js"]),
+        ("/chat/app.css", CHAT_DIR / "app.css", MEDIA_TYPES[".css"]),
+        ("/chat/logo.svg", LOGO_FILE, MEDIA_TYPES[".svg"]),
     ):
         app.add_api_route(
             route, _static_file(path.read_bytes(), media_type), include_in_schema=False
@@ -783,12 +794,12 @@ def create_app(
         return RedirectResponse("/panel/", status_code=308)
 
     app.add_api_route("/panel", to_panel, include_in_schema=False)
-    panel_files = [(name, PANEL_DIR / file, kind) for name, file, kind in PANEL_FILES]
-    panel_files.append(("logo.svg", LOGO_FILE, "image/svg+xml"))
-    for name, path, media_type in panel_files:
+    panel_files = [(name, PANEL_DIR / name) for name in PANEL_FILES]
+    panel_files.append(("logo.svg", LOGO_FILE))
+    for name, path in panel_files:
         app.add_api_route(
-            f"/panel/{name}",
-            _static_file(path.read_bytes(), media_type, PANEL_HEADERS),
+            "/panel/" if name == PANEL_INDEX else f"/panel/{name}",
+            _static_file(path.read_bytes(), MEDIA_TYPES[path.suffix], PANEL_HEADERS),
             include_in_schema=False,
         )
 

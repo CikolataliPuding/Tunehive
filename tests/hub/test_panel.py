@@ -44,15 +44,20 @@ def progress(step: int, run_id: str) -> TrainingProgress:
 def test_the_panel_is_served_locked_down_and_installable(store: HubStore) -> None:
     client = TestClient(create_app(store))
     redirect = client.get("/panel", follow_redirects=False)
-    assert redirect.status_code == 308 and redirect.headers["location"] == "/panel/"
+    assert redirect.status_code == 308
+    assert redirect.headers["location"] == "/panel/"
 
     page = client.get("/panel/")
-    assert page.status_code == 200 and page.headers["content-type"].startswith("text/html")
+    assert page.status_code == 200
+    assert page.headers["content-type"].startswith("text/html")
     policy = page.headers["content-security-policy"]
-    assert "script-src 'self'" in policy and "connect-src 'self'" in policy
-    assert "frame-ancestors 'none'" in policy and "unsafe-inline" not in policy
+    assert "script-src 'self'" in policy
+    assert "connect-src 'self'" in policy
+    assert "frame-ancestors 'none'" in policy
+    assert "unsafe-inline" not in policy
     assert page.headers["x-content-type-options"] == "nosniff"
-    assert "<script>" not in page.text and 'src="app.js"' in page.text
+    assert "<script>" not in page.text
+    assert 'src="app.js"' in page.text
 
     manifest = client.get("/panel/manifest.webmanifest")
     assert manifest.headers["content-type"] == "application/manifest+json"
@@ -69,13 +74,14 @@ def test_the_panel_is_served_locked_down_and_installable(store: HubStore) -> Non
 def test_every_panel_file_is_routed() -> None:
     from tunehive.hub.app import PANEL_FILES
 
-    routed = {file for _route, file, _kind in PANEL_FILES}
+    routed = set(PANEL_FILES)
     assert routed == {p.name for p in PANEL_DIR.iterdir() if p.is_file()}
 
 
 def test_the_service_worker_never_caches_the_api() -> None:
     worker = (PANEL_DIR / "sw.js").read_text(encoding="utf-8")
-    assert '"/api/"' in worker and "url.origin !== self.location.origin" in worker
+    assert '"/api/"' in worker
+    assert "url.origin !== self.location.origin" in worker
 
 
 def test_latest_events_and_one_runs_events(store: HubStore) -> None:
@@ -90,7 +96,8 @@ def test_latest_events_and_one_runs_events(store: HubStore) -> None:
     client.post(f"{API}/events", json=batch, headers=auth(token))
 
     latest = client.get(f"{API}/events/latest?limit=2", headers=auth(token)).json()
-    assert [e["seq"] for e in latest["events"]] == [5, 6] and latest["next_after"] is None
+    assert [e["seq"] for e in latest["events"]] == [5, 6]
+    assert latest["next_after"] is None
 
     run = client.get(f"{API}/runs/r1/events", headers=auth(token)).json()
     assert [e["event"]["payload"]["step"] for e in run["events"]] == [1, 2]
@@ -178,7 +185,8 @@ def test_the_static_build_has_the_app_and_hosted_headers(tmp_path: Path) -> None
 
     script = Path(__file__).resolve().parents[2] / "scripts" / "build_panel.py"
     spec = importlib.util.spec_from_file_location("build_panel", script)
-    assert spec is not None and spec.loader is not None
+    assert spec is not None
+    assert spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
 
@@ -188,7 +196,10 @@ def test_the_static_build_has_the_app_and_hosted_headers(tmp_path: Path) -> None
     config = json.loads((out / "vercel.json").read_text(encoding="utf-8"))
     headers = {h["key"]: h["value"] for h in config["headers"][0]["headers"]}
     policy = headers["Content-Security-Policy"]
-    assert "connect-src https:" in policy and "script-src 'self'" in policy
-    assert "unsafe-inline" not in policy and "frame-ancestors 'none'" in policy
+    assert "connect-src https:" in policy
+    assert "script-src 'self'" in policy
+    assert "unsafe-inline" not in policy
+    assert "frame-ancestors 'none'" in policy
     pages = (out / "_headers").read_text(encoding="utf-8")
-    assert pages.startswith("/*\n") and f"  Content-Security-Policy: {policy}\n" in pages
+    assert pages.startswith("/*\n")
+    assert f"  Content-Security-Policy: {policy}\n" in pages

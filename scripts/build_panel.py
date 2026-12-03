@@ -1,6 +1,6 @@
 """Put Tunehive Panel in one folder for a static host (Cloudflare Pages, Vercel, any server).
 
-    uv run python scripts/build_panel.py [OUT]        # default: dist/panel
+    uv run python scripts/build_panel.py        # writes dist/panel (replaced each time)
 
 The folder holds only the app's own files, plus ``_headers`` (Cloudflare Pages) and
 ``vercel.json`` (Vercel) with the same locked-down
@@ -19,6 +19,9 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from tunehive.hub.app import LOGO_FILE, PANEL_DIR, PANEL_FILES, PANEL_HEADERS  # noqa: E402
 
+OUT = ROOT / "dist" / "panel"
+"""Always here: the script never deletes a folder it was pointed at."""
+
 HOSTED_POLICY = PANEL_HEADERS["Content-Security-Policy"].replace(
     "connect-src 'self'", "connect-src https: http://localhost:* http://127.0.0.1:*"
 )
@@ -28,7 +31,7 @@ def build(out: Path) -> list[str]:
     if out.exists():
         shutil.rmtree(out)
     out.mkdir(parents=True)
-    names = [file for _route, file, _kind in PANEL_FILES]
+    names = list(PANEL_FILES)
     for name in names:
         shutil.copyfile(PANEL_DIR / name, out / name)
     shutil.copyfile(LOGO_FILE, out / "logo.svg")
@@ -53,14 +56,13 @@ def build(out: Path) -> list[str]:
     return [*names, "logo.svg", "vercel.json", "_headers"]
 
 
-def main(argv: list[str]) -> int:
-    out = Path(argv[0]) if argv else ROOT / "dist" / "panel"
-    files = build(out)
-    print(f"Tunehive Panel in {out} ({len(files)} files).")
+def main() -> int:
+    files = build(OUT)
+    print(f"Tunehive Panel in {OUT} ({len(files)} files).")
     print("Deploy that folder as a static site, then start the Hub with")
     print("  tunehive-hub serve --panel-origin https://<the site's address>")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(main())

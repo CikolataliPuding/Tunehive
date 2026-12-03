@@ -1,68 +1,76 @@
 // Tunehive Panel: follow the team's training from a phone, whoever started it and wherever
 // it runs. It only reads what the Hub already shows the team (metadata, never data), and
 // can cancel your own remote jobs. Server text is shown with textContent, never as HTML.
-"use strict";
+// A module: strict, deferred, and allowed to await at the top level.
 
+// Every string in both languages: [English, Turkish].
 const TEXT = {
-  en: {
-    panel: "Panel", logout: "Sign out", signin_title: "Sign in", signin: "Sign in",
-    signin_help: "Follow your team's training from your phone. Use the token your Tunehive admin gave you.",
-    hub_label: "Hub address", token_label: "Hub token", remember: "Remember on this device",
-    bad_token: "That token didn't work. Check it with your admin.",
-    bad_hub: "Enter the Hub's address, starting with https://",
-    unreachable: "The Hub can't be reached.",
-    offline: "No connection to the Hub. Last update: ",
-    live: "Live", training_now: "Training now", no_runs: "Nobody is training right now.",
-    jobs: "My remote jobs", no_jobs: "No remote jobs yet.", team: "Team", activity: "Activity",
-    close: "Close", cancel: "Cancel training", cancel_confirm: "Cancel this training? It cannot be resumed.",
-    cancel_sent: "Cancel requested. The training server stops at the next step.",
-    preparing: "Preparing", step: "Step", loss: "loss", left: "left", on: "on",
-    online: "online", offline_member: "offline", seen: "last seen",
-    no_loss: "No loss values yet.", loss_over_steps: "Training loss by step",
-    state_queued: "Queued", state_running: "Running", state_finished: "Finished",
-    state_failed: "Failed", state_cancelled: "Cancelled",
-    ev_user_online: "came online", ev_user_offline: "went offline",
-    ev_assistant_created: "created assistant", ev_dataset_loaded: "loaded a dataset for",
-    ev_training_started: "started training", ev_training_progress: "is training",
-    ev_training_finished: "finished training", ev_training_failed: "training failed:",
-    ev_training_cancelled: "cancelled training", ev_evaluation_done: "evaluated",
-    ev_version_created: "created a version of", ev_version_submitted: "submitted a version of",
-    ev_version_approved: "approved a version of", ev_version_rejected: "rejected a version of",
-    ev_version_published: "published a version of", ev_version_rolled_back: "rolled back",
-    ev_knowledge_indexed: "indexed documents for", ev_feedback_received: "rated an answer of",
-    someone: "Someone", connected: "Connected to", on_server: "on", own_pc: "on their own computer",
-  },
-  tr: {
-    panel: "Panel", logout: "Çıkış", signin_title: "Giriş", signin: "Giriş yap",
-    signin_help: "Takımınızın eğitimlerini telefondan takip edin. Tunehive yöneticinizin verdiği token'ı kullanın.",
-    hub_label: "Hub adresi", token_label: "Hub token'ı", remember: "Bu cihazda hatırla",
-    bad_token: "Bu token çalışmadı. Yöneticinizle kontrol edin.",
-    bad_hub: "Hub'ın adresini https:// ile başlayarak girin",
-    unreachable: "Hub'a ulaşılamıyor.",
-    offline: "Hub ile bağlantı yok. Son güncelleme: ",
-    live: "Canlı", training_now: "Şu an eğitilenler", no_runs: "Şu an kimse eğitim yapmıyor.",
-    jobs: "Uzak işlerim", no_jobs: "Henüz uzak iş yok.", team: "Takım", activity: "Etkinlik",
-    close: "Kapat", cancel: "Eğitimi iptal et", cancel_confirm: "Bu eğitim iptal edilsin mi? Kaldığı yerden devam edemez.",
-    cancel_sent: "İptal istendi. Eğitim sunucusu bir sonraki adımda durur.",
-    preparing: "Hazırlanıyor", step: "Adım", loss: "loss", left: "kaldı", on: "·",
-    online: "çevrimiçi", offline_member: "çevrimdışı", seen: "son görülme",
-    no_loss: "Henüz loss değeri yok.", loss_over_steps: "Adıma göre eğitim loss'u",
-    state_queued: "Sırada", state_running: "Çalışıyor", state_finished: "Bitti",
-    state_failed: "Başarısız", state_cancelled: "İptal edildi",
-    ev_user_online: "çevrimiçi oldu", ev_user_offline: "çevrimdışı oldu",
-    ev_assistant_created: "asistan oluşturdu:", ev_dataset_loaded: "veri seti yükledi:",
-    ev_training_started: "eğitim başlattı:", ev_training_progress: "eğitiyor:",
-    ev_training_finished: "eğitimi bitirdi:", ev_training_failed: "eğitimi başarısız oldu:",
-    ev_training_cancelled: "eğitimi iptal etti:", ev_evaluation_done: "değerlendirdi:",
-    ev_version_created: "versiyon oluşturdu:", ev_version_submitted: "versiyon gönderdi:",
-    ev_version_approved: "versiyon onayladı:", ev_version_rejected: "versiyon reddetti:",
-    ev_version_published: "versiyon yayınladı:", ev_version_rolled_back: "geri aldı:",
-    ev_knowledge_indexed: "belgeleri indeksledi:", ev_feedback_received: "bir cevabı puanladı:",
-    someone: "Biri", connected: "Bağlı Hub:", on_server: "çalıştığı yer:", own_pc: "kendi bilgisayarında",
-  },
+  panel: ["Panel", "Panel"],
+  run: ["Run", "Eğitim"],
+  logout: ["Sign out", "Çıkış"],
+  signin_title: ["Sign in", "Giriş"],
+  signin: ["Sign in", "Giriş yap"],
+  signin_help: ["Follow your team's training from your phone. Use the token your Tunehive admin gave you.", "Takımınızın eğitimlerini telefondan takip edin. Tunehive yöneticinizin verdiği token'ı kullanın."],
+  hub_label: ["Hub address", "Hub adresi"],
+  token_label: ["Hub token", "Hub token'ı"],
+  remember: ["Remember on this device", "Bu cihazda hatırla"],
+  bad_token: ["That token didn't work. Check it with your admin.", "Bu token çalışmadı. Yöneticinizle kontrol edin."],
+  bad_hub: ["Enter the Hub's address, starting with https://", "Hub'ın adresini https:// ile başlayarak girin"],
+  unreachable: ["The Hub can't be reached.", "Hub'a ulaşılamıyor."],
+  offline: ["No connection to the Hub. Last update: ", "Hub ile bağlantı yok. Son güncelleme: "],
+  live: ["Live", "Canlı"],
+  training_now: ["Training now", "Şu an eğitilenler"],
+  no_runs: ["Nobody is training right now.", "Şu an kimse eğitim yapmıyor."],
+  jobs: ["My remote jobs", "Uzak işlerim"],
+  no_jobs: ["No remote jobs yet.", "Henüz uzak iş yok."],
+  team: ["Team", "Takım"],
+  activity: ["Activity", "Etkinlik"],
+  close: ["Close", "Kapat"],
+  cancel: ["Cancel training", "Eğitimi iptal et"],
+  cancel_confirm: ["Cancel this training? It cannot be resumed.", "Bu eğitim iptal edilsin mi? Kaldığı yerden devam edemez."],
+  cancel_sent: ["Cancel requested. The training server stops at the next step.", "İptal istendi. Eğitim sunucusu bir sonraki adımda durur."],
+  preparing: ["Preparing", "Hazırlanıyor"],
+  step: ["Step", "Adım"],
+  loss: ["loss", "loss"],
+  left: ["left", "kaldı"],
+  on: ["on", "·"],
+  online: ["online", "çevrimiçi"],
+  offline_member: ["offline", "çevrimdışı"],
+  seen: ["last seen", "son görülme"],
+  no_loss: ["No loss values yet.", "Henüz loss değeri yok."],
+  loss_over_steps: ["Training loss by step", "Adıma göre eğitim loss'u"],
+  state_queued: ["Queued", "Sırada"],
+  state_running: ["Running", "Çalışıyor"],
+  state_finished: ["Finished", "Bitti"],
+  state_failed: ["Failed", "Başarısız"],
+  state_cancelled: ["Cancelled", "İptal edildi"],
+  ev_user_online: ["came online", "çevrimiçi oldu"],
+  ev_user_offline: ["went offline", "çevrimdışı oldu"],
+  ev_assistant_created: ["created assistant", "asistan oluşturdu:"],
+  ev_dataset_loaded: ["loaded a dataset for", "veri seti yükledi:"],
+  ev_training_started: ["started training", "eğitim başlattı:"],
+  ev_training_progress: ["is training", "eğitiyor:"],
+  ev_training_finished: ["finished training", "eğitimi bitirdi:"],
+  ev_training_failed: ["training failed:", "eğitimi başarısız oldu:"],
+  ev_training_cancelled: ["cancelled training", "eğitimi iptal etti:"],
+  ev_evaluation_done: ["evaluated", "değerlendirdi:"],
+  ev_version_created: ["created a version of", "versiyon oluşturdu:"],
+  ev_version_submitted: ["submitted a version of", "versiyon gönderdi:"],
+  ev_version_approved: ["approved a version of", "versiyon onayladı:"],
+  ev_version_rejected: ["rejected a version of", "versiyon reddetti:"],
+  ev_version_published: ["published a version of", "versiyon yayınladı:"],
+  ev_version_rolled_back: ["rolled back", "geri aldı:"],
+  ev_knowledge_indexed: ["indexed documents for", "belgeleri indeksledi:"],
+  ev_feedback_received: ["rated an answer of", "bir cevabı puanladı:"],
+  someone: ["Someone", "Biri"],
+  connected: ["Connected to", "Bağlı Hub:"],
+  on_server: ["on", "çalıştığı yer:"],
+  own_pc: ["on their own computer", "kendi bilgisayarında"],
 };
 const LANG = (navigator.language || "en").toLowerCase().startsWith("tr") ? "tr" : "en";
-const T = TEXT[LANG];
+const T = Object.fromEntries(
+  Object.entries(TEXT).map(([key, [english, turkish]]) => [key, LANG === "tr" ? turkish : english]),
+);
 const HUB_KEY = "tunehive.panel.hub";
 const TOKEN_KEY = "tunehive.panel.token";
 const POLL_MS = 5000;
@@ -156,10 +164,8 @@ async function call(method, path) {
 
 function translatePage() {
   document.documentElement.lang = LANG;
-  for (const node of document.querySelectorAll("[data-t]")) {
-    const key = node.getAttribute("data-t");
-    if (T[key]) node.textContent = T[key];
-  }
+  const labelled = [...document.querySelectorAll("[data-t]")].filter((node) => T[node.dataset.t]);
+  labelled.forEach((node) => { node.textContent = T[node.dataset.t]; });
   $("live").textContent = T.live;
   $("chart").setAttribute("aria-label", T.loss_over_steps);
 }
@@ -209,7 +215,7 @@ $("login-form").addEventListener("submit", (event) => {
   }
   store(TOKEN_KEY, $("token").value.trim(), remember);
   $("token").value = "";
-  start();
+  void start();
 });
 
 $("logout").addEventListener("click", () => {
@@ -223,15 +229,15 @@ $("logout").addEventListener("click", () => {
 
 function startPolling() {
   stopPolling();
-  refresh();
-  state.timer = setInterval(() => { if (document.visibilityState === "visible") refresh(); }, POLL_MS);
+  void refresh();
+  state.timer = setInterval(() => { if (document.visibilityState === "visible") void refresh(); }, POLL_MS);
 }
 function stopPolling() {
   if (state.timer) clearInterval(state.timer);
   state.timer = null;
 }
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible" && state.timer) refresh();
+  if (document.visibilityState === "visible" && state.timer) void refresh();
 });
 
 async function refresh() {
@@ -318,21 +324,25 @@ function renderJobs() {
   $("no-jobs").hidden = recent.length > 0;
 }
 
+function memberStatus(member) {
+  if (member.online) return T.online;
+  if (member.last_seen) return T.seen + " " + ago(member.last_seen);
+  return T.offline_member;
+}
+
 function renderTeam(members) {
   $("team").replaceChildren(...members.map((member) => {
     const item = el("li", "member");
     item.append(el("span", "dot " + (member.online ? "on" : "off")));
     item.append(el("span", "", member.display_name));
     item.append(el("span", "spacer"));
-    const status = member.online ? T.online
-      : member.last_seen ? T.seen + " " + ago(member.last_seen) : T.offline_member;
-    item.append(el("span", "muted small", status));
+    item.append(el("span", "muted small", memberStatus(member)));
     return item;
   }));
 }
 
 function eventText(event) {
-  const key = "ev_" + event.type.replace(/\./g, "_");
+  const key = "ev_" + event.type.replaceAll(".", "_");
   const who = state.names.get(event.actor) || T.someone;
   const what = event.assistant_id || "";
   let text = who + " " + (T[key] || event.type) + (what ? " " + what : "");
@@ -361,7 +371,7 @@ function openDetail(run) {
   $("detail").hidden = false;
   $("chart").replaceChildren();
   $("chart-note").textContent = "";
-  refreshDetail();
+  refreshDetail().catch((error) => { $("chart-note").textContent = error.message; });
   $("detail").scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
@@ -414,7 +424,7 @@ function drawChart() {
   line.setAttribute("points", points.map((p) => sx(p[0]).toFixed(1) + "," + sy(p[1]).toFixed(1)).join(" "));
   line.setAttribute("class", "loss-line");
   svg.append(line);
-  const last = points[points.length - 1];
+  const last = points.at(-1);
   $("chart-note").textContent = T.loss_over_steps + ": " + numberFormat.format(ys[0]) + " → "
     + numberFormat.format(last[1]) + " (" + T.step + " " + numberFormat.format(last[0]) + ")";
 }
@@ -433,8 +443,15 @@ $("cancel").addEventListener("click", async () => {
 
 // --- start --------------------------------------------------------------------------------
 
-translatePage();
-if ("serviceWorker" in navigator && window.isSecureContext) {
-  navigator.serviceWorker.register("sw.js").catch(() => { /* works without it, just not offline */ });
+async function registerWorker() {
+  if (!("serviceWorker" in navigator) || !window.isSecureContext) return;
+  try {
+    await navigator.serviceWorker.register("sw.js");
+  } catch {
+    // The panel works without it, just not offline.
+  }
 }
-start();
+
+translatePage();
+await registerWorker();
+await start();
