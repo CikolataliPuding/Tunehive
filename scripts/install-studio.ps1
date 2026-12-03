@@ -1,0 +1,100 @@
+<#
+.SYNOPSIS
+    Install Tunehive Studio for the current Windows user, with desktop and Start menu shortcuts.
+
+.DESCRIPTION
+    Copies this checkout's code to %LOCALAPPDATA%\Programs\Tunehive, installs the exact
+    package versions from uv.lock into its own environment (no admin rights needed), and
+    creates "Tunehive Studio" shortcuts with the Tunehive icon. Running it again updates
+    the installation; projects, settings and your identity (~\.tunehive) are not touched.
+
+    Needs uv (https://docs.astral.sh/uv/). The first install downloads the Python
+    packages (several GB with CUDA PyTorch) unless uv already has them in its cache.
+
+.EXAMPLE
+    powershell -ExecutionPolicy Bypass -File scripts\install-studio.ps1
+
+.EXAMPLE
+    powershell -ExecutionPolicy Bypass -File scripts\install-studio.ps1 -Uninstall
+#>
+[CmdletBinding()]
+param(
+    [string]$InstallDir = (Join-Path $env:LOCALAPPDATA "Programs\Tunehive"),
+    [switch]$NoDesktopShortcut,
+    [switch]$Uninstall
+)
+
+$ErrorActionPreference = "Stop"
+$Source = Split-Path -Parent $PSScriptRoot
+$AppDir = Join-Path $InstallDir "app"
+$IconFile = Join-Path $InstallDir "tunehive.ico"
+$ShortcutName = "Tunehive Studio.lnk"
+$Desktop = [Environment]::GetFolderPath("Desktop")
+$StartMenu = Join-Path ([Environment]::GetFolderPath("Programs")) "Tunehive"
+$Shortcuts = @((Join-Path $Desktop $ShortcutName), (Join-Path $StartMenu $ShortcutName))
+
+function Write-Step([string]$Text) { Write-Host "==> $Text" -ForegroundColor Cyan }
+
+if ($Uninstall) {
+    Write-Step "Removing Tunehive Studio"
+    foreach ($link in $Shortcuts) { if (Test-Path $link) { Remove-Item $link -Force } }
+    if ((Test-Path $StartMenu) -and -not (Get-ChildItem $StartMenu)) { Remove-Item $StartMenu }
+    if (Test-Path $InstallDir) { Remove-Item $InstallDir -Recurse -Force }
+    Write-Host "Removed. Your projects, settings and ~\.tunehive are unchanged."
+    exit 0
+}
+
+if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
+    Write-Host "uv is needed to install Tunehive. Install it first:" -ForegroundColor Yellow
+    Write-Host '  powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"'
+    Write-Host "Then open a new terminal and run this script again."
+    exit 1
+}
+foreach ($required in @("pyproject.toml", "uv.lock", "src\tunehive")) {
+    if (-not (Test-Path (Join-Path $Source $required))) {
+        throw "Run this script from a Tunehive checkout: $required is missing in $Source."
+    }
+}
+
+Write-Step "Copying Tunehive to $AppDir"
+New-Item -ItemType Directory -Force $AppDir | Out-Null
+$oldSource = Join-Path $AppDir "src"
+if (Test-Path $oldSource) { Remove-Item $oldSource -Recurse -Force }
+Copy-Item (Join-Path $Source "src") $AppDir -Recurse
+foreach ($file in @("pyproject.toml", "uv.lock", "README.md", "LICENSE")) {
+    $path = Join-Path $Source $file
+    if (Test-Path $path) { Copy-Item $path $AppDir -Force }
+}
+Get-ChildItem $AppDir -Recurse -Directory -Filter "__pycache__" | Remove-Item -Recurse -Force
+
+Write-Step "Installing the packages from uv.lock (this can take a while the first time)"
+& uv sync --project $AppDir --frozen --no-dev --no-editable --python 3.12
+if ($LASTEXITCODE -ne 0) { throw "uv sync failed (exit code $LASTEXITCODE)." }
+
+$Pythonw = Join-Path $AppDir ".venv\Scripts\pythonw.exe"
+$Python = Join-Path $AppDir ".venv\Scripts\python.exe"
+if (-not (Test-Path $Pythonw)) { throw "The environment has no pythonw.exe: $Pythonw" }
+
+Write-Step "Creating the icon"
+& $Python -m tunehive.studio.logo $IconFile
+if ($LASTEXITCODE -ne 0) { throw "Could not write the icon." }
+
+Write-Step "Creating shortcuts"
+New-Item -ItemType Directory -Force $StartMenu | Out-Null
+$shell = New-Object -ComObject WScript.Shell
+$targets = if ($NoDesktopShortcut) { @($Shortcuts[1]) } else { $Shortcuts }
+foreach ($link in $targets) {
+    $shortcut = $shell.CreateShortcut($link)
+    $shortcut.TargetPath = $Pythonw
+    $shortcut.Arguments = "-m tunehive.studio.app"
+    $shortcut.WorkingDirectory = [Environment]::GetFolderPath("UserProfile")
+    $shortcut.IconLocation = "$IconFile,0"
+    $shortcut.Description = "Tunehive Studio: private AI assistants on your own hardware"
+    $shortcut.Save()
+}
+
+$version = & $Python -c "import importlib.metadata as m; print(m.version('tunehive'))"
+Write-Host ""
+Write-Host "Tunehive Studio $version is installed." -ForegroundColor Green
+Write-Host "Start it from the desktop or the Start menu: Tunehive Studio."
+Write-Host "Command line tools: $(Join-Path $AppDir '.venv\Scripts')"

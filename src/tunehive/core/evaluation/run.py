@@ -76,23 +76,42 @@ def evaluate_run(
     if previous is not None:
         adapters[PREVIOUS] = previous[1]
     questions = list(eval_set.items)
+    not_found: set[int] = set()
     if retriever is not None:
-        questions = [
-            item
-            if item.input.strip()
-            else item.model_copy(update={"input": retriever.context(item.prompt)[0]})
-            for item in questions
-        ]
-    answers = generate(
-        _resolved_from_record(record),
-        record.config.method,
-        "chat" if record.dataset.format == "chat" else "instruction",
-        record.config.device,
-        adapters,
-        questions,
-        settings,
-        cancel_requested,
+        with_context = []
+        for index, item in enumerate(questions):
+            if item.input.strip():
+                with_context.append(item)
+                continue
+            context, found = retriever.context(item.prompt)
+            if not found:
+                not_found.add(index)  # answered "not found" without the model, as served
+            with_context.append(item.model_copy(update={"input": context}))
+        questions = with_context
+    asked = [item for index, item in enumerate(questions) if index not in not_found]
+    generated = (
+        {variant: [] for variant in (BASE, *adapters)}
+        if not asked
+        else generate(
+            _resolved_from_record(record),
+            record.config.method,
+            "chat" if record.dataset.format == "chat" else "instruction",
+            record.config.device,
+            adapters,
+            asked,
+            settings,
+            cancel_requested,
+        )
     )
+    answers: dict[str, list[str]] = {}
+    for variant, texts in generated.items():
+        remaining = iter(texts)
+        answers[variant] = [
+            retriever.not_found_answer
+            if retriever is not None and index in not_found
+            else next(remaining)
+            for index in range(len(questions))
+        ]
 
     if cancel_requested():
         raise JobCancelledError

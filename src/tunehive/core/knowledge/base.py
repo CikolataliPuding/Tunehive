@@ -58,6 +58,15 @@ class DocumentEntry(BaseModel):
     added_by: str
 
 
+DEFAULT_MIN_SCORE = 0.23
+"""Measured with the default embedding model on Turkish questions: every question the
+documents answered scored at least 0.24, and 11 of 14 unrelated ones scored below 0.23.
+Questions close to the documents' topic can still pass; the prompt then asks the model
+to say it doesn't know."""
+
+NOT_FOUND_ANSWER = "I couldn't find the answer to this in the documents."
+
+
 class KnowledgeManifest(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
@@ -78,6 +87,10 @@ class IndexInfo(BaseModel):
     chunks: int
     dimensions: int
     built_at: AwareDatetime
+    min_score: float | None = Field(default=None, ge=-1.0, le=1.0)
+    """Below this best-passage score the assistant says it doesn't know (None: never)."""
+    not_found_answer: str = Field(default=NOT_FOUND_ANSWER, min_length=1, max_length=500)
+    """What the assistant answers then, in the organization's own words."""
 
 
 class Hit(BaseModel):
@@ -197,8 +210,15 @@ class KnowledgeBase:
         model_id: str,
         revision: str | None,
         progress: Callable[[int, int], None] | None = None,
+        *,
+        min_score: float | None = DEFAULT_MIN_SCORE,
+        not_found_answer: str = NOT_FOUND_ANSWER,
     ) -> IndexInfo:
-        """Embed every chunk and write the index; returns what it was built from."""
+        """Embed every chunk and write the index; returns what it was built from.
+
+        ``min_score`` and ``not_found_answer`` decide when and how the assistant says it
+        doesn't know; they travel with the index into every version made from it.
+        """
         import numpy as np
         from safetensors.numpy import save_file
 
@@ -234,6 +254,8 @@ class KnowledgeBase:
             chunks=len(chunks),
             dimensions=int(matrix.shape[1]),
             built_at=datetime.now(UTC),
+            min_score=min_score,
+            not_found_answer=not_found_answer,
         )
         write_model_json(staging / INDEX_FILE, info)
         target = self.folder / INDEX

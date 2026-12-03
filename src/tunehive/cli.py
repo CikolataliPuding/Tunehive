@@ -54,6 +54,7 @@ from tunehive.core.assistants.project import EVENT_LOG, Project
 from tunehive.core.errors import TunehiveError, render_message
 from tunehive.core.eventlog.store import EventLog
 from tunehive.core.identity import load_or_create_identity, set_display_name
+from tunehive.core.knowledge.base import DEFAULT_MIN_SCORE, NOT_FOUND_ANSWER
 from tunehive.core.training.config import TrainingConfig
 from tunehive.core.training.process import TrainingProcess
 from tunehive.protocol.events import (
@@ -151,12 +152,28 @@ def _parser() -> argparse.ArgumentParser:
     project_option(kadd)
     for name, handler, help_text in (
         ("list", _knowledge_list, "list the documents and the index state"),
-        ("index", _knowledge_index, "build the search index (embeds every passage)"),
     ):
         sub = knowledge_commands.add_parser(name, help=help_text)
         sub.set_defaults(handler=handler)
         sub.add_argument("assistant_id")
         project_option(sub)
+    kindex = knowledge_commands.add_parser(
+        "index", help="build the search index (embeds every passage)"
+    )
+    kindex.set_defaults(handler=_knowledge_index)
+    kindex.add_argument("assistant_id")
+    kindex.add_argument(
+        "--not-found-answer",
+        default=NOT_FOUND_ANSWER,
+        help="what the assistant answers when the documents don't cover a question",
+    )
+    kindex.add_argument(
+        "--min-score",
+        type=float,
+        default=DEFAULT_MIN_SCORE,
+        help=f"below this match score it says it doesn't know (default {DEFAULT_MIN_SCORE})",
+    )
+    project_option(kindex)
     kremove = knowledge_commands.add_parser("remove", help="remove a document")
     kremove.set_defaults(handler=_knowledge_remove)
     kremove.add_argument("assistant_id")
@@ -478,7 +495,14 @@ def _knowledge_index(args: argparse.Namespace) -> int:
     def progress(done: int, total: int) -> None:
         print(f"\r{done}/{total} passages", end="", flush=True)
 
-    info = base.build_index(embedder, embedder.model_id, embedder.revision, progress)
+    info = base.build_index(
+        embedder,
+        embedder.model_id,
+        embedder.revision,
+        progress,
+        min_score=args.min_score,
+        not_found_answer=args.not_found_answer,
+    )
     print()
     identity = load_or_create_identity()
     with project.event_log() as log:

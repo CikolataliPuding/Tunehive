@@ -21,7 +21,7 @@ body {
   display: flex; align-items: center; gap: 12px; padding: 10px 16px;
   background: var(--topbar); color: #dde4ee;
 }
-.brand { font-weight: 600; font-size: 16px; }
+.brand { font-weight: 600; font-size: 16px; display: flex; align-items: center; gap: 8px; }
 .spacer { flex: 1; }
 .muted { color: var(--muted); }
 .topbar .muted { color: #8b99af; }

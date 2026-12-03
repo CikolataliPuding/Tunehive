@@ -20,6 +20,7 @@ from tunehive.core.models.hardware import HardwareInfo
 from tunehive.protocol.events import Event
 from tunehive.protocol.hub_api import TeamMember
 from tunehive.studio import text
+from tunehive.studio.logo import logo_pixmap
 from tunehive.studio.theme import COLORS, current_theme
 from tunehive.studio.widgets import Card, label
 
@@ -45,7 +46,9 @@ class TopBar(QWidget):
         layout.setContentsMargins(16, 0, 16, 0)
         layout.setSpacing(10)
 
-        self.brand = label("⬡  Tunehive", "Brand")
+        self.logo = QLabel()
+        self.logo.setPixmap(logo_pixmap(24, self.devicePixelRatioF()))
+        self.brand = label("Tunehive", "Brand")
         self.project = label("", "TopBarMuted")
         self.selector = QComboBox()
         self.selector.setObjectName("AssistantSelector")
@@ -65,6 +68,7 @@ class TopBar(QWidget):
         self.avatar.setFixedSize(28, 28)
         self.avatar.setAlignment(Qt.AlignmentFlag.AlignCenter)
 
+        layout.addWidget(self.logo)
         layout.addWidget(self.brand)
         layout.addSpacing(12)
         layout.addWidget(self.project)
