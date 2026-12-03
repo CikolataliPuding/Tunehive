@@ -9,7 +9,14 @@ from pathlib import Path
 import pytest
 
 from tunehive.core.assistants.project import Project
-from tunehive.core.assistants.versions import REPORT_COPY, VERSION_FILE, VersionRecord, versions_dir
+from tunehive.core.assistants.versions import (
+    KNOWLEDGE_COPY,
+    REPORT_COPY,
+    VERSION_FILE,
+    KnowledgeRecord,
+    VersionRecord,
+    versions_dir,
+)
 from tunehive.core.evaluation.report import EvalSummary
 from tunehive.core.sync.remote import file_sha256
 from tunehive.core.training.record import BaseModelRecord, DatasetRecord
@@ -192,6 +199,57 @@ def _make_version(project: Project, assistant_id: str, number: int, weights: byt
     )
     folder = versions_dir(project, assistant_id) / version_id
     folder.mkdir(parents=True)
+    (folder / VERSION_FILE).write_text(record.model_dump_json(indent=2), encoding="utf-8")
+    (folder / REPORT_COPY).write_text('{"items": ["report"]}', encoding="utf-8")
+    return version_id
+
+
+@pytest.fixture
+def make_documents_version() -> Callable[..., str]:
+    """Writes a documents-only version folder: no run or adapter, its own index copy."""
+    return _make_documents_version
+
+
+def _make_documents_version(project: Project, assistant_id: str, number: int) -> str:
+    version_id = f"v{number}"
+    knowledge = KnowledgeRecord(
+        knowledge_version_id="sha256:kn",
+        documents=2,
+        chunks=9,
+        embedding_model_id="intfloat/multilingual-e5-small",
+        embedding_model_revision="abc",
+    )
+    record = VersionRecord(
+        kind="documents",
+        version_id=version_id,
+        number=number,
+        assistant_id=assistant_id,
+        run_id=None,
+        previous_version_id=f"v{number - 1}" if number > 1 else None,
+        created_at=datetime(2026, 12, 3, tzinfo=UTC),
+        created_by="u_local",
+        dataset=None,
+        split=None,
+        base_model=BaseModelRecord(
+            model_id="Qwen/Qwen2.5-1.5B-Instruct", source="hf", revision="def", license="apache-2.0"
+        ),
+        method=None,
+        adapter_sha256=None,
+        eval_set_name="bakim-eval",
+        eval_set_hash="sha256:evals",
+        eval_report_sha256="2" * 64,
+        eval_summary=EvalSummary(
+            compared_with="base", improved=7, regressed=0, unchanged=1, variants={}
+        ),
+        knowledge=knowledge,
+    )
+    folder = versions_dir(project, assistant_id) / version_id
+    (folder / KNOWLEDGE_COPY).mkdir(parents=True)
+    (folder / KNOWLEDGE_COPY / "index.json").write_text(
+        json.dumps({"knowledge_version_id": "sha256:kn", "documents": 2}), encoding="utf-8"
+    )
+    (folder / KNOWLEDGE_COPY / "chunks.jsonl").write_text("{}\n", encoding="utf-8")
+    (folder / KNOWLEDGE_COPY / "vectors.safetensors").write_bytes(b"vectors")
     (folder / VERSION_FILE).write_text(record.model_dump_json(indent=2), encoding="utf-8")
     (folder / REPORT_COPY).write_text('{"items": ["report"]}', encoding="utf-8")
     return version_id

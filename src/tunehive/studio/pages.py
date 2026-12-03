@@ -24,7 +24,7 @@ from PySide6.QtWidgets import (
 
 from tunehive.core.assistants.project import Assistant
 from tunehive.studio import text
-from tunehive.studio.data import AssistantSnapshot
+from tunehive.studio.data import DOCUMENTS_ONLY, AssistantSnapshot
 from tunehive.studio.widgets import Badge, Card, EmptyState, InfoCard, label
 
 
@@ -226,7 +226,10 @@ class OverviewPage(QWidget):
         )
         self.versions_empty = EmptyState(
             self.tr("No versions yet"),
-            self.tr("Train a run, evaluate it, then turn it into a version."),
+            self.tr(
+                "Train a run and evaluate it, or evaluate a base model with the assistant's "
+                "documents. Then turn the evaluation into a version."
+            ),
         )
         self.versions.setToolTip(self.tr("Double-click a version to see its evaluation"))
         self._version_runs: list[str] = []
@@ -282,7 +285,10 @@ class OverviewPage(QWidget):
                 else self.tr("no validation")
             )
             self.latest.set(latest.version_id, detail)
-            self.base_model.set(latest.base_model.model_id, latest.method.upper())
+            self.base_model.set(
+                latest.base_model.model_id,
+                latest.method.upper() if latest.method else self.tr("Documents only"),
+            )
         else:
             self.latest.set(self.tr("None yet"))
             run = snapshot.runs[0] if snapshot.runs else None
@@ -293,7 +299,7 @@ class OverviewPage(QWidget):
             self.tr("%1 finished").replace("%1", text.integer(finished)),
         )
 
-        self._version_runs = [version.run_id for version in snapshot.versions]
+        self._version_runs = [version.run_id or DOCUMENTS_ONLY for version in snapshot.versions]
         self.versions.setRowCount(len(snapshot.versions))
         for row, version in enumerate(snapshot.versions):
             val = version.validation_metrics.get("val_loss")
@@ -306,7 +312,7 @@ class OverviewPage(QWidget):
             cells = [
                 version.version_id,
                 text.relative_time(version.created_at),
-                text.short_run(version.run_id),
+                text.short_run(version.run_id) if version.run_id else self.tr("Documents only"),
                 text.number(val, 4) if val is not None else "—",
                 compared,
                 text.integer(summary.improved),

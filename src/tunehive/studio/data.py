@@ -1,12 +1,18 @@
 """What Studio's pages show, loaded in one go on a background thread. No Qt here."""
 
+import hashlib
 from dataclasses import dataclass, field
 from typing import Literal
 
 from tunehive.core.assistants.project import Assistant, Project, RunSummary
-from tunehive.core.assistants.versions import VersionRecord, list_versions
+from tunehive.core.assistants.versions import (
+    VersionRecord,
+    documents_eval_dir,
+    latest_trained_version,
+    list_versions,
+)
 from tunehive.core.evaluation.report import EvalReport
-from tunehive.core.evaluation.run import read_report
+from tunehive.core.evaluation.run import REPORT_FILE, read_report
 from tunehive.core.knowledge.base import DocumentEntry, IndexInfo, KnowledgeBase, knowledge_folder
 from tunehive.core.models.hardware import HardwareInfo, detect_hardware
 from tunehive.core.training.history import RunHistory
@@ -16,12 +22,18 @@ from tunehive.protocol.events import DatasetLoadedPayload, Event
 # Progress events are too frequent for an activity feed.
 _QUIET_TYPES = frozenset({"training.progress"})
 
+DOCUMENTS_ONLY = ":documents"
+"""Stands for "the base model with the documents, no training" where a run ID is
+expected. Never a real run ID: those can't start with a colon."""
+
 
 @dataclass(frozen=True)
 class AssistantSnapshot:
     assistant: Assistant
     versions: list[VersionRecord]
     runs: list[RunSummary]
+    has_documents: bool = False
+    """The assistant has documents, so it can answer from them without training."""
 
 
 @dataclass(frozen=True)
@@ -43,10 +55,13 @@ def load_project(project: Project, activity_limit: int = 12) -> ProjectSnapshot:
 
 def load_assistant(project: Project, assistant_id: str) -> AssistantSnapshot:
     runs = project.list_runs(assistant_id)
+    assistant = project.get_assistant(assistant_id)
+    knowledge = KnowledgeBase(knowledge_folder(project.assistant_dir(assistant_id)))
     return AssistantSnapshot(
-        assistant=project.get_assistant(assistant_id),
+        assistant=assistant,
         versions=list(reversed(list_versions(project, assistant_id))),  # newest first
         runs=list(reversed(runs)),
+        has_documents=bool(knowledge.documents()),
     )
 
 
@@ -100,22 +115,34 @@ def load_knowledge(project: Project, assistant_id: str) -> KnowledgeSnapshot:
 
 @dataclass(frozen=True)
 class EvaluationDetails:
-    """A run's evaluation report and where the run stands among the versions."""
+    """A run's evaluation report (or the documents-only one, for ``DOCUMENTS_ONLY``)
+    and where it stands among the versions."""
 
     run_id: str
     report: EvalReport | None
     version_id: str | None
-    """The version made from this run, if any."""
+    """The version made from this run (or this documents-only evaluation), if any."""
     latest_version_id: str | None
+    """What a new evaluation is compared with: the latest trained version. Always None
+    for documents-only evaluations, which compare with the base model."""
     next_version_id: str
+    knowledge_changed: bool = False
+    """The documents changed after the evaluation: evaluate again before versioning."""
+
+    @property
+    def documents_only(self) -> bool:
+        return self.run_id == DOCUMENTS_ONLY
 
     @property
     def outdated(self) -> bool:
-        """The report compares with an older version: evaluate again before versioning."""
+        """The report compares with an older version or used other documents: evaluate
+        again before versioning."""
         return (
             self.report is not None
             and self.version_id is None
-            and self.report.previous_version_id != self.latest_version_id
+            and (
+                self.report.previous_version_id != self.latest_version_id or self.knowledge_changed
+            )
         )
 
     @property
@@ -124,15 +151,47 @@ class EvaluationDetails:
 
 
 def load_evaluation(project: Project, assistant_id: str, run_id: str) -> EvaluationDetails:
+    if run_id == DOCUMENTS_ONLY:
+        return load_documents_evaluation(project, assistant_id)
     versions = list_versions(project, assistant_id)
     latest = versions[-1] if versions else None
+    compared = latest_trained_version(versions)
+    report = read_report(project.runs_dir(assistant_id) / run_id)
     return EvaluationDetails(
         run_id=run_id,
-        report=read_report(project.runs_dir(assistant_id) / run_id),
+        report=report,
         version_id=next((v.version_id for v in versions if v.run_id == run_id), None),
-        latest_version_id=latest.version_id if latest else None,
+        latest_version_id=compared.version_id if compared else None,
         next_version_id=f"v{latest.number + 1 if latest else 1}",
+        knowledge_changed=_knowledge_changed(project, assistant_id, report),
     )
+
+
+def load_documents_evaluation(project: Project, assistant_id: str) -> EvaluationDetails:
+    """The last evaluation of a base model answering from the documents only."""
+    versions = list_versions(project, assistant_id)
+    latest = versions[-1] if versions else None
+    folder = documents_eval_dir(project, assistant_id)
+    report = read_report(folder)
+    version_id = None
+    if report is not None:
+        digest = hashlib.sha256((folder / REPORT_FILE).read_bytes()).hexdigest()
+        version_id = next((v.version_id for v in versions if v.eval_report_sha256 == digest), None)
+    return EvaluationDetails(
+        run_id=DOCUMENTS_ONLY,
+        report=report,
+        version_id=version_id,
+        latest_version_id=None,
+        next_version_id=f"v{latest.number + 1 if latest else 1}",
+        knowledge_changed=_knowledge_changed(project, assistant_id, report),
+    )
+
+
+def _knowledge_changed(project: Project, assistant_id: str, report: EvalReport | None) -> bool:
+    if report is None or report.knowledge_version_id is None:
+        return False
+    info = KnowledgeBase(knowledge_folder(project.assistant_dir(assistant_id))).index_info()
+    return info is None or info.knowledge_version_id != report.knowledge_version_id
 
 
 def load_hardware() -> HardwareInfo:

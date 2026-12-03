@@ -76,6 +76,105 @@ def test_a_version_goes_from_submitted_to_published(team: Team, make_version: Ma
     assert all("Looks right" not in e.model_dump_json() for e in team.store.events_after(0, 100))
 
 
+def test_a_documents_only_version_is_reviewed_and_published(
+    team: Team, make_version: MakeVersion, make_documents_version: MakeVersion
+) -> None:
+    """Day one: the base model with the documents, no training; a trained one follows."""
+    ayse, reviewer = team.client(team.ayse.token), team.client(team.rev.token)
+    v1 = make_documents_version(team.project, "destek", 1)
+    submitted = submit_version(ayse, team.project, "destek", v1)
+    assert (submitted.kind, submitted.run_id, submitted.method) == ("documents", None, None)
+    assert (submitted.dataset_version_id, submitted.knowledge_version_id) == (None, "sha256:kn")
+    assert (submitted.base_model_id, submitted.improved) == ("Qwen/Qwen2.5-1.5B-Instruct", 7)
+    with zipfile.ZipFile(team.files.package_path("destek", v1)) as package:
+        assert not [name for name in package.namelist() if name.startswith("adapter/")]
+    reviewer.review_version("destek", v1, approve=True)
+    assert reviewer.publish_version("destek", v1).published_version_id == v1
+
+    v2 = make_version(team.project, "destek", 2, b"weights-2")
+    assert submit_version(ayse, team.project, "destek", v2).kind == "trained"
+    listed = reviewer.registry().assistants[0].versions
+    assert [(v.version_id, v.kind) for v in listed] == [("v1", "documents"), ("v2", "trained")]
+
+    submitted_event = next(e.event for e in team.store.events_after(0, 100))
+    assert submitted_event.type == "version.submitted"
+    assert submitted_event.run_id is None
+    assert submitted_event.payload.model_dump() == {
+        "number": 1,
+        "kind": "documents",
+        "dataset_version_id": None,
+        "knowledge_version_id": "sha256:kn",
+        "eval_set_hash": "sha256:evals",
+        "improved": 7,
+        "regressed": 0,
+    }
+
+
+@pytest.mark.parametrize(
+    "edit",
+    [
+        # Serving would load an adapter the documents-only version never had.
+        lambda e: {
+            **e,
+            "adapter/adapter_model.safetensors": b"w",
+            "adapter/adapter_config.json": b"{}",
+        },
+        lambda e: {k: v for k, v in e.items() if k != "knowledge/chunks.jsonl"},
+        lambda e: {**e, "knowledge/index.json": b'{"knowledge_version_id": "sha256:other"}'},
+        lambda e: {**e, "notes/readme.txt": b"not an allowed file"},
+    ],
+)
+def test_damaged_documents_only_packages_are_refused(
+    team: Team, make_documents_version: MakeVersion, edit: Any
+) -> None:
+    v1 = make_documents_version(team.project, "destek", 1)
+    good = team.tmp / "good.zip"
+    build_package(team.project, "destek", v1, good)
+    bad = team.tmp / "bad.zip"
+    sha = repack(good, bad, lambda entries: _with_manifest(edit(entries)))
+    answer = team.http.put(
+        f"{API}/registry/destek/versions/{v1}",
+        content=bad.read_bytes(),
+        headers={**team.auth(team.ayse.token), "X-Tunehive-SHA256": sha},
+    )
+    assert (answer.status_code, answer.json()["key"]) == (422, "registry.invalid_package")
+    assert team.client(team.ayse.token).registry().assistants == []
+
+
+def _with_manifest(entries: dict[str, bytes]) -> dict[str, bytes]:
+    """A manifest that matches the edited files, so only the content check can refuse."""
+    import hashlib
+    import json
+
+    manifest = json.loads(entries["package.json"])
+    manifest["files"] = {
+        name: hashlib.sha256(data).hexdigest()
+        for name, data in entries.items()
+        if name != "package.json"
+    }
+    return {**entries, "package.json": json.dumps(manifest).encode()}
+
+
+def test_a_trained_package_without_its_adapter_is_refused(
+    team: Team, make_version: MakeVersion
+) -> None:
+    v1 = make_version(team.project, "destek", 1, b"w1")
+    good = team.tmp / "good.zip"
+    build_package(team.project, "destek", v1, good)
+    bad = team.tmp / "bad.zip"
+
+    def drop_adapter(entries: dict[str, bytes]) -> dict[str, bytes]:
+        return _with_manifest({k: v for k, v in entries.items() if not k.startswith("adapter/")})
+
+    sha = repack(good, bad, drop_adapter)
+    answer = team.http.put(
+        f"{API}/registry/destek/versions/{v1}",
+        content=bad.read_bytes(),
+        headers={**team.auth(team.ayse.token), "X-Tunehive-SHA256": sha},
+    )
+    assert (answer.status_code, answer.json()["key"]) == (422, "registry.invalid_package")
+
+
 def test_publishing_retires_and_rollback_restores(team: Team, make_version: MakeVersion) -> None:
     ayse, reviewer = team.client(team.ayse.token), team.client(team.rev.token)
     for number in (1, 2):

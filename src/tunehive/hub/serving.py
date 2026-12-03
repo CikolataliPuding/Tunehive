@@ -1,11 +1,11 @@
 """Answering with published versions, and what users think of the answers.
 
 :class:`ProcessServing` runs one serving process (``tunehive.serving.server``) at a
-time, for the version asked for: it unpacks the version's adapter from its registry
-package, starts the process on a free localhost port with a fresh secret, waits until
-the model is loaded, and forwards questions. A crash or out-of-memory error there
-never takes the Hub down; the next question starts it again. The engine behind this
-small HTTP link can later be llama.cpp, vLLM or Ollama.
+time, for the version asked for: it unpacks the version's adapter (if it has one) and
+documents from its registry package, starts the process on a free localhost port
+with a fresh secret, waits until the model is loaded, and forwards questions. A crash
+or out-of-memory error there never takes the Hub down; the next question starts it
+again. The engine behind this small HTTP link can later be llama.cpp, vLLM or Ollama.
 
 :class:`ChatStore` keeps the answers given through the Hub and their ratings, so the
 people who build an assistant can turn feedback into its next dataset. Questions,
@@ -56,7 +56,8 @@ class Answerer(Protocol):
 
 
 def unpack_for_serving(package: Path, target: Path) -> None:
-    """The version record and adapter of a (checked) registry package, nothing else."""
+    """The version record, adapter and documents index of a (checked) registry package,
+    nothing else. A documents-only version has no adapter."""
     if (target / READY_MARKER).is_file():
         return
     shutil.rmtree(target, ignore_errors=True)

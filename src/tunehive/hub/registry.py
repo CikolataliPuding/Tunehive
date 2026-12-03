@@ -1,10 +1,12 @@
 """The model registry: versions submitted by the team, their review and publication.
 
 A submitted package is checked before anything is stored: its manifest, the hash of
-every file, no files beyond the manifest, and that the adapter weights are the ones
-the version pinned. Every step of a version's way (submitted, approved or rejected,
-published, retired, rolled back) is logged as an event with the acting user, so a
-published version is traceable to its data, run, evaluation, submitter and approver.
+every file, no files beyond the manifest, only the files its kind of version has (an
+allow-list), that the adapter weights are the ones a trained version pinned, and that
+the documents are the ones the version names. Every step of a version's way
+(submitted, approved or rejected, published, retired, rolled back) is logged as an
+event with the acting user, so a published version is traceable to its data, run,
+evaluation, submitter and approver.
 """
 
 import hashlib
@@ -13,8 +15,9 @@ import zipfile
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+from typing import Literal, Self
 
-from pydantic import BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ConfigDict, ValidationError, model_validator
 
 from tunehive.hub.store import HubStore, User, _iso, _parse
 from tunehive.protocol.events import (
@@ -39,10 +42,17 @@ from tunehive.protocol.registry import (
 
 VERSION_FILE = "version.json"
 REPORT_FILE = "eval_report.json"
+ADAPTER_PREFIX = "adapter/"
+KNOWLEDGE_PREFIX = "knowledge/"
 ADAPTER_WEIGHTS = "adapter/adapter_model.safetensors"
-REQUIRED_FILES = frozenset(
-    {VERSION_FILE, REPORT_FILE, ADAPTER_WEIGHTS, "adapter/adapter_config.json"}
+ADAPTER_FILES = frozenset({ADAPTER_WEIGHTS, "adapter/adapter_config.json"})
+KNOWLEDGE_INDEX = "knowledge/index.json"
+KNOWLEDGE_FILES = frozenset(
+    {KNOWLEDGE_INDEX, "knowledge/chunks.jsonl", "knowledge/vectors.safetensors"}
 )
+REQUIRED_FILES = frozenset({VERSION_FILE, REPORT_FILE})
+"""Every package has these; a trained version also ``ADAPTER_FILES`` (and may have
+more adapter files), a version with documents exactly ``KNOWLEDGE_FILES``."""
 MAX_PACKAGE_FILES = 200
 
 _SCHEMA = """
@@ -108,21 +118,41 @@ class _KnowledgeInfo(_Lenient):
 
 
 class VersionInfo(_Lenient):
-    """The fields of a project's ``version.json`` the registry shows."""
+    """The fields of a project's ``version.json`` the registry shows.
 
+    Records before documents-only versions (``format_version`` 1) have no ``kind``:
+    they are trained versions.
+    """
+
+    format_version: Literal[1, 2] = 1
+    kind: Literal["trained", "documents"] = "trained"
     version_id: str
     number: int
     assistant_id: str
-    run_id: str
+    run_id: str | None = None
     created_by: str
-    adapter_sha256: str
+    adapter_sha256: str | None = None
     base_model: _BaseModelInfo
-    method: str
-    dataset: _DatasetInfo
+    method: str | None = None
+    dataset: _DatasetInfo | None = None
     eval_set_name: str | None = None
     eval_set_hash: str | None = None
     eval_summary: _Summary
     knowledge: _KnowledgeInfo | None = None
+
+    @model_validator(mode="after")
+    def _check_kind(self) -> Self:
+        trained = (self.run_id, self.adapter_sha256, self.method, self.dataset)
+        if self.kind == "trained":
+            if any(value is None for value in trained):
+                raise ValueError("a trained version needs its run, adapter, method and dataset")
+        elif (
+            self.format_version < 2
+            or any(value is not None for value in trained)
+            or self.knowledge is None
+        ):
+            raise ValueError("a documents-only version has documents and no run or adapter")
+        return self
 
 
 @dataclass(frozen=True)
@@ -136,35 +166,69 @@ def check_package(path: Path) -> CheckedPackage:
     invalid = RegistryError(422, "registry.invalid_package")
     try:
         with zipfile.ZipFile(path) as package:
-            entries = [i for i in package.infolist() if not i.is_dir()]
-            if len(entries) > MAX_PACKAGE_FILES:
-                raise invalid
-            names = {i.filename for i in entries}
-            if MANIFEST_FILE not in names:
-                raise invalid
-            manifest = PackageManifest.model_validate_json(package.read(MANIFEST_FILE))
-            listed = set(manifest.files)
-            if names - {MANIFEST_FILE} != listed or not listed >= REQUIRED_FILES:
-                raise invalid
-            for info in entries:
-                if info.filename == MANIFEST_FILE:
-                    continue
-                digest = hashlib.sha256()
-                with package.open(info) as handle:
-                    while block := handle.read(1024 * 1024):
-                        digest.update(block)
-                if digest.hexdigest() != manifest.files[info.filename]:
-                    raise invalid
+            manifest = _checked_manifest(package)
             version = VersionInfo.model_validate_json(package.read(VERSION_FILE))
+            if not _expected_files(version, set(manifest.files)) or not _same_documents(
+                package, version
+            ):
+                raise invalid
     except (zipfile.BadZipFile, ValidationError, KeyError, ValueError) as exc:
         raise invalid from exc
     if (
         version.version_id != manifest.version_id
         or version.assistant_id != manifest.assistant_id
-        or version.adapter_sha256 != manifest.files[ADAPTER_WEIGHTS]
+        or (version.kind == "trained" and version.adapter_sha256 != manifest.files[ADAPTER_WEIGHTS])
     ):
         raise invalid
     return CheckedPackage(manifest=manifest, info=version)
+
+
+def _checked_manifest(package: zipfile.ZipFile) -> PackageManifest:
+    """The manifest, if it lists exactly the package's files with their right hashes."""
+    invalid = RegistryError(422, "registry.invalid_package")
+    entries = [i for i in package.infolist() if not i.is_dir()]
+    if len(entries) > MAX_PACKAGE_FILES:
+        raise invalid
+    names = {i.filename for i in entries}
+    if MANIFEST_FILE not in names:
+        raise invalid
+    manifest = PackageManifest.model_validate_json(package.read(MANIFEST_FILE))
+    if names - {MANIFEST_FILE} != set(manifest.files):
+        raise invalid
+    for info in entries:
+        expected = manifest.files.get(info.filename)
+        if info.filename != MANIFEST_FILE and _sha256(package, info) != expected:
+            raise invalid
+    return manifest
+
+
+def _sha256(package: zipfile.ZipFile, info: zipfile.ZipInfo) -> str:
+    digest = hashlib.sha256()
+    with package.open(info) as handle:
+        while block := handle.read(1024 * 1024):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def _same_documents(package: zipfile.ZipFile, version: VersionInfo) -> bool:
+    """The index in the package is the one the version names (if it has documents)."""
+    if version.knowledge is None:
+        return True
+    index = _KnowledgeInfo.model_validate_json(package.read(KNOWLEDGE_INDEX))
+    return index.knowledge_version_id == version.knowledge.knowledge_version_id
+
+
+def _expected_files(version: VersionInfo, files: set[str]) -> bool:
+    """Only the files this kind of version has: an allow-list, not a deny-list."""
+    adapter = {name for name in files if name.startswith(ADAPTER_PREFIX)}
+    knowledge = {name for name in files if name.startswith(KNOWLEDGE_PREFIX)}
+    if files - adapter - knowledge != REQUIRED_FILES:
+        return False
+    if version.kind == "trained" and not adapter >= ADAPTER_FILES:
+        return False
+    if version.kind == "documents" and adapter:
+        return False  # serving would load an adapter the version never had
+    return knowledge == (KNOWLEDGE_FILES if version.knowledge is not None else set())
 
 
 def read_report(path: Path) -> bytes:
@@ -288,7 +352,11 @@ class RegistryStore:
                     run_id=info.run_id,
                     payload=VersionSubmittedPayload(
                         number=info.number,
-                        dataset_version_id=info.dataset.version_id,
+                        kind=info.kind,
+                        dataset_version_id=info.dataset.version_id if info.dataset else None,
+                        knowledge_version_id=(
+                            info.knowledge.knowledge_version_id if info.knowledge else None
+                        ),
                         eval_set_hash=info.eval_set_hash,
                         improved=info.eval_summary.improved,
                         regressed=info.eval_summary.regressed,
@@ -453,13 +521,14 @@ def _version(row: tuple[object, ...]) -> RegistryVersion:
             "version_id": version_id,
             "number": number,
             "state": state,
+            "kind": info.kind,
             "run_id": info.run_id,
             "base_model_id": info.base_model.model_id,
             "base_model_revision": info.base_model.revision,
             "base_model_license": info.base_model.license,
             "method": info.method,
-            "dataset_name": info.dataset.name,
-            "dataset_version_id": info.dataset.version_id,
+            "dataset_name": info.dataset.name if info.dataset else None,
+            "dataset_version_id": info.dataset.version_id if info.dataset else None,
             "eval_set_name": info.eval_set_name,
             "eval_set_hash": info.eval_set_hash,
             "improved": info.eval_summary.improved,

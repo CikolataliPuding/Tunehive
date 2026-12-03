@@ -1,7 +1,10 @@
 """The evaluation step: score a finished run against an eval set, then make it a version.
 
 Answers are compared question by question with the previous version (or the base
-model), because regressions are what the publish decision is based on.
+model), because regressions are what the publish decision is based on. An assistant
+with documents can also be evaluated without any run: a base model answering only
+from the documents, compared with the same model without them. That evaluation can
+become a version too, so an organization has a working assistant on day one.
 """
 
 import time
@@ -15,6 +18,7 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QFormLayout,
     QHBoxLayout,
+    QLineEdit,
     QProgressBar,
     QPushButton,
     QTableWidgetItem,
@@ -22,11 +26,11 @@ from PySide6.QtWidgets import (
 )
 
 from tunehive.core.assistants.project import RunSummary
-from tunehive.core.assistants.versions import VersionRecord
+from tunehive.core.assistants.versions import VersionRecord, latest_trained_version
 from tunehive.core.evaluation.evalset import SCORED_CHECKS, EvalSet, load_eval_set
 from tunehive.core.evaluation.report import EvalReport, ItemResult, VariantResult
 from tunehive.studio import text
-from tunehive.studio.data import EvaluationDetails
+from tunehive.studio.data import DOCUMENTS_ONLY, EvaluationDetails
 from tunehive.studio.pages import (
     fit_badge_column,
     fit_height,
@@ -74,6 +78,8 @@ class EvaluationPage(QWidget):
     run_selected = Signal(str)
     evaluate_requested = Signal(str, object)
     """Run ID and the eval set's ``Path``."""
+    evaluate_documents_requested = Signal(str, object)
+    """A base model (Hugging Face ID or folder) and the eval set's ``Path``."""
     cancel_requested = Signal()
     create_version_requested = Signal(str)
 
@@ -98,7 +104,10 @@ class EvaluationPage(QWidget):
         # --- setup ----------------------------------------------------------------------
         self.no_runs = EmptyState(
             self.tr("No finished runs yet"),
-            self.tr("Train a run first; it can be evaluated once it has finished."),
+            self.tr(
+                "Train a run first; it can be evaluated once it has finished. Or add "
+                "documents to the assistant to answer from them without training."
+            ),
         )
         layout.addWidget(self.no_runs)
 
@@ -117,8 +126,18 @@ class EvaluationPage(QWidget):
         self.choose = QPushButton(self.tr("Choose file…"))
         eval_row.addWidget(self.eval_path, 1)
         eval_row.addWidget(self.choose)
+        self.base_model = QLineEdit()
+        self.base_model.setPlaceholderText(
+            self.tr("A chat model: Hugging Face ID, for example Qwen/Qwen2.5-1.5B-Instruct")
+        )
+        self.base_model.setToolTip(
+            self.tr("A Hugging Face model ID or a model folder on this computer")
+        )
+        self.form = form
         form.addRow(self.tr("Run"), self.runs)
+        form.addRow(self.tr("Base model"), self.base_model)
         form.addRow(self.tr("Eval set"), eval_row)
+        form.setRowVisible(self.base_model, False)
         self.setup.body.addLayout(form)
         self.eval_info = label("", "Secondary", word_wrap=True)
         self.eval_info.hide()
@@ -221,6 +240,7 @@ class EvaluationPage(QWidget):
 
         self.runs.currentIndexChanged.connect(self._on_run_changed)
         self.choose.clicked.connect(self._ask_eval_set)
+        self.base_model.textChanged.connect(self._update_actions)
         self.evaluate.clicked.connect(self._on_evaluate)
         self.cancel.clicked.connect(self._on_cancel)
         self.filter.currentIndexChanged.connect(self._fill_table)
@@ -230,27 +250,32 @@ class EvaluationPage(QWidget):
 
     # --- runs and eval set --------------------------------------------------------------
 
-    def set_runs(self, runs: Sequence[RunSummary], versions: Sequence[VersionRecord]) -> None:
-        """Offer the finished runs (newest first); keeps the selection if it still exists."""
+    def set_runs(
+        self,
+        runs: Sequence[RunSummary],
+        versions: Sequence[VersionRecord],
+        has_documents: bool = False,
+    ) -> None:
+        """Offer the finished runs (newest first) and, for an assistant with documents,
+        the base model without training; keeps the selection if it still exists."""
         versioned = {v.run_id: v.version_id for v in versions}
-        self.latest_version_id = versions[-1].version_id if versions else None
+        compared = latest_trained_version(list(versions))
+        self.latest_version_id = compared.version_id if compared else None
+        self._suggest_base_model(runs, versions)
         selected = self.current_run_id()
         self.runs.blockSignals(True)
         self.runs.clear()
         for run in runs:
-            if run.status != "finished":
-                continue
-            parts = [text.short_run(run.run_id)]
-            if run.started_at is not None:
-                parts.append(text.relative_time(run.started_at))
-            parts.append(run.base_model)
-            if run.final_loss is not None:
-                parts.append(self.tr("loss %1").replace("%1", text.number(run.final_loss)))
-            if run.run_id in versioned:
-                parts.append(versioned[run.run_id])
-            self.runs.addItem(" · ".join(parts), run.run_id)
+            if run.status == "finished":
+                self.runs.addItem(self._run_label(run, versioned.get(run.run_id)), run.run_id)
+        if has_documents:
+            self.runs.addItem(
+                self.tr("No training: a base model with the documents"), DOCUMENTS_ONLY
+            )
         index = self.runs.findData(selected) if selected else -1
-        self.runs.setCurrentIndex(index if index >= 0 else 0 if self.runs.count() else -1)
+        if index < 0:
+            index = 0 if self.runs.count() else -1
+        self.runs.setCurrentIndex(index)
         self.runs.blockSignals(False)
 
         has_runs = self.runs.count() > 0
@@ -264,9 +289,37 @@ class EvaluationPage(QWidget):
         elif self.current_run_id() != selected or self.details is None:
             self._on_run_changed()
 
+    def _run_label(self, run: RunSummary, version_id: str | None) -> str:
+        parts = [text.short_run(run.run_id)]
+        if run.started_at is not None:
+            parts.append(text.relative_time(run.started_at))
+        parts.append(run.base_model)
+        if run.final_loss is not None:
+            parts.append(self.tr("loss %1").replace("%1", text.number(run.final_loss)))
+        if version_id is not None:
+            parts.append(version_id)
+        return " · ".join(parts)
+
     def current_run_id(self) -> str | None:
+        """The selected run's ID, or ``DOCUMENTS_ONLY`` for the base model with documents."""
         data = self.runs.currentData()
         return data if isinstance(data, str) else None
+
+    @property
+    def documents_only(self) -> bool:
+        return self.current_run_id() == DOCUMENTS_ONLY
+
+    def _suggest_base_model(
+        self, runs: Sequence[RunSummary], versions: Sequence[VersionRecord]
+    ) -> None:
+        """Pre-fill the base model with the one last used, unless the user typed one."""
+        if self.base_model.text().strip():
+            return
+        documents = [v for v in versions if v.kind == "documents"]
+        if documents:
+            self.base_model.setText(documents[-1].base_model.model_id)
+        elif runs and not runs[0].base_model.startswith("local/"):
+            self.base_model.setText(runs[0].base_model)
 
     def select_run(self, run_id: str) -> None:
         index = self.runs.findData(run_id)
@@ -276,6 +329,8 @@ class EvaluationPage(QWidget):
     def _on_run_changed(self) -> None:
         self.details = None
         self.results.hide()
+        self.form.setRowVisible(self.base_model, self.documents_only)
+        self._update_compare_note()
         self._update_actions()
         run_id = self.current_run_id()
         if run_id is not None:
@@ -332,7 +387,13 @@ class EvaluationPage(QWidget):
         self.eval_info.setVisible(bool(message))
 
     def _update_compare_note(self) -> None:
-        if self.latest_version_id is not None:
+        if self.documents_only:
+            note = self.tr(
+                "No training needed: the base model answers only from the assistant's "
+                "documents. Its answers with and without the documents are compared question "
+                "by question."
+            )
+        elif self.latest_version_id is not None:
             note = self.tr(
                 "Answers from the base model, %1 and the selected run are generated and "
                 "compared question by question."
@@ -346,7 +407,12 @@ class EvaluationPage(QWidget):
     # --- running --------------------------------------------------------------------------
 
     def _update_actions(self) -> None:
-        ready = not self.busy and self.current_run_id() is not None and self.eval_set is not None
+        ready = (
+            not self.busy
+            and self.current_run_id() is not None
+            and self.eval_set is not None
+            and (not self.documents_only or bool(self.base_model.text().strip()))
+        )
         self.evaluate.setEnabled(ready)
         self.evaluate.setText(
             self.tr("Evaluate again")
@@ -355,10 +421,17 @@ class EvaluationPage(QWidget):
         )
         self.runs.setEnabled(not self.busy)
         self.choose.setEnabled(not self.busy)
+        self.base_model.setEnabled(not self.busy)
 
     def _on_evaluate(self) -> None:
         run_id = self.current_run_id()
-        if run_id is not None and self.eval_set_path is not None:
+        if run_id is None or self.eval_set_path is None:
+            return
+        if run_id == DOCUMENTS_ONLY:
+            model = self.base_model.text().strip()
+            if model:
+                self.evaluate_documents_requested.emit(model, self.eval_set_path)
+        else:
             self.evaluate_requested.emit(run_id, self.eval_set_path)
 
     def _on_cancel(self) -> None:
@@ -436,10 +509,22 @@ class EvaluationPage(QWidget):
             messages.append(
                 (
                     COLORS["success"],
-                    self.tr("This run is version %1.").replace("%1", details.version_id),
+                    self.tr("This evaluation is version %1.").replace("%1", details.version_id)
+                    if details.documents_only
+                    else self.tr("This run is version %1.").replace("%1", details.version_id),
                 )
             )
-        if details.outdated:
+        if details.outdated and details.knowledge_changed:
+            messages.append(
+                (
+                    COLORS["warning"],
+                    self.tr(
+                        "The documents changed after this evaluation. Evaluate again before "
+                        "creating a version."
+                    ),
+                )
+            )
+        elif details.outdated:
             messages.append(
                 (
                     COLORS["warning"],
@@ -449,6 +534,15 @@ class EvaluationPage(QWidget):
                     )
                     .replace("%1", report.previous_version_id or self.tr("the base model"))
                     .replace("%2", details.latest_version_id or "—"),
+                )
+            )
+        if report.base_model is not None:
+            messages.append(
+                (
+                    COLORS["text_secondary"],
+                    self.tr("Base model %1, no training · answers only from the documents").replace(
+                        "%1", report.base_model.model_id
+                    ),
                 )
             )
         if report.training_overlap:
@@ -562,10 +656,11 @@ class EvaluationPage(QWidget):
         self.reference_title.setVisible(bool(item.reference))
         self.reference.setVisible(bool(item.reference))
         self.reference.setText(item.reference)
+        documents_only = report.base_model is not None
         titles = {
-            "base": self.tr("Base model"),
+            "base": self.tr("Without the documents") if documents_only else self.tr("Base model"),
             "previous": report.previous_version_id or self.tr("Previous version"),
-            "candidate": self.tr("This run"),
+            "candidate": self.tr("With the documents") if documents_only else self.tr("This run"),
         }
         for variant, card in self.answers.items():
             result = item.results.get(variant)
@@ -591,6 +686,8 @@ class EvaluationPage(QWidget):
         regressed = report.summary.regressed
         if details.version_id is not None:
             note = ""
+        elif details.outdated and details.knowledge_changed:
+            note = self.tr("Evaluate again with the current documents.")
         elif details.outdated:
             note = self.tr("Evaluate again to compare with the latest version.")
         elif regressed:
@@ -609,4 +706,6 @@ class EvaluationPage(QWidget):
 
     def reference_name(self, report: EvalReport) -> str:
         """What the run was compared with: a version ID or 'the base model'."""
+        if report.base_model is not None:
+            return self.tr("the base model without the documents")
         return report.previous_version_id or self.tr("the base model")

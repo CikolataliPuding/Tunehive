@@ -418,280 +418,336 @@
 <context>
     <name>EvaluationPage</name>
     <message>
-        <location filename="../evaluation.py" line="93"/>
+        <location filename="../evaluation.py" line="99"/>
         <source>Evaluation</source>
         <translation>Değerlendirme</translation>
     </message>
     <message>
-        <location filename="../evaluation.py" line="94"/>
+        <location filename="../evaluation.py" line="100"/>
         <source>Score a finished run on your own test questions and see what regressed.</source>
         <translation>Biten bir run&apos;ı kendi test sorularınızla puanlayın ve neyin gerilediğini görün.</translation>
     </message>
     <message>
-        <location filename="../evaluation.py" line="100"/>
+        <location filename="../evaluation.py" line="106"/>
         <source>No finished runs yet</source>
         <translation>Henüz biten run yok</translation>
     </message>
     <message>
-        <location filename="../evaluation.py" line="101"/>
-        <source>Train a run first; it can be evaluated once it has finished.</source>
-        <translation>Önce bir run eğitin; bittiğinde değerlendirilebilir.</translation>
-    </message>
-    <message>
-        <location filename="../evaluation.py" line="116"/>
+        <location filename="../evaluation.py" line="125"/>
         <source>No file chosen</source>
         <translation>Dosya seçilmedi</translation>
     </message>
     <message>
-        <location filename="../evaluation.py" line="117"/>
+        <location filename="../evaluation.py" line="126"/>
         <source>Choose file…</source>
         <translation>Dosya seç…</translation>
     </message>
     <message>
-        <location filename="../evaluation.py" line="120"/>
+        <location filename="../evaluation.py" line="131"/>
+        <source>A chat model: Hugging Face ID, for example Qwen/Qwen2.5-1.5B-Instruct</source>
+        <translation>Bir sohbet modeli: Hugging Face kimliği, örneğin Qwen/Qwen2.5-1.5B-Instruct</translation>
+    </message>
+    <message>
+        <location filename="../evaluation.py" line="134"/>
+        <source>A Hugging Face model ID or a model folder on this computer</source>
+        <translation>Bir Hugging Face model kimliği ya da bu bilgisayardaki bir model klasörü</translation>
+    </message>
+    <message>
+        <location filename="../evaluation.py" line="137"/>
         <source>Run</source>
         <translation>Run</translation>
     </message>
     <message>
-        <location filename="../evaluation.py" line="121"/>
+        <location filename="../evaluation.py" line="139"/>
         <source>Eval set</source>
         <translation>Eval seti</translation>
     </message>
     <message>
-        <location filename="../evaluation.py" line="136"/>
-        <location filename="../evaluation.py" line="354"/>
+        <location filename="../evaluation.py" line="155"/>
+        <location filename="../evaluation.py" line="420"/>
         <source>Evaluate</source>
         <translation>Değerlendir</translation>
     </message>
     <message>
-        <location filename="../evaluation.py" line="138"/>
-        <location filename="../evaluation.py" line="375"/>
+        <location filename="../evaluation.py" line="157"/>
+        <location filename="../evaluation.py" line="448"/>
         <source>Cancel</source>
         <translation>İptal</translation>
     </message>
     <message>
-        <location filename="../evaluation.py" line="158"/>
+        <location filename="../evaluation.py" line="177"/>
         <source>Improved</source>
         <translation>İyileşen</translation>
     </message>
     <message>
-        <location filename="../evaluation.py" line="159"/>
+        <location filename="../evaluation.py" line="178"/>
         <source>Regressed</source>
         <translation>Gerileyen</translation>
     </message>
     <message>
-        <location filename="../evaluation.py" line="160"/>
+        <location filename="../evaluation.py" line="179"/>
         <source>Unchanged</source>
         <translation>Değişmeyen</translation>
     </message>
     <message>
-        <location filename="../evaluation.py" line="161"/>
+        <location filename="../evaluation.py" line="180"/>
         <source>Pass rate</source>
         <translation>Geçme oranı</translation>
     </message>
     <message>
-        <location filename="../evaluation.py" line="162"/>
+        <location filename="../evaluation.py" line="181"/>
         <source>Mean score</source>
         <translation>Ortalama puan</translation>
     </message>
     <message>
-        <location filename="../evaluation.py" line="170"/>
+        <location filename="../evaluation.py" line="189"/>
         <source>Questions</source>
         <translation>Sorular</translation>
     </message>
     <message>
-        <location filename="../evaluation.py" line="176"/>
+        <location filename="../evaluation.py" line="195"/>
         <source>ID</source>
         <translation>ID</translation>
     </message>
     <message>
-        <location filename="../evaluation.py" line="177"/>
+        <location filename="../evaluation.py" line="196"/>
         <source>Check</source>
         <translation>Kontrol</translation>
     </message>
     <message>
-        <location filename="../evaluation.py" line="178"/>
+        <location filename="../evaluation.py" line="197"/>
         <source>Question</source>
         <translation>Soru</translation>
     </message>
     <message>
-        <location filename="../evaluation.py" line="179"/>
+        <location filename="../evaluation.py" line="198"/>
         <source>Change</source>
         <translation>Değişim</translation>
     </message>
     <message>
-        <location filename="../evaluation.py" line="180"/>
+        <location filename="../evaluation.py" line="199"/>
         <source>Before</source>
         <translation>Önce</translation>
     </message>
     <message>
-        <location filename="../evaluation.py" line="181"/>
+        <location filename="../evaluation.py" line="200"/>
         <source>After</source>
         <translation>Sonra</translation>
     </message>
     <message>
-        <location filename="../evaluation.py" line="185"/>
+        <location filename="../evaluation.py" line="204"/>
         <source>Select a question to compare the answers</source>
         <translation>Cevapları karşılaştırmak için bir soru seçin</translation>
     </message>
     <message>
-        <location filename="../evaluation.py" line="195"/>
+        <location filename="../evaluation.py" line="214"/>
         <source>Expected answer</source>
         <translation>Beklenen cevap</translation>
     </message>
     <message>
-        <location filename="../evaluation.py" line="248"/>
+        <location filename="../evaluation.py" line="298"/>
         <source>loss %1</source>
         <translation>kayıp %1</translation>
     </message>
     <message>
-        <location filename="../evaluation.py" line="286"/>
+        <location filename="../evaluation.py" line="273"/>
+        <source>No training: a base model with the documents</source>
+        <translation>Eğitimsiz: belgelerle bir temel model</translation>
+    </message>
+    <message>
+        <location filename="../evaluation.py" line="341"/>
         <source>Choose an eval set</source>
         <translation>Bir eval seti seçin</translation>
     </message>
     <message>
-        <location filename="../evaluation.py" line="286"/>
+        <location filename="../evaluation.py" line="341"/>
         <source>JSON Lines (*.jsonl);;All files (*)</source>
         <translation>JSON Lines (*.jsonl);;Tüm dosyalar (*)</translation>
     </message>
     <message>
-        <location filename="../evaluation.py" line="297"/>
+        <location filename="../evaluation.py" line="352"/>
         <source>Checking the eval set…</source>
         <translation>Eval seti kontrol ediliyor…</translation>
     </message>
     <message>
-        <location filename="../evaluation.py" line="315"/>
+        <location filename="../evaluation.py" line="370"/>
         <source>%1 questions · %2</source>
         <translation>%1 soru · %2</translation>
     </message>
     <message>
-        <location filename="../evaluation.py" line="337"/>
+        <location filename="../evaluation.py" line="392"/>
+        <source>No training needed: the base model answers only from the assistant&apos;s documents. Its answers with and without the documents are compared question by question.</source>
+        <translation>Eğitim gerekmez: temel model yalnızca asistanın belgelerinden cevap verir. Belgelerle ve belgeler olmadan verdiği cevaplar soru soru karşılaştırılır.</translation>
+    </message>
+    <message>
+        <location filename="../evaluation.py" line="398"/>
         <source>Answers from the base model, %1 and the selected run are generated and compared question by question.</source>
         <translation>Temel model, %1 ve seçili run&apos;ın cevapları üretilip soru soru karşılaştırılır.</translation>
     </message>
     <message>
-        <location filename="../evaluation.py" line="342"/>
+        <location filename="../evaluation.py" line="403"/>
         <source>There is no version yet, so the selected run is compared with the base model.</source>
         <translation>Henüz versiyon yok, bu yüzden seçili run temel modelle karşılaştırılır.</translation>
     </message>
     <message>
-        <location filename="../evaluation.py" line="352"/>
+        <location filename="../evaluation.py" line="418"/>
         <source>Evaluate again</source>
         <translation>Yeniden değerlendir</translation>
     </message>
     <message>
-        <location filename="../evaluation.py" line="366"/>
+        <location filename="../evaluation.py" line="439"/>
         <source>Cancelling…</source>
         <translation>İptal ediliyor…</translation>
     </message>
     <message>
-        <location filename="../evaluation.py" line="389"/>
+        <location filename="../evaluation.py" line="462"/>
         <source>Generating and scoring answers… %1</source>
         <translation>Cevaplar üretiliyor ve puanlanıyor… %1</translation>
     </message>
     <message>
-        <location filename="../evaluation.py" line="414"/>
+        <location filename="../evaluation.py" line="487"/>
         <source>All (%1)</source>
         <translation>Tümü (%1)</translation>
     </message>
     <message>
-        <location filename="../evaluation.py" line="439"/>
+        <location filename="../evaluation.py" line="512"/>
+        <source>This evaluation is version %1.</source>
+        <translation>Bu değerlendirme, %1 versiyonu.</translation>
+    </message>
+    <message>
+        <location filename="../evaluation.py" line="514"/>
         <source>This run is version %1.</source>
         <translation>Bu run, %1 versiyonu.</translation>
     </message>
     <message>
-        <location filename="../evaluation.py" line="447"/>
+        <location filename="../evaluation.py" line="522"/>
+        <source>The documents changed after this evaluation. Evaluate again before creating a version.</source>
+        <translation>Bu değerlendirmeden sonra belgeler değişti. Versiyon oluşturmadan önce yeniden değerlendirin.</translation>
+    </message>
+    <message>
+        <location filename="../evaluation.py" line="532"/>
         <source>This evaluation was compared with %1, but the latest version is now %2. Evaluate again before creating a version.</source>
         <translation>Bu değerlendirme %1 ile karşılaştırıldı, ama en son versiyon artık %2. Versiyon oluşturmadan önce yeniden değerlendirin.</translation>
     </message>
     <message>
-        <location filename="../evaluation.py" line="450"/>
-        <location filename="../evaluation.py" line="612"/>
+        <location filename="../evaluation.py" line="535"/>
+        <location filename="../evaluation.py" line="711"/>
         <source>the base model</source>
         <translation>temel model</translation>
     </message>
     <message>
-        <location filename="../evaluation.py" line="459"/>
+        <location filename="../evaluation.py" line="543"/>
+        <source>Base model %1, no training · answers only from the documents</source>
+        <translation>Temel model %1, eğitimsiz · yalnızca belgelerden cevap verir</translation>
+    </message>
+    <message>
+        <location filename="../evaluation.py" line="553"/>
         <source>%1 eval questions also appear in the training data, so their scores are too optimistic.</source>
         <translation>%1 eval sorusu eğitim verisinde de geçiyor, bu yüzden puanları fazla iyimser.</translation>
     </message>
     <message>
-        <location filename="../evaluation.py" line="468"/>
+        <location filename="../evaluation.py" line="562"/>
         <source>%1 questions from %2, compared with %3 · evaluated %4 · up to %5 new tokens per answer</source>
         <translation>%2 setinden %1 soru, %3 ile karşılaştırıldı · %4 değerlendirildi · cevap başına en fazla %5 yeni token</translation>
     </message>
     <message>
-        <location filename="../evaluation.py" line="494"/>
+        <location filename="../evaluation.py" line="588"/>
         <source>of pass/fail checks</source>
         <translation>geçti/kaldı kontrollerinde</translation>
     </message>
     <message>
-        <location filename="../evaluation.py" line="548"/>
+        <location filename="../evaluation.py" line="642"/>
         <source>pass</source>
         <translation>geçti</translation>
     </message>
     <message>
-        <location filename="../evaluation.py" line="548"/>
+        <location filename="../evaluation.py" line="642"/>
         <source>fail</source>
         <translation>kaldı</translation>
     </message>
     <message>
-        <location filename="../evaluation.py" line="557"/>
+        <location filename="../evaluation.py" line="651"/>
         <source>Question %1 · %2</source>
         <translation>Soru %1 · %2</translation>
     </message>
     <message>
-        <location filename="../evaluation.py" line="566"/>
+        <location filename="../evaluation.py" line="710"/>
+        <source>the base model without the documents</source>
+        <translation>belgeler olmadan temel model</translation>
+    </message>
+    <message>
+        <location filename="../evaluation.py" line="138"/>
+        <location filename="../evaluation.py" line="661"/>
         <source>Base model</source>
         <translation>Temel model</translation>
     </message>
     <message>
-        <location filename="../evaluation.py" line="567"/>
+        <location filename="../evaluation.py" line="108"/>
+        <source>Train a run first; it can be evaluated once it has finished. Or add documents to the assistant to answer from them without training.</source>
+        <translation>Önce bir run eğitin; bittiğinde değerlendirilebilir. Ya da eğitim olmadan belgelerden cevap vermesi için asistana belge ekleyin.</translation>
+    </message>
+    <message>
+        <location filename="../evaluation.py" line="661"/>
+        <source>Without the documents</source>
+        <translation>Belgeler olmadan</translation>
+    </message>
+    <message>
+        <location filename="../evaluation.py" line="662"/>
         <source>Previous version</source>
         <translation>Önceki versiyon</translation>
     </message>
     <message>
-        <location filename="../evaluation.py" line="568"/>
+        <location filename="../evaluation.py" line="663"/>
         <source>This run</source>
         <translation>Bu run</translation>
     </message>
     <message>
-        <location filename="../evaluation.py" line="577"/>
+        <location filename="../evaluation.py" line="663"/>
+        <source>With the documents</source>
+        <translation>Belgelerle</translation>
+    </message>
+    <message>
+        <location filename="../evaluation.py" line="672"/>
         <source>Score %1</source>
         <translation>Puan %1</translation>
     </message>
     <message>
-        <location filename="../evaluation.py" line="581"/>
+        <location filename="../evaluation.py" line="676"/>
         <source>Passed</source>
         <translation>Geçti</translation>
     </message>
     <message>
-        <location filename="../evaluation.py" line="581"/>
+        <location filename="../evaluation.py" line="676"/>
         <source>Failed</source>
         <translation>Kaldı</translation>
     </message>
     <message>
-        <location filename="../evaluation.py" line="583"/>
+        <location filename="../evaluation.py" line="678"/>
         <source>(empty answer)</source>
         <translation>(boş cevap)</translation>
     </message>
     <message>
-        <location filename="../evaluation.py" line="587"/>
+        <location filename="../evaluation.py" line="682"/>
         <source>Create version %1</source>
         <translation>%1 versiyonunu oluştur</translation>
     </message>
     <message>
-        <location filename="../evaluation.py" line="595"/>
+        <location filename="../evaluation.py" line="690"/>
+        <source>Evaluate again with the current documents.</source>
+        <translation>Güncel belgelerle yeniden değerlendirin.</translation>
+    </message>
+    <message>
+        <location filename="../evaluation.py" line="692"/>
         <source>Evaluate again to compare with the latest version.</source>
         <translation>En son versiyonla karşılaştırmak için yeniden değerlendirin.</translation>
     </message>
     <message>
-        <location filename="../evaluation.py" line="598"/>
+        <location filename="../evaluation.py" line="695"/>
         <source>%1 questions regressed. Check their answers before creating the version.</source>
         <translation>%1 soruda gerileme var. Versiyonu oluşturmadan önce cevaplarına bakın.</translation>
     </message>
     <message>
-        <location filename="../evaluation.py" line="601"/>
+        <location filename="../evaluation.py" line="698"/>
         <source>No regressions compared with %1.</source>
         <translation>%1 ile karşılaştırıldığında gerileme yok.</translation>
     </message>
@@ -751,7 +807,7 @@
     </message>
     <message>
         <location filename="../export.py" line="101"/>
-        <location filename="../export.py" line="370"/>
+        <location filename="../export.py" line="372"/>
         <source>LoRA adapter</source>
         <translation>LoRA adaptörü</translation>
     </message>
@@ -782,7 +838,7 @@
     </message>
     <message>
         <location filename="../export.py" line="167"/>
-        <location filename="../export.py" line="342"/>
+        <location filename="../export.py" line="344"/>
         <source>Cancel</source>
         <translation>İptal</translation>
     </message>
@@ -797,68 +853,68 @@
         <translation>Klasörü aç</translation>
     </message>
     <message>
-        <location filename="../export.py" line="229"/>
-        <location filename="../export.py" line="288"/>
+        <location filename="../export.py" line="230"/>
+        <location filename="../export.py" line="290"/>
         <source>%1 improved, %2 regressed</source>
         <translation>%1 iyileşen, %2 gerileyen</translation>
     </message>
     <message>
-        <location filename="../export.py" line="276"/>
+        <location filename="../export.py" line="277"/>
         <source>License unknown</source>
         <translation>Lisans bilinmiyor</translation>
     </message>
     <message>
-        <location filename="../export.py" line="279"/>
+        <location filename="../export.py" line="281"/>
         <source>%1 rows</source>
         <translation>%1 satır</translation>
     </message>
     <message>
-        <location filename="../export.py" line="283"/>
+        <location filename="../export.py" line="285"/>
         <source>vs previous version</source>
         <translation>önceki versiyona göre</translation>
     </message>
     <message>
-        <location filename="../export.py" line="285"/>
+        <location filename="../export.py" line="287"/>
         <source>vs the base model</source>
         <translation>temel modele göre</translation>
     </message>
     <message>
-        <location filename="../export.py" line="295"/>
+        <location filename="../export.py" line="297"/>
         <source>The base model&apos;s license (%1) also applies to the exported model. Check it before sharing the model.</source>
         <translation>Temel modelin lisansı (%1) dışa aktarılan model için de geçerlidir. Modeli paylaşmadan önce kontrol edin.</translation>
     </message>
     <message>
-        <location filename="../export.py" line="300"/>
+        <location filename="../export.py" line="302"/>
         <source>The base model&apos;s license is unknown. Check it before sharing the model.</source>
         <translation>Temel modelin lisansı bilinmiyor. Modeli paylaşmadan önce kontrol edin.</translation>
     </message>
     <message>
-        <location filename="../export.py" line="311"/>
+        <location filename="../export.py" line="313"/>
         <source>Choose where to save exports</source>
         <translation>Dışa aktarımların kaydedileceği yeri seçin</translation>
     </message>
     <message>
-        <location filename="../export.py" line="334"/>
+        <location filename="../export.py" line="336"/>
         <source>Cancelling…</source>
         <translation>İptal ediliyor…</translation>
     </message>
     <message>
-        <location filename="../export.py" line="357"/>
+        <location filename="../export.py" line="359"/>
         <source>Merging the model… %1</source>
         <translation>Model birleştiriliyor… %1</translation>
     </message>
     <message>
-        <location filename="../export.py" line="359"/>
+        <location filename="../export.py" line="361"/>
         <source>Copying the adapter… %1</source>
         <translation>Adaptör kopyalanıyor… %1</translation>
     </message>
     <message>
-        <location filename="../export.py" line="370"/>
+        <location filename="../export.py" line="372"/>
         <source>merged model</source>
         <translation>birleştirilmiş model</translation>
     </message>
     <message>
-        <location filename="../export.py" line="374"/>
+        <location filename="../export.py" line="376"/>
         <source>%1 of %2 · %3 files · %4</source>
         <translation>%2 · %1 · %3 dosya · %4</translation>
     </message>
@@ -1162,230 +1218,239 @@
 <context>
     <name>MainWindow</name>
     <message>
-        <location filename="../main_window.py" line="316"/>
+        <location filename="../main_window.py" line="324"/>
         <source>That project name can&apos;t be used.</source>
         <translation>Bu proje adı kullanılamaz.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="363"/>
+        <location filename="../main_window.py" line="371"/>
         <source>Create your first assistant</source>
         <translation>İlk asistanınızı oluşturun</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="365"/>
+        <location filename="../main_window.py" line="373"/>
         <source>An assistant groups the runs and versions for one job.</source>
         <translation>Bir asistan, tek bir iş için yapılan çalışmaları ve sürümleri bir arada tutar.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="476"/>
+        <location filename="../main_window.py" line="484"/>
         <source>Create an assistant first.</source>
         <translation>Önce bir asistan oluşturun.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="517"/>
+        <location filename="../main_window.py" line="525"/>
         <source>estimated</source>
         <translation>tahmini</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="533"/>
+        <location filename="../main_window.py" line="541"/>
         <source>Opening the dataset…</source>
         <translation>Veri seti açılıyor…</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="548"/>
+        <location filename="../main_window.py" line="556"/>
         <source>Leave without saving?</source>
         <translation>Kaydetmeden çıkılsın mı?</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="549"/>
+        <location filename="../main_window.py" line="557"/>
         <source>Your changes to the dataset are not saved. The original file is unchanged.</source>
         <translation>Veri setindeki değişiklikleriniz kaydedilmedi. Orijinal dosya değişmedi.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="564"/>
+        <location filename="../main_window.py" line="572"/>
         <source>Saved %1 rows to %2. Training will use the fixed file.</source>
         <translation>%1 satır %2 dosyasına kaydedildi. Eğitim düzeltilmiş dosyayı kullanacak.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="593"/>
+        <location filename="../main_window.py" line="601"/>
         <source>Rated 👎 in Chat by %1 (%2).</source>
         <translation>Chat&apos;te %1 tarafından 👎 verildi (%2).</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="598"/>
+        <location filename="../main_window.py" line="606"/>
         <source>Comment: %1</source>
         <translation>Yorum: %1</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="605"/>
+        <location filename="../main_window.py" line="613"/>
         <source>%1 answers rated 👎 were added as rows to fix.</source>
         <translation>👎 alan %1 cevap düzeltilecek satır olarak eklendi.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="609"/>
+        <location filename="../main_window.py" line="617"/>
         <source>No new answers rated 👎 for this assistant.</source>
         <translation>Bu asistan için 👎 alan yeni bir cevap yok.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="644"/>
+        <location filename="../main_window.py" line="652"/>
         <source>Reading the documents…</source>
         <translation>Belgeler okunuyor…</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="673"/>
+        <location filename="../main_window.py" line="681"/>
         <source>Remove %1?</source>
         <translation>%1 kaldırılsın mı?</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="675"/>
+        <location filename="../main_window.py" line="683"/>
         <source>The assistant will no longer answer from this document. Versions made before keep their own copy of the index.</source>
         <translation>Asistan artık bu belgeden cevap vermeyecek. Daha önce oluşturulan versiyonlar dizinin kendi kopyalarını korur.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="691"/>
+        <location filename="../main_window.py" line="699"/>
         <source>Loading the embedding model (downloaded once, about 470 MB)…</source>
         <translation>Gömme modeli yükleniyor (bir kez indirilir, yaklaşık 470 MB)…</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="693"/>
+        <location filename="../main_window.py" line="701"/>
         <source>I couldn&apos;t find the answer to this in the documents.</source>
         <translation>Bu sorunun cevabını belgelerde bulamadım.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="724"/>
+        <location filename="../main_window.py" line="732"/>
         <source>Indexed %1 documents, %2 passages.</source>
         <translation>%1 belge, %2 bölüm dizinlendi.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="774"/>
+        <location filename="../main_window.py" line="782"/>
         <source>Searching…</source>
         <translation>Aranıyor…</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="819"/>
+        <location filename="../main_window.py" line="827"/>
         <source>Publish %1?</source>
         <translation>%1 yayınlansın mı?</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="821"/>
+        <location filename="../main_window.py" line="829"/>
         <source>The team will use %1 from now on. The version published now is retired and can be published again later.</source>
         <translation>Takım bundan sonra %1 kullanacak. Şu an yayında olan versiyon emekliye ayrılır ve daha sonra yeniden yayınlanabilir.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="844"/>
+        <location filename="../main_window.py" line="852"/>
         <source>%1 was sent to the team server.</source>
         <translation>%1 takım sunucusuna gönderildi.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="845"/>
+        <location filename="../main_window.py" line="853"/>
         <source>%1 is approved.</source>
         <translation>%1 onaylandı.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="846"/>
+        <location filename="../main_window.py" line="854"/>
         <source>%1 is rejected.</source>
         <translation>%1 reddedildi.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="847"/>
+        <location filename="../main_window.py" line="855"/>
         <source>%1 is published.</source>
         <translation>%1 yayınlandı.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="848"/>
+        <location filename="../main_window.py" line="856"/>
         <source>%1 is published again.</source>
         <translation>%1 yeniden yayınlandı.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="884"/>
+        <location filename="../main_window.py" line="892"/>
         <source>Sending the run to the training server…</source>
         <translation>Run eğitim sunucusuna gönderiliyor…</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="893"/>
+        <location filename="../main_window.py" line="901"/>
         <source>The run is queued on the training server.</source>
         <translation>Run eğitim sunucusunda sıraya alındı.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1000"/>
+        <location filename="../main_window.py" line="1008"/>
         <source>Run %1 finished on the training server; its result is here.</source>
         <translation>%1 run&apos;ı eğitim sunucusunda bitti; sonucu bu bilgisayarda.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1016"/>
+        <location filename="../main_window.py" line="1024"/>
         <source>a server</source>
         <translation>bir sunucu</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1018"/>
+        <location filename="../main_window.py" line="1026"/>
         <source>Queued on the training server; it starts when a server is free.</source>
         <translation>Eğitim sunucusunda sırada; bir sunucu boşalınca başlayacak.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1020"/>
-        <location filename="../main_window.py" line="1193"/>
+        <location filename="../main_window.py" line="1028"/>
+        <location filename="../main_window.py" line="1201"/>
         <source>Finished on %1. Downloading the result…</source>
         <translation>%1 üzerinde bitti. Sonuç indiriliyor…</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1022"/>
-        <location filename="../main_window.py" line="1195"/>
+        <location filename="../main_window.py" line="1030"/>
+        <location filename="../main_window.py" line="1203"/>
         <source>Cancelling on %1…</source>
         <translation>%1 üzerinde iptal ediliyor…</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1023"/>
+        <location filename="../main_window.py" line="1031"/>
         <source>Training on %1. Studio can be closed; the run continues.</source>
         <translation>%1 üzerinde eğitiliyor. Studio kapatılabilir; run devam eder.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1082"/>
+        <location filename="../main_window.py" line="1090"/>
         <source>Sending the run to %1…</source>
         <translation>Çalıştırma %1 sunucusuna gönderiliyor…</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1090"/>
+        <location filename="../main_window.py" line="1098"/>
         <source>The run is training on %1.</source>
         <translation>Çalıştırma %1 üzerinde eğitiliyor.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1170"/>
+        <location filename="../main_window.py" line="1178"/>
         <source>Run %1 finished on %2; its result is here.</source>
         <translation>%1 çalıştırması %2 üzerinde bitti; sonucu burada.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1190"/>
+        <location filename="../main_window.py" line="1198"/>
         <source>Can&apos;t reach %1 right now; trying again. The run continues on the server.</source>
         <translation>%1 şu anda erişilemiyor; yeniden deneniyor. Çalıştırma sunucuda sürüyor.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1196"/>
+        <location filename="../main_window.py" line="1204"/>
         <source>Training on %1 over SSH. Studio can be closed; the run continues.</source>
         <translation>SSH ile %1 üzerinde eğitiliyor. Studio kapatılabilir; çalıştırma sürer.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1245"/>
-        <location filename="../main_window.py" line="1280"/>
+        <location filename="../main_window.py" line="1253"/>
+        <location filename="../main_window.py" line="1288"/>
         <source>peak during training</source>
         <translation>eğitim sırasındaki en yüksek</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1349"/>
+        <location filename="../main_window.py" line="1373"/>
         <source>Evaluation failed: %1</source>
         <translation>Değerlendirme başarısız: %1</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1352"/>
+        <location filename="../main_window.py" line="1376"/>
         <source>Evaluation was cancelled.</source>
         <translation>Değerlendirme iptal edildi.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1354"/>
+        <location filename="../main_window.py" line="1378"/>
         <source>Evaluation finished.</source>
         <translation>Değerlendirme bitti.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1369"/>
+        <location filename="../main_window.py" line="1396"/>
+        <source>Create %1 without training? The base model %2 will answer only from the assistant&apos;s documents. A version can&apos;t be changed or deleted later.
+
+Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
+        <translation>%1 eğitim olmadan oluşturulsun mu? %2 temel modeli yalnızca asistanın belgelerinden cevap verecek. Versiyonlar sonradan değiştirilemez ve silinemez.
+
+%3 ile karşılaştırma: %4 iyileşen, %5 gerileyen, %6 değişmeyen.</translation>
+    </message>
+    <message>
+        <location filename="../main_window.py" line="1403"/>
         <source>Create %1 from run %2? A version can&apos;t be changed or deleted later.
 
 Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
@@ -1394,87 +1459,87 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
 %3 ile karşılaştırma: %4 iyileşen, %5 gerileyen, %6 değişmeyen.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1381"/>
+        <location filename="../main_window.py" line="1416"/>
         <source>Create version</source>
         <translation>Versiyon oluştur</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1392"/>
+        <location filename="../main_window.py" line="1431"/>
         <source>Version %1 created.</source>
         <translation>%1 versiyonu oluşturuldu.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1445"/>
+        <location filename="../main_window.py" line="1484"/>
         <source>Export failed: %1</source>
         <translation>Dışa aktarma başarısız: %1</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1448"/>
+        <location filename="../main_window.py" line="1487"/>
         <source>Export was cancelled.</source>
         <translation>Dışa aktarma iptal edildi.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1450"/>
+        <location filename="../main_window.py" line="1489"/>
         <source>Export finished.</source>
         <translation>Dışa aktarma bitti.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1469"/>
+        <location filename="../main_window.py" line="1508"/>
         <source>A training run is in progress. Wait for it to finish first.</source>
         <translation>Bir eğitim sürüyor. Önce bitmesini bekleyin.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1471"/>
+        <location filename="../main_window.py" line="1510"/>
         <source>An evaluation is running. Wait for it to finish first.</source>
         <translation>Bir değerlendirme sürüyor. Önce bitmesini bekleyin.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1473"/>
+        <location filename="../main_window.py" line="1512"/>
         <source>An export is running. Wait for it to finish first.</source>
         <translation>Bir dışa aktarma sürüyor. Önce bitmesini bekleyin.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1486"/>
+        <location filename="../main_window.py" line="1525"/>
         <source>The light theme is used from the next start of Studio.</source>
         <translation>Açık tema, Studio bir sonraki açılışında kullanılacak.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1488"/>
+        <location filename="../main_window.py" line="1527"/>
         <source>The dark theme is used from the next start of Studio.</source>
         <translation>Koyu tema, Studio bir sonraki açılışında kullanılacak.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1544"/>
+        <location filename="../main_window.py" line="1583"/>
         <source>That name can&apos;t be used. Avoid slashes and leading dots.</source>
         <translation>Bu ad kullanılamaz. Eğik çizgi ve baştaki noktadan kaçının.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1554"/>
+        <location filename="../main_window.py" line="1593"/>
         <source>Training is running</source>
         <translation>Eğitim devam ediyor</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1556"/>
+        <location filename="../main_window.py" line="1595"/>
         <source>Training stops when Studio closes. Cancel the run and quit? The run is kept as cancelled.</source>
         <translation>Studio kapanınca eğitim durur. Çalışma iptal edilip çıkılsın mı? Çalışma, iptal edildi olarak saklanır.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1560"/>
+        <location filename="../main_window.py" line="1599"/>
         <source>Evaluation is running</source>
         <translation>Değerlendirme sürüyor</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1561"/>
+        <location filename="../main_window.py" line="1600"/>
         <source>Evaluation stops when Studio closes. Cancel it and quit?</source>
         <translation>Studio kapanınca değerlendirme durur. İptal edip çıkılsın mı?</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1563"/>
+        <location filename="../main_window.py" line="1602"/>
         <source>Export is running</source>
         <translation>Dışa aktarma sürüyor</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1565"/>
+        <location filename="../main_window.py" line="1604"/>
         <source>The export stops when Studio closes and its folder is removed. Cancel it and quit?</source>
         <translation>Studio kapanınca dışa aktarma durur ve klasörü silinir. İptal edip çıkılsın mı?</translation>
     </message>
@@ -1613,42 +1678,42 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
 <context>
     <name>NewAssistantDialog</name>
     <message>
-        <location filename="../pages.py" line="357"/>
+        <location filename="../pages.py" line="363"/>
         <source>New assistant</source>
         <translation>Yeni asistan</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="361"/>
+        <location filename="../pages.py" line="367"/>
         <source>Name</source>
         <translation>Ad</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="363"/>
+        <location filename="../pages.py" line="369"/>
         <source>Maintenance manual assistant</source>
         <translation>Bakım el kitabı asistanı</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="365"/>
+        <location filename="../pages.py" line="371"/>
         <source>Description (optional)</source>
         <translation>Açıklama (isteğe bağlı)</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="368"/>
+        <location filename="../pages.py" line="374"/>
         <source>Answers technicians&apos; questions about compressor maintenance.</source>
         <translation>Teknisyenlerin kompresör bakımıyla ilgili sorularını yanıtlar.</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="378"/>
+        <location filename="../pages.py" line="384"/>
         <source>Cancel</source>
         <translation>İptal</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="379"/>
+        <location filename="../pages.py" line="385"/>
         <source>Create assistant</source>
         <translation>Asistan oluştur</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="393"/>
+        <location filename="../pages.py" line="399"/>
         <source>Enter a name for the assistant.</source>
         <translation>Asistan için bir ad girin.</translation>
     </message>
@@ -1667,13 +1732,13 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
     </message>
     <message>
         <location filename="../pages.py" line="206"/>
-        <location filename="../pages.py" line="248"/>
+        <location filename="../pages.py" line="251"/>
         <source>Base model</source>
         <translation>Temel model</translation>
     </message>
     <message>
         <location filename="../pages.py" line="207"/>
-        <location filename="../pages.py" line="241"/>
+        <location filename="../pages.py" line="244"/>
         <source>Runs</source>
         <translation>Çalışmalar</translation>
     </message>
@@ -1694,7 +1759,7 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
     </message>
     <message>
         <location filename="../pages.py" line="218"/>
-        <location filename="../pages.py" line="244"/>
+        <location filename="../pages.py" line="247"/>
         <source>Run</source>
         <translation>Çalışma</translation>
     </message>
@@ -1729,87 +1794,93 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
         <translation>Henüz sürüm yok</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="229"/>
-        <source>Train a run, evaluate it, then turn it into a version.</source>
-        <translation>Bir çalışma eğitin, değerlendirin, sonra onu bir sürüme dönüştürün.</translation>
+        <location filename="../pages.py" line="230"/>
+        <source>Train a run and evaluate it, or evaluate a base model with the assistant&apos;s documents. Then turn the evaluation into a version.</source>
+        <translation>Bir run eğitip değerlendirin ya da bir temel modeli asistanın belgeleriyle değerlendirin. Sonra değerlendirmeyi bir versiyona dönüştürün.</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="231"/>
+        <location filename="../pages.py" line="234"/>
         <source>Double-click a version to see its evaluation</source>
         <translation>Değerlendirmesini görmek için bir versiyona çift tıklayın</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="245"/>
+        <location filename="../pages.py" line="248"/>
         <source>Started</source>
         <translation>Başlangıç</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="246"/>
+        <location filename="../pages.py" line="249"/>
         <source>Status</source>
         <translation>Durum</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="247"/>
+        <location filename="../pages.py" line="250"/>
         <source>Method</source>
         <translation>Yöntem</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="249"/>
+        <location filename="../pages.py" line="252"/>
         <source>Steps</source>
         <translation>Adımlar</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="250"/>
+        <location filename="../pages.py" line="253"/>
         <source>Final loss</source>
         <translation>Son kayıp</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="255"/>
+        <location filename="../pages.py" line="258"/>
         <source>Start your first run</source>
         <translation>İlk çalışmanızı başlatın</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="256"/>
+        <location filename="../pages.py" line="259"/>
         <source>Pick a dataset and a base model to fine-tune this assistant.</source>
         <translation>Bu asistanı ince ayarlamak için bir veri seti ve bir temel model seçin.</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="258"/>
+        <location filename="../pages.py" line="261"/>
         <source>Double-click a run to open it</source>
         <translation>Açmak için bir çalışmaya çift tıklayın</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="273"/>
+        <location filename="../pages.py" line="276"/>
         <source>Created %1</source>
         <translation>%1 oluşturuldu</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="280"/>
+        <location filename="../pages.py" line="283"/>
         <source>val loss %1</source>
         <translation>doğrulama kaybı %1</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="282"/>
+        <location filename="../pages.py" line="285"/>
         <source>no validation</source>
         <translation>doğrulama yok</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="287"/>
+        <location filename="../pages.py" line="290"/>
+        <location filename="../pages.py" line="315"/>
+        <source>Documents only</source>
+        <translation>Yalnızca belgeler</translation>
+    </message>
+    <message>
+        <location filename="../pages.py" line="293"/>
         <source>None yet</source>
         <translation>Henüz yok</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="293"/>
+        <location filename="../pages.py" line="299"/>
         <source>%1 finished</source>
         <translation>%1 tamamlandı</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="302"/>
+        <location filename="../pages.py" line="308"/>
         <source>previous version</source>
         <translation>önceki sürüm</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="304"/>
+        <location filename="../pages.py" line="310"/>
         <source>base model</source>
         <translation>temel model</translation>
     </message>
@@ -2810,81 +2881,101 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
     </message>
     <message>
         <location filename="../core_messages.py" line="241"/>
-        <source>The assistant&apos;s documents changed after this run was evaluated. Evaluate it again so the version is tested with the documents it will use.</source>
-        <translation>Asistanın belgeleri bu run değerlendirildikten sonra değişti. Versiyonun kullanacağı belgelerle test edilmesi için yeniden değerlendirin.</translation>
+        <source>The assistant&apos;s documents changed after the evaluation. Evaluate again so the version is tested with the documents it will use.</source>
+        <translation>Asistanın belgeleri değerlendirmeden sonra değişti. Sürümün kullanacağı belgelerle sınanması için yeniden değerlendirin.</translation>
     </message>
     <message>
         <location filename="../core_messages.py" line="245"/>
+        <source>Version {version_id} answers from the assistant&apos;s documents with the base model; it has no trained adapter.</source>
+        <translation>{version_id} sürümü asistanın belgelerinden temel modelle cevap verir; eğitilmiş bir adaptörü yoktur.</translation>
+    </message>
+    <message>
+        <location filename="../core_messages.py" line="249"/>
+        <source>Evaluate the base model with the assistant&apos;s documents before creating a documents-only version.</source>
+        <translation>Yalnızca belgelerle bir sürüm oluşturmadan önce temel modeli asistanın belgeleriyle değerlendirin.</translation>
+    </message>
+    <message>
+        <location filename="../core_messages.py" line="253"/>
+        <source>This evaluation is already version {version_id}. Evaluate again to make a new version.</source>
+        <translation>Bu değerlendirme zaten {version_id} sürümü. Yeni bir sürüm için yeniden değerlendirin.</translation>
+    </message>
+    <message>
+        <location filename="../core_messages.py" line="257"/>
+        <source>This model has no chat template. Answering from documents without training needs a chat (instruct) model.</source>
+        <translation>Bu modelin sohbet şablonu yok. Eğitim olmadan belgelerden cevap vermek için bir sohbet (instruct) modeli gerekir.</translation>
+    </message>
+    <message>
+        <location filename="../core_messages.py" line="261"/>
         <source>The base model could not be found.</source>
         <translation>Temel model bulunamadı.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="246"/>
+        <location filename="../core_messages.py" line="262"/>
         <source>This model has no safetensors weights. Tunehive does not load pickle-based weight files, because they can run code.</source>
         <translation>Bu modelin safetensors ağırlıkları yok. Tunehive, kod çalıştırabildikleri için pickle tabanlı ağırlık dosyalarını yüklemez.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="250"/>
+        <location filename="../core_messages.py" line="266"/>
         <source>The size of this model could not be read, so its memory use cannot be estimated.</source>
         <translation>Bu modelin boyutu okunamadı, bu yüzden bellek kullanımı tahmin edilemiyor.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="254"/>
+        <location filename="../core_messages.py" line="270"/>
         <source>No Tunehive project found here. Run &apos;tunehive init&apos; first.</source>
         <translation>Burada bir Tunehive projesi bulunamadı. Önce &apos;tunehive init&apos; çalıştırın.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="255"/>
+        <location filename="../core_messages.py" line="271"/>
         <source>There is already a Tunehive project in this folder.</source>
         <translation>Bu klasörde zaten bir Tunehive projesi var.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="256"/>
+        <location filename="../core_messages.py" line="272"/>
         <source>There is no assistant &apos;{assistant_id}&apos; in this project.</source>
         <translation>Bu projede &apos;{assistant_id}&apos; adlı bir asistan yok.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="257"/>
+        <location filename="../core_messages.py" line="273"/>
         <source>An assistant with the ID &apos;{assistant_id}&apos; already exists.</source>
         <translation>&apos;{assistant_id}&apos; kimlikli bir asistan zaten var.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="258"/>
+        <location filename="../core_messages.py" line="274"/>
         <source>&apos;{field}&apos; is set by the project. Remove it from the recipe.</source>
         <translation>&apos;{field}&apos; alanını proje belirler. Tariften çıkarın.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="259"/>
+        <location filename="../core_messages.py" line="275"/>
         <source>The recipe is for a different assistant than &apos;{assistant_id}&apos;. Remove its &apos;assistant_id&apos; or use the matching assistant.</source>
         <translation>Bu tarif &apos;{assistant_id}&apos; dışında bir asistan için. &apos;assistant_id&apos; alanını çıkarın ya da eşleşen asistanı kullanın.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="263"/>
+        <location filename="../core_messages.py" line="279"/>
         <source>A run with the ID &apos;{run_id}&apos; already exists.</source>
         <translation>&apos;{run_id}&apos; kimlikli bir çalışma zaten var.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="264"/>
+        <location filename="../core_messages.py" line="280"/>
         <source>QLoRA needs an NVIDIA GPU with CUDA.</source>
         <translation>QLoRA, CUDA destekli bir NVIDIA GPU gerektirir.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="265"/>
+        <location filename="../core_messages.py" line="281"/>
         <source>The selected device &apos;{device}&apos; is not available.</source>
         <translation>Seçilen &apos;{device}&apos; cihazı kullanılamıyor.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="266"/>
+        <location filename="../core_messages.py" line="282"/>
         <source>The device ran out of memory. Try a smaller batch size, a shorter maximum length or QLoRA.</source>
         <translation>Cihazın belleği yetmedi. Daha küçük bir batch boyutu, daha kısa bir maksimum uzunluk ya da QLoRA deneyin.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="270"/>
+        <location filename="../core_messages.py" line="286"/>
         <source>The training process stopped unexpectedly.</source>
         <translation>Eğitim işlemi beklenmedik şekilde durdu.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="271"/>
+        <location filename="../core_messages.py" line="287"/>
         <source>Training failed because of an unexpected error. See the log file for details.</source>
         <translation>Eğitim beklenmeyen bir hata nedeniyle başarısız oldu. Ayrıntılar için günlük dosyasına bakın.</translation>
     </message>

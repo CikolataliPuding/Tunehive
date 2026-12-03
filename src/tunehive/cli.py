@@ -21,8 +21,14 @@
     tunehive runs ASSISTANT                    list an assistant's runs
     tunehive evaluate ASSISTANT --run RUN --eval-set FILE
                                                score a run against your eval set
+    tunehive evaluate ASSISTANT --documents-only --base MODEL --eval-set FILE
+                                               score a base model answering from documents
     tunehive version create ASSISTANT --run RUN
                                                turn an evaluated run into a version
+    tunehive version create ASSISTANT --documents-only [--base MODEL --eval-set FILE]
+                                               a version without training: the base model
+                                               answers only from the documents (evaluates
+                                               first if --base and --eval-set are given)
     tunehive versions ASSISTANT                list an assistant's versions
     tunehive version submit ASSISTANT --version V
                                                send a version to the team's registry
@@ -85,6 +91,7 @@ from tunehive.protocol.events import (
 LOG_FILE = "train.log"
 if TYPE_CHECKING:
     from tunehive.core.knowledge.base import KnowledgeBase
+    from tunehive.core.models.sources import ModelRef
     from tunehive.core.ssh.client import ServerCheck, SshServer
     from tunehive.core.sync.client import HubClient
 
@@ -238,21 +245,39 @@ def _parser() -> argparse.ArgumentParser:
     runs.add_argument("assistant_id")
     project_option(runs)
 
-    evaluate = add("evaluate", _evaluate, "score a finished run against an eval set")
+    def evaluation_options(sub: Any, eval_set_required: bool) -> None:
+        sub.add_argument(
+            "--documents-only",
+            action="store_true",
+            help="a base model without training, answering only from the documents",
+        )
+        sub.add_argument("--base", default=None, help="base model: Hugging Face ID or a folder")
+        sub.add_argument("--revision", default=None, help="the base model's commit or tag")
+        sub.add_argument("--device", choices=("auto", "cuda", "mps", "cpu"), default="auto")
+        sub.add_argument(
+            "--eval-set", dest="eval_set", type=Path, required=eval_set_required, default=None
+        )
+        sub.add_argument("--max-new-tokens", type=int, default=256)
+        sub.add_argument("--batch-size", type=int, default=8)
+        sub.add_argument("--show", type=int, default=5, help="questions to show per change")
+
+    evaluate = add(
+        "evaluate", _evaluate, "score a run (or a base model with documents) on an eval set"
+    )
     evaluate.add_argument("assistant_id")
-    evaluate.add_argument("--run", dest="run_id", required=True)
-    evaluate.add_argument("--eval-set", dest="eval_set", type=Path, required=True)
-    evaluate.add_argument("--max-new-tokens", type=int, default=256)
-    evaluate.add_argument("--batch-size", type=int, default=8)
-    evaluate.add_argument("--show", type=int, default=5, help="questions to show per change")
+    evaluate.add_argument("--run", dest="run_id", default=None)
+    evaluation_options(evaluate, eval_set_required=True)
     project_option(evaluate)
 
     version = commands.add_parser("version", help="manage versions")
     version_commands = version.add_subparsers(dest="version_command", required=True)
-    vcreate = version_commands.add_parser("create", help="create a version from a run")
+    vcreate = version_commands.add_parser(
+        "create", help="create a version from a run, or from the documents only"
+    )
     vcreate.set_defaults(handler=_version_create)
     vcreate.add_argument("assistant_id")
-    vcreate.add_argument("--run", dest="run_id", required=True)
+    vcreate.add_argument("--run", dest="run_id", default=None)
+    evaluation_options(vcreate, eval_set_required=False)
     project_option(vcreate)
     vsubmit = version_commands.add_parser("submit", help="send a version to the team registry")
     vsubmit.set_defaults(handler=_version_submit)
@@ -1151,8 +1176,9 @@ def _registry_show(args: argparse.Namespace) -> int:
             mark = "*" if v.version_id == assistant.published_version_id else " "
             review = f", reviewed by {v.reviewed_by}" if v.reviewed_by else ""
             own = " (self-approved)" if v.self_approved else ""
+            kind = "documents only, " if v.kind == "documents" else ""
             print(
-                f" {mark} {v.version_id:<5} {v.state:<11} {v.improved} improved, "
+                f" {mark} {v.version_id:<5} {v.state:<11} {kind}{v.improved} improved, "
                 f"{v.regressed} regressed, submitted by {v.submitted_by}{review}{own}"
             )
     return 0
@@ -1230,51 +1256,103 @@ class LogWriter:
 
 
 def _evaluate(args: argparse.Namespace) -> int:
+    if _evaluation_subject(args) is None:
+        return EXIT_BAD_INPUT
+    project = Project.open(args.project)
+    project.get_assistant(args.assistant_id)
+    if not _run_evaluation(project, args):
+        return EXIT_ERROR
+    if args.documents_only:
+        print(
+            f"Create a version with: tunehive version create {args.assistant_id} --documents-only"
+        )
+    else:
+        print(
+            f"Create a version with: tunehive version create {args.assistant_id} "
+            f"--run {args.run_id}"
+        )
+    return 0
+
+
+def _evaluation_subject(args: argparse.Namespace) -> str | None:
+    """'run' or 'documents', or None (after printing why) if the options don't fit."""
+    if args.documents_only:
+        if args.run_id is not None:
+            print("Use either --run or --documents-only, not both.", file=sys.stderr)
+            return None
+        if args.eval_set is not None and args.base is None:
+            print("--documents-only with --eval-set needs --base MODEL.", file=sys.stderr)
+            return None
+        return "documents"
+    if args.run_id is None:
+        print("Give --run RUN, or --documents-only --base MODEL.", file=sys.stderr)
+        return None
+    if args.base is not None:
+        print("--base is only for --documents-only; a run has its own.", file=sys.stderr)
+        return None
+    return "run"
+
+
+def _model_ref(value: str, revision: str | None) -> "ModelRef":
+    from tunehive.core.models.sources import ModelRef
+
+    path = Path(value)
+    if path.is_dir():
+        return ModelRef(source="local", ref=str(path.resolve()), revision=revision)
+    return ModelRef(source="hf", ref=value, revision=revision)
+
+
+def _run_evaluation(project: Project, args: argparse.Namespace) -> bool:
+    """Evaluate in a subprocess and print the summary; False if it didn't finish."""
     from tunehive.core.evaluation.evalset import load_eval_set
     from tunehive.core.evaluation.generation import GenerationSettings
     from tunehive.core.evaluation.process import LOG_FILE as EVAL_LOG
     from tunehive.core.evaluation.process import EvaluationJob, EvaluationProcess
-    from tunehive.core.evaluation.run import read_report
+    from tunehive.core.evaluation.run import REPORT_FILE, read_report
 
-    project = Project.open(args.project)
-    project.get_assistant(args.assistant_id)
     identity = load_or_create_identity()
     eval_set = load_eval_set(args.eval_set)  # fail fast on a bad eval set
-    run_dir = project.runs_dir(args.assistant_id) / args.run_id
+    documents_only = bool(args.documents_only)
     job = EvaluationJob(
         project_root=project.root,
         assistant_id=args.assistant_id,
-        run_id=args.run_id,
+        run_id=None if documents_only else args.run_id,
+        base_model=_model_ref(args.base, args.revision) if documents_only else None,
+        device=args.device,
         eval_set_path=args.eval_set.resolve(),
         actor=identity.user_id,
         settings=GenerationSettings(max_new_tokens=args.max_new_tokens, batch_size=args.batch_size),
     )
-    print(f"Evaluating run {args.run_id} on {len(eval_set.items)} questions...", flush=True)
+    subject = f"{args.base} with the documents" if documents_only else f"run {args.run_id}"
+    print(f"Evaluating {subject} on {len(eval_set.items)} questions...", flush=True)
+    folder = job.folder(project)
+    folder.mkdir(parents=True, exist_ok=True)
     with (
         project.event_log() as log,
-        (run_dir / EVAL_LOG).open("a", encoding="utf-8") as log_file,
+        (folder / EVAL_LOG).open("a", encoding="utf-8") as log_file,
     ):
         process = EvaluationProcess(job, _print_and_store(log), LogWriter(log_file))
         process.start()
         result = _wait_with_cancel(process)
     if result.status == "cancelled":
         print("Evaluation cancelled.")
-        return EXIT_ERROR
+        return False
     if result.status == "failed":
         print(render_message(result.error_code or "job.process_crashed"), file=sys.stderr)
-        print(f"Details: {run_dir / EVAL_LOG}", file=sys.stderr)
-        return EXIT_ERROR
-    report = read_report(run_dir)
+        print(f"Details: {folder / EVAL_LOG}", file=sys.stderr)
+        return False
+    report = read_report(folder)
     assert report is not None
 
     summary = report.summary
     print()
+    names = {"base": "no documents", "candidate": "documents"} if documents_only else {}
     for variant, values in summary.variants.items():
         parts = []
         if values.pass_rate is not None:
             parts.append(f"pass rate {values.pass_rate:.0%}")
         parts += [f"{check} {score:.3f}" for check, score in values.mean_scores.items()]
-        print(f"  {variant:<10} " + ", ".join(parts))
+        print(f"  {names.get(variant, variant):<12} " + ", ".join(parts))
     for change in ("regressed", "improved"):
         changed = [item for item in report.items if item.change == change]
         for item in changed[: args.show]:
@@ -1284,23 +1362,41 @@ def _evaluate(args: argparse.Namespace) -> int:
             f"Warning: {report.training_overlap} eval questions also appear in the training "
             "data, so their scores are too optimistic."
         )
-    print(f"Report: {project.runs_dir(args.assistant_id) / args.run_id / 'eval_report.json'}")
-    print(f"Create a version with: tunehive version create {args.assistant_id} --run {args.run_id}")
-    return 0
+    print(f"Report: {folder / REPORT_FILE}")
+    return True
 
 
 def _version_create(args: argparse.Namespace) -> int:
-    from tunehive.core.assistants.versions import create_version
+    from tunehive.core.assistants.versions import create_documents_version, create_version
 
+    subject = _evaluation_subject(args)
+    if subject is None:
+        return EXIT_BAD_INPUT
     project = Project.open(args.project)
+    project.get_assistant(args.assistant_id)
+    if subject == "run" and args.eval_set is not None:
+        print("Evaluate a run with 'tunehive evaluate' first.", file=sys.stderr)
+        return EXIT_BAD_INPUT
+    if subject == "documents" and args.eval_set is not None and not _run_evaluation(project, args):
+        return EXIT_ERROR
     identity = load_or_create_identity()
     with project.event_log() as log:
-        create_version(
-            project,
-            args.assistant_id,
-            args.run_id,
-            actor=identity.user_id,
-            sink=_print_and_store(log),
+        if subject == "documents":
+            version = create_documents_version(
+                project, args.assistant_id, actor=identity.user_id, sink=_print_and_store(log)
+            )
+        else:
+            version = create_version(
+                project,
+                args.assistant_id,
+                args.run_id,
+                actor=identity.user_id,
+                sink=_print_and_store(log),
+            )
+    if version.kind == "documents":
+        print(
+            f"{version.version_id} answers only from the documents, with "
+            f"{version.base_model.model_id} and no training."
         )
     return 0
 
@@ -1317,8 +1413,9 @@ def _versions(args: argparse.Namespace) -> int:
         val = v.validation_metrics.get("val_loss")
         val_text = f"val loss {val:.4f}" if val is not None else "no validation"
         s = v.eval_summary
+        source = f"run {v.run_id}" if v.run_id else "documents only"
         print(
-            f"{v.version_id:<5} {v.created_at:%Y-%m-%d %H:%M}  run {v.run_id}  "
+            f"{v.version_id:<5} {v.created_at:%Y-%m-%d %H:%M}  {source}  "
             f"{v.base_model.model_id}  {val_text}  "
             f"vs {s.compared_with}: +{s.improved} / -{s.regressed} / ={s.unchanged}"
         )
@@ -1419,6 +1516,8 @@ def format_event(event: Event) -> str:
                 f"{p.metrics.get('unchanged', 0):.0f} unchanged"
             )
         case VersionCreated():
+            if event.run_id is None:
+                return f"Version {event.version_id} created: base model with documents only"
             return f"Version {event.version_id} created from run {event.run_id}"
         case TrainingFailed(payload=p):
             return f"Training failed: {render_message(p.error_code)}"

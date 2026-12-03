@@ -75,6 +75,17 @@ uv run tunehive versions compressor-maintenance-assistant
 uv run tunehive export compressor-maintenance-assistant --version v1 --out exports/v1
 ```
 
+**No training data yet?** An assistant with documents can get a version on day one: a base chat model, without any training, that answers only from the documents (and says so when they don't cover a question). The base model is evaluated with and without the documents on your eval set; the version pins its id, revision and license and keeps its own copy of the search index. Trained versions can follow later; a run is then compared with the latest trained version.
+
+```bash
+uv run tunehive knowledge add compressor-maintenance-assistant manuals/*.pdf
+uv run tunehive knowledge index compressor-maintenance-assistant
+uv run tunehive version create compressor-maintenance-assistant --documents-only \
+    --base Qwen/Qwen2.5-1.5B-Instruct --eval-set evals/questions.jsonl
+```
+
+`tunehive evaluate ID --documents-only --base MODEL --eval-set FILE` evaluates only; `tunehive version create ID --documents-only` then turns that evaluation into a version. In Studio, pick **No training: a base model with the documents** on the evaluation page.
+
 Other commands: `tunehive events` (the local event log) and `tunehive whoami --set-name "Your Name"`.
 
 ### Studio (desktop app)
