@@ -55,9 +55,11 @@ def text_line_image(
     """Black text on white, as 8-bit gray pixels, drawn by Qt with a system sans font
     (blank when there is none)."""
     from PySide6.QtCore import QRect, Qt
-    from PySide6.QtGui import QFont, QFontDatabase, QGuiApplication, QImage, QPainter
+    from PySide6.QtGui import QFont, QFontDatabase, QImage, QPainter
+    from PySide6.QtWidgets import QApplication
 
-    _app = QGuiApplication.instance() or QGuiApplication([])
+    # A QApplication, not a QGuiApplication: Studio tests later reuse this instance.
+    _app = QApplication.instance() or QApplication([])
     # The offscreen platform (tests) may see no fonts at all: load one by its file.
     font_file = next((f for f in FONT_FILES if f.is_file()), None)
     family = "Sans"
