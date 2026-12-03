@@ -286,12 +286,17 @@ class TeamPanel(Card):
         scroll.setWidget(feed)
         self.body.addWidget(scroll, 1)
         self.me: str | None = None
+        self._shown: tuple[Sequence[TeamMember] | None, str, str] = (None, "off", "")
         self.set_team(None, "off")
+
+    def apply_colors(self) -> None:
+        self.set_team(*self._shown)
 
     def set_team(
         self, members: Sequence[TeamMember] | None, state: str, error_key: str = ""
     ) -> None:
         """Show the team from the Hub; ``members`` is None while not connected."""
+        self._shown = (members, state, error_key)
         badges = {
             "connected": (self.tr("Online"), COLORS["success"], COLORS["success_soft"]),
             "error": (self.tr("Offline"), COLORS["danger"], COLORS["danger_soft"]),

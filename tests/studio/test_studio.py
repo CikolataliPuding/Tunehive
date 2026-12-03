@@ -97,21 +97,29 @@ def test_choose_theme(monkeypatch: pytest.MonkeyPatch) -> None:
     assert choose_theme("dark") == "light"
 
 
-def test_theme_button_saves_the_other_theme(
-    qtbot: QtBot, settings: QSettings, english: None
+def test_the_theme_button_switches_at_once_and_is_kept(
+    qtbot: QtBot, settings: QSettings, english: None, qapp: QApplication
 ) -> None:
+    from tunehive.studio import theme
     from tunehive.studio.theme import THEME_KEY, current_theme
 
     window = MainWindow(IDENTITY, settings, detect_hardware=False)
     qtbot.addWidget(window)
     start = current_theme()
-    window.top_bar.theme.click()
     other = "light" if start == "dark" else "dark"
-    assert settings.value(THEME_KEY) == other
-    assert "next start" in window.statusBar().currentMessage()
-    assert current_theme() == start  # the running window keeps its theme
-    window.top_bar.theme.click()
-    assert settings.value(THEME_KEY) == start
+    chart = window.training_step.view.chart
+    try:
+        window.top_bar.theme.click()
+        assert settings.value(THEME_KEY) == other
+        assert current_theme() == other  # no restart needed
+        assert theme.PALETTES[other]["canvas"] in qapp.styleSheet()
+        assert chart.plot.backgroundBrush().color().name().lower() == theme.COLORS["card"].lower()
+        assert theme.COLORS["accent"] in chart.train_legend.text()
+        window.top_bar.theme.click()
+        assert settings.value(THEME_KEY) == start
+        assert current_theme() == start
+    finally:
+        theme.apply_theme(qapp, start)
 
 
 def test_initials() -> None:

@@ -96,7 +96,7 @@ from tunehive.studio.publish import PublishPage
 from tunehive.studio.server_dialog import ServerDialog
 from tunehive.studio.sync import SyncClient
 from tunehive.studio.tasks import run_in_background, run_with_progress, run_with_updates
-from tunehive.studio.theme import THEME_KEY, ThemeName, current_theme
+from tunehive.studio.theme import THEME_KEY, ThemeName, apply_theme, current_theme
 from tunehive.studio.tokens_dialog import TokensDialog
 from tunehive.studio.wizard import DatasetStep, ModelStep, TrainingStep
 
@@ -1585,18 +1585,20 @@ class MainWindow(QMainWindow):
     # --- theme ----------------------------------------------------------------------------
 
     def toggle_theme(self) -> None:
-        """Save the other theme; Studio uses it from the next start."""
-        saved = self.settings.value(THEME_KEY)
-        current = saved if saved in ("dark", "light") else current_theme()
-        new: ThemeName = "light" if current == "dark" else "dark"
+        """Switch to the other theme now, and keep it for the next start."""
+        new: ThemeName = "light" if current_theme() == "dark" else "dark"
         self.settings.setValue(THEME_KEY, new)
+        app = QApplication.instance()
+        if isinstance(app, QApplication):
+            apply_theme(app, new)
+        # Most colors come from the stylesheet; widgets that paint their own colors
+        # (charts, badges, banners) repaint them with the new palette.
+        for widget in self.findChildren(QWidget):
+            repaint = getattr(widget, "apply_colors", None)
+            if callable(repaint):
+                repaint()
+        self.training_step.setup.refresh()
         self.top_bar.set_theme_name(new)
-        message = (
-            self.tr("The light theme is used from the next start of Studio.")
-            if new == "light"
-            else self.tr("The dark theme is used from the next start of Studio.")
-        )
-        self.statusBar().showMessage(message, 10_000)
 
     # --- team server ----------------------------------------------------------------------
 

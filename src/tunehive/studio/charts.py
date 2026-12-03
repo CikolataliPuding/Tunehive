@@ -32,14 +32,15 @@ class LossChart(Card):
         header = QHBoxLayout()
         header.addWidget(label(self.tr("Loss"), "CardTitle"))
         header.addStretch(1)
-        header.addWidget(self._legend_item(COLORS["accent"], self.tr("Train")))
-        header.addWidget(self._legend_item(COLORS["info"], self.tr("Validation")))
+        self.train_legend = label("", "Secondary")
+        self.validation_legend = label("", "Secondary")
+        header.addWidget(self.train_legend)
+        header.addWidget(self.validation_legend)
         self.body.addLayout(header)
 
         self.plot = pg.PlotWidget(
             axisItems={"left": LocaleAxis("left"), "bottom": LocaleAxis("bottom")}
         )
-        self.plot.setBackground(COLORS["card"])
         self.plot.setMinimumHeight(240)
         self.plot.setMenuEnabled(False)
         self.plot.hideButtons()
@@ -48,20 +49,25 @@ class LossChart(Card):
         font = QFont()
         font.setPointSize(8)
         for axis in ("left", "bottom"):
+            self.plot.getAxis(axis).setTickFont(font)
+        self.train = self.plot.plot()
+        self.validation = self.plot.plot(symbol="o", symbolSize=6, symbolPen=None)
+        self.body.addWidget(self.plot)
+        self.apply_colors()
+
+    def apply_colors(self) -> None:
+        """Paint with the active theme (also after switching it while Studio runs)."""
+        self.train_legend.setText(self._legend(COLORS["accent"], self.tr("Train")))
+        self.validation_legend.setText(self._legend(COLORS["info"], self.tr("Validation")))
+        self.plot.setBackground(COLORS["card"])
+        for axis in ("left", "bottom"):
             item = self.plot.getAxis(axis)
-            item.setTickFont(font)
             item.setPen(pg.mkPen(COLORS["border_strong"]))
             item.setTextPen(pg.mkPen(COLORS["text_muted"]))
         self.plot.setLabel("bottom", self.tr("Step"), color=COLORS["text_muted"])
-        self.train = self.plot.plot(pen=pg.mkPen(COLORS["accent"], width=2))
-        self.validation = self.plot.plot(
-            pen=pg.mkPen(COLORS["info"], width=2, style=Qt.PenStyle.DashLine),
-            symbol="o",
-            symbolSize=6,
-            symbolBrush=QColor(COLORS["info"]),
-            symbolPen=None,
-        )
-        self.body.addWidget(self.plot)
+        self.train.setPen(pg.mkPen(COLORS["accent"], width=2))
+        self.validation.setPen(pg.mkPen(COLORS["info"], width=2, style=Qt.PenStyle.DashLine))
+        self.validation.setSymbolBrush(QColor(COLORS["info"]))
 
     def set_data(
         self,
@@ -74,9 +80,9 @@ class LossChart(Card):
         if total_steps:
             self.plot.setXRange(0, total_steps, padding=0.02)
 
-    def _legend_item(self, color: str, name: str) -> QWidget:
-        item = label(f'<span style="color:{color}">●</span> {name}', "Secondary")
-        return item
+    @staticmethod
+    def _legend(color: str, name: str) -> str:
+        return f'<span style="color:{color}">●</span> {name}'
 
 
 class MemoryPanel(Card):
@@ -92,9 +98,14 @@ class MemoryPanel(Card):
         self.verdict = label("", "Secondary", word_wrap=True)
         for widget in (self.value, self.bar, self.verdict):
             self.body.addWidget(widget)
+        self._shown: tuple[MemoryEstimate | None, str | None] = (None, None)
         self.set_estimate(None, None)
 
+    def apply_colors(self) -> None:
+        self.set_estimate(*self._shown)
+
     def set_estimate(self, estimate: MemoryEstimate | None, waiting_for: str | None) -> None:
+        self._shown = (estimate, waiting_for)
         if estimate is None:
             self.value.setText("—")
             self.bar.setValue(0)
