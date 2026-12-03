@@ -36,6 +36,7 @@ from tunehive.core.ssh.protocol import ModelStatus
 from tunehive.core.training.history import RunHistory
 from tunehive.protocol.jobs import WorkerInfo
 from tunehive.studio import text
+from tunehive.studio.advanced import AdvancedPanel
 from tunehive.studio.charts import LossChart, MemoryPanel
 from tunehive.studio.draft import RunDraft, ssh_host, ssh_target
 from tunehive.studio.pages import fit_height, make_table, page_header, page_layout
@@ -529,6 +530,13 @@ class TrainingSetup(QWidget):
         form.addRow(self.tr("LoRA rank"), self.rank)
         form.addRow(self.tr("Gradient checkpointing"), self.checkpointing)
         settings.body.addLayout(form)
+        self.advanced_toggle = QPushButton()
+        self.advanced_toggle.setObjectName("LinkButton")
+        self.advanced_toggle.setCheckable(True)
+        self.advanced = AdvancedPanel()
+        self.advanced.hide()
+        settings.body.addWidget(self.advanced_toggle, 0, Qt.AlignmentFlag.AlignLeft)
+        settings.body.addWidget(self.advanced)
         self.length_note = label("", "Secondary", word_wrap=True)
         self.length_note.hide()
         settings.body.addWidget(self.length_note)
@@ -550,6 +558,8 @@ class TrainingSetup(QWidget):
             box.valueChanged.connect(self._read_form)
         self.method.currentIndexChanged.connect(self._read_form)
         self.checkpointing.toggled.connect(self._read_form)
+        self.advanced.changed.connect(self._read_form)
+        self.advanced_toggle.toggled.connect(self._show_advanced)
         self.target.currentIndexChanged.connect(self._on_target)
         self.server_check.clicked.connect(self._check_server)
         self.server_setup.clicked.connect(self._setup_server)
@@ -557,6 +567,18 @@ class TrainingSetup(QWidget):
         self.server_model_send.clicked.connect(lambda: self._get_server_model("sending"))
         self.set_workers([])
         self.refresh()
+
+    def _show_advanced(self, shown: bool) -> None:
+        self.advanced.setVisible(shown)
+        self._label_advanced()
+
+    def _label_advanced(self) -> None:
+        arrow = "▾" if self.advanced_toggle.isChecked() else "▸"
+        title = self.tr("Advanced settings")
+        count = self.advanced.changed_count()
+        if count:
+            title += " " + self.tr("(%1 changed)").replace("%1", text.integer(count))
+        self.advanced_toggle.setText(f"{arrow} {title}")
 
     def set_hardware(self, hardware: HardwareInfo | None) -> None:
         self.hardware = hardware
@@ -847,6 +869,8 @@ class TrainingSetup(QWidget):
         self.checkpointing.setChecked(draft.gradient_checkpointing)
         for widget in widgets:
             widget.blockSignals(False)
+        self.advanced.set_settings(draft.advanced)
+        self._label_advanced()
 
         preview = draft.preview
         if preview is not None:
@@ -900,6 +924,8 @@ class TrainingSetup(QWidget):
         draft.learning_rate = self.learning_rate.value()
         draft.lora_r = self.rank.value()
         draft.gradient_checkpointing = self.checkpointing.isChecked()
+        draft.advanced = self.advanced.settings()
+        self._label_advanced()
         self.memory.set_estimate(draft.estimate(draft.training_hardware(self.hardware)), None)
         if draft.model is not None:
             self.model.set(draft.model.resolved.model_id, draft.method.upper())

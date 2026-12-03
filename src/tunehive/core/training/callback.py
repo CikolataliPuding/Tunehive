@@ -43,6 +43,10 @@ def validation_metrics(metrics: dict[str, Any], step: int) -> dict[str, float]:
     return {"val_loss": loss, "perplexity": perplexity, "step": float(step)}
 
 
+EARLY_STOP_MIN_GAIN = 1e-4
+"""A validation loss must drop by more than this to count as an improvement."""
+
+
 class ProgressThrottle:
     """Allows at most one event per ``interval_seconds``."""
 
@@ -77,8 +81,14 @@ class EventCallback(TrainerCallback):
         throttle: ProgressThrottle,
         cancel_requested: Callable[[], bool],
         clock: Clock = time.monotonic,
+        early_stopping_patience: int | None = None,
     ) -> None:
         self._context = context
+        self._patience = early_stopping_patience
+        self._best_validation: float | None = None
+        self._passes_without_gain = 0
+        self.stopped_early = False
+        """The validation loss stopped improving, so training ended before the last step."""
         self._sink = sink
         self._total_steps = total_steps
         self._throttle = throttle
@@ -140,6 +150,19 @@ class EventCallback(TrainerCallback):
         self._sink(
             EvaluationDone(**self._context.ids(), payload=EvaluationDonePayload(metrics=values))
         )
+        self._check_early_stop(values["val_loss"], state, control)
+
+    def _check_early_stop(self, loss: float, state: TrainerState, control: TrainerControl) -> None:
+        if self._patience is None:
+            return
+        if self._best_validation is None or loss < self._best_validation - EARLY_STOP_MIN_GAIN:
+            self._best_validation = loss
+            self._passes_without_gain = 0
+            return
+        self._passes_without_gain += 1
+        if self._passes_without_gain >= self._patience and state.global_step < self._total_steps:
+            self.stopped_early = True
+            control.should_training_stop = True
 
     def flush(self) -> None:
         """Send the latest progress if it has not been sent yet."""

@@ -1,6 +1,6 @@
 """The run being set up in the wizard. No Qt here, so it is easy to test."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
@@ -10,6 +10,7 @@ from tunehive.core.models.catalog import ModelInfo
 from tunehive.core.models.hardware import HardwareInfo
 from tunehive.core.models.sources import ModelRef
 from tunehive.core.models.vram import MemoryEstimate, estimate_training_memory
+from tunehive.core.training.config import AdvancedSettings
 
 SSH_PREFIX = "ssh:"
 """``RunDraft.target`` of a server reached over SSH: ``ssh:<host>``."""
@@ -41,6 +42,7 @@ class RunDraft:
     learning_rate: float = 2e-4
     lora_r: int = 16
     gradient_checkpointing: bool = True
+    advanced: AdvancedSettings = field(default_factory=AdvancedSettings)
     device: Literal["auto", "cuda", "mps", "cpu"] = "auto"
     lengths: LengthStats | None = None
     """Token counts of the examples with the chosen model's tokenizer."""
@@ -98,6 +100,7 @@ class RunDraft:
             max_length=self.max_length,
             gradient_checkpointing=self.gradient_checkpointing,
             hardware=hardware,
+            optimizer=self.advanced.optimizer,
         )
 
     def recipe(self) -> dict[str, Any]:
@@ -116,4 +119,5 @@ class RunDraft:
             "learning_rate": self.learning_rate,
             "gradient_checkpointing": self.gradient_checkpointing,
             "lora": {"r": self.lora_r, "alpha": 2 * self.lora_r},
+            "advanced": self.advanced.model_dump(),
         }
