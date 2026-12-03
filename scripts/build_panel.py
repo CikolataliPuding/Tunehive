@@ -1,8 +1,9 @@
-"""Put Tunehive Panel in one folder for a static host (Vercel, Netlify, any web server).
+"""Put Tunehive Panel in one folder for a static host (Cloudflare Pages, Vercel, any server).
 
     uv run python scripts/build_panel.py [OUT]        # default: dist/panel
 
-The folder holds only the app's own files and a ``vercel.json`` with the same locked-down
+The folder holds only the app's own files, plus ``_headers`` (Cloudflare Pages) and
+``vercel.json`` (Vercel) with the same locked-down
 headers as the Hub, except that the page may call any https Hub (the user enters its
 address at sign-in). The page never sees data until the user signs in to their own Hub,
 and that Hub must list the site: ``tunehive-hub serve --panel-origin https://SITE``.
@@ -46,7 +47,10 @@ def build(out: Path) -> list[str]:
         ],
     }
     (out / "vercel.json").write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
-    return [*names, "logo.svg", "vercel.json"]
+    lines = ["/*", *(f"  {key}: {value}" for key, value in headers.items())]
+    lines += ["/manifest.webmanifest", "  Content-Type: application/manifest+json"]
+    (out / "_headers").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return [*names, "logo.svg", "vercel.json", "_headers"]
 
 
 def main(argv: list[str]) -> int:

@@ -190,3 +190,5 @@ def test_the_static_build_has_the_app_and_hosted_headers(tmp_path: Path) -> None
     policy = headers["Content-Security-Policy"]
     assert "connect-src https:" in policy and "script-src 'self'" in policy
     assert "unsafe-inline" not in policy and "frame-ancestors 'none'" in policy
+    pages = (out / "_headers").read_text(encoding="utf-8")
+    assert pages.startswith("/*\n") and f"  Content-Security-Policy: {policy}\n" in pages

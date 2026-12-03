@@ -127,10 +127,10 @@ Runs on a team server keep going, and stay visible, after the PC that started th
 
 Your phone has to reach the Hub. On the same network that works directly. Away from it, use a private network such as Tailscale or WireGuard rather than opening the Hub to the internet. `tailscale serve` also gives the Hub the HTTPS that installing the page needs.
 
-To host the page on another site (Vercel, or a subdomain of your own):
+To host the page on another site, such as a subdomain of your own on Cloudflare Pages, or Vercel. The build writes `_headers` and `vercel.json` with the Hub's security headers:
 
 1. Run `uv run python scripts/build_panel.py`.
-2. Deploy `dist/panel` as a static site.
+2. Deploy `dist/panel` as a static site. For example, `npx wrangler pages deploy dist/panel --project-name tunehive-panel`; then add the subdomain under the project's Custom domains.
 3. Allow that site on the Hub with `tunehive-hub serve --panel-origin https://panel.example.com`.
 
 At sign-in the page asks for the Hub's address. The hosting site only serves the page's files: your data and token go straight from the phone to the Hub.
