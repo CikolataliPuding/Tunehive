@@ -161,7 +161,7 @@ def test_turkish_ui_text_and_numbers(turkish: None, qtbot: QtBot) -> None:
     assert text.number(1.18) == "1,18"
     sidebar = Sidebar()
     qtbot.addWidget(sidebar)
-    assert sidebar.buttons["training"].text() == "3  Eğitim"
+    assert sidebar.buttons["training"].text() == "4  Eğitim"
 
 
 def test_english_numbers(english: None) -> None:

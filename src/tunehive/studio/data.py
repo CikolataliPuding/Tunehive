@@ -1,11 +1,13 @@
 """What Studio's pages show, loaded in one go on a background thread. No Qt here."""
 
 from dataclasses import dataclass, field
+from typing import Literal
 
 from tunehive.core.assistants.project import Assistant, Project, RunSummary
 from tunehive.core.assistants.versions import VersionRecord, list_versions
 from tunehive.core.evaluation.report import EvalReport
 from tunehive.core.evaluation.run import read_report
+from tunehive.core.knowledge.base import DocumentEntry, IndexInfo, KnowledgeBase, knowledge_folder
 from tunehive.core.models.hardware import HardwareInfo, detect_hardware
 from tunehive.core.training.history import RunHistory
 from tunehive.core.training.record import RUN_RECORD_FILE, RunRecord, read_run_record
@@ -69,6 +71,31 @@ def load_run(project: Project, assistant_id: str, run_id: str) -> RunDetails:
             format="chat" if record.dataset.format == "chat" else "instruction",
         )
     return RunDetails(history=history, record=record)
+
+
+IndexState = Literal["none", "current", "outdated"]
+
+
+@dataclass(frozen=True)
+class KnowledgeSnapshot:
+    """An assistant's documents and the state of their search index."""
+
+    documents: list[DocumentEntry]
+    index: IndexInfo | None
+    state: IndexState
+
+
+def load_knowledge(project: Project, assistant_id: str) -> KnowledgeSnapshot:
+    """An assistant's documents and whether their index is current."""
+    project.get_assistant(assistant_id)
+    base = KnowledgeBase(knowledge_folder(project.assistant_dir(assistant_id)))
+    documents = base.documents()
+    info = base.index_info()
+    state: IndexState = "none"
+    if info is not None and documents:
+        current = base.is_current(info.embedding_model_id, info.embedding_model_revision)
+        state = "current" if current else "outdated"
+    return KnowledgeSnapshot(documents=documents, index=info, state=state)
 
 
 @dataclass(frozen=True)

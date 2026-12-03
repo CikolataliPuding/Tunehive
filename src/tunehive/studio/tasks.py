@@ -15,6 +15,7 @@ _alive: set["_TaskSignals"] = set()
 class _TaskSignals(QObject):
     done = Signal(object)
     failed = Signal(object)
+    progress = Signal(int, int)
 
 
 class _Task(QRunnable):
@@ -30,6 +31,31 @@ class _Task(QRunnable):
             self._signals.failed.emit(exc)
             return
         self._signals.done.emit(result)
+
+
+def run_with_progress(
+    work: Callable[[Callable[[int, int], None]], Any],
+    on_progress: Callable[[int, int], None],
+    on_done: Callable[[Any], None],
+    on_error: Callable[[Exception], None] | None = None,
+) -> None:
+    """Like :func:`run_in_background`; ``work`` gets a ``report(done, total)`` callback
+    whose calls reach ``on_progress`` on the UI thread."""
+    signals = _TaskSignals()
+    _alive.add(signals)
+
+    def finish() -> None:
+        _alive.discard(signals)
+
+    signals.progress.connect(on_progress)
+    signals.done.connect(on_done)
+    signals.done.connect(finish)
+    if on_error is not None:
+        signals.failed.connect(on_error)
+    signals.failed.connect(finish)
+    QThreadPool.globalInstance().start(
+        _Task(lambda: work(lambda done, total: signals.progress.emit(done, total)), signals)
+    )
 
 
 def run_in_background(

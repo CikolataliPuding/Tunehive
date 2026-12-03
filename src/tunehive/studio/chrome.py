@@ -151,6 +151,7 @@ class TopBar(QWidget):
 STEPS: tuple[str, ...] = (
     "overview",
     "dataset",
+    "knowledge",
     "model",
     "training",
     "evaluation",
@@ -176,11 +177,12 @@ class Sidebar(QWidget):
         titles = {
             "overview": self.tr("Overview"),
             "dataset": self.tr("1  Dataset"),
-            "model": self.tr("2  Model"),
-            "training": self.tr("3  Training"),
-            "evaluation": self.tr("4  Evaluation"),
-            "export": self.tr("5  Export"),
-            "publish": self.tr("6  Publish"),
+            "knowledge": self.tr("2  Documents"),
+            "model": self.tr("3  Model"),
+            "training": self.tr("4  Training"),
+            "evaluation": self.tr("5  Evaluation"),
+            "export": self.tr("6  Export"),
+            "publish": self.tr("7  Publish"),
         }
         self.buttons: dict[str, QPushButton] = {}
         self._group = QButtonGroup(self)
