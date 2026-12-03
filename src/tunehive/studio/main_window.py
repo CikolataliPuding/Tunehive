@@ -1557,6 +1557,7 @@ class MainWindow(QMainWindow):
                 "The export stops when Studio closes and its folder is removed. Cancel it and quit?"
             )
         else:
+            self.remote_timer.stop()  # runs on servers go on; stop following them
             self.sync.stop()
             event.accept()
             return
@@ -1564,6 +1565,7 @@ class MainWindow(QMainWindow):
             event.ignore()
             return
         self.stop_jobs(timeout_seconds=30)
+        self.remote_timer.stop()
         self.sync.stop()
         event.accept()
 
