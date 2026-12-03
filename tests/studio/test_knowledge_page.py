@@ -147,7 +147,8 @@ def test_scanned_pdfs_are_read_with_ocr_and_show_progress(
     page.add_requested.emit([scanned])
     qtbot.waitUntil(lambda: "Tesseract" in page.status.text(), timeout=10_000)
     assert "taranmis.pdf" in page.status.text()
-    assert not page.snapshot.documents and page.progress.isHidden()
+    assert not page.snapshot.documents
+    assert page.progress.isHidden()
 
     # With it: progress per page, then the document marked as scanned.
     updates: list[tuple[str, int, int]] = []
@@ -163,7 +164,9 @@ def test_scanned_pdfs_are_read_with_ocr_and_show_progress(
     qtbot.waitUntil(lambda: len(page.snapshot.documents) == 1, timeout=10_000)
     assert updates == [("taranmis.pdf", 1, 3), ("taranmis.pdf", 2, 3), ("taranmis.pdf", 3, 3)]
     entry = page.snapshot.documents[0]
-    assert entry.ocr is not None and entry.ocr.pages == [1, 2, 3]
+    assert entry.ocr is not None
+    assert entry.ocr.pages == [1, 2, 3]
     kind = page.table.item(0, 1)
-    assert kind is not None and kind.text() == "Scanned PDF"
+    assert kind is not None
+    assert kind.text() == "Scanned PDF"
     assert "fake 1.0" in kind.toolTip()

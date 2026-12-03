@@ -31,7 +31,8 @@ RENDER_DPI = 300
 MAX_PIXELS = 6000
 """The longest side of a rendered page, so a poster-sized page can't exhaust memory."""
 PAGE_TIMEOUT_SECONDS = 300
-_LANGUAGE = re.compile(r"^[A-Za-z0-9_]+(\+[A-Za-z0-9_]+)*$")
+_LANGUAGE = re.compile(r"^\w+(\+\w+)*$", re.ASCII)
+WINDOWS_PROGRAM = "tesseract.exe"
 
 Progress = Callable[[int, int], None]
 """``progress(done, total)``, called after each scanned page is read."""
@@ -54,9 +55,9 @@ class OcrEngine(Protocol):
 def _windows_candidates() -> list[Path]:
     folders = [os.environ.get(name) for name in ("ProgramFiles", "ProgramFiles(x86)")]
     local = os.environ.get("LOCALAPPDATA")
-    paths = [Path(f) / "Tesseract-OCR" / "tesseract.exe" for f in folders if f]
+    paths = [Path(f) / "Tesseract-OCR" / WINDOWS_PROGRAM for f in folders if f]
     if local:
-        paths.append(Path(local) / "Programs" / "Tesseract-OCR" / "tesseract.exe")
+        paths.append(Path(local) / "Programs" / "Tesseract-OCR" / WINDOWS_PROGRAM)
     return paths
 
 
@@ -71,7 +72,7 @@ def find_tesseract(env: Mapping[str, str] | None = None) -> Path | None:
     if configured:
         path = Path(configured)
         if path.is_dir():
-            path = path / ("tesseract.exe" if sys.platform == "win32" else "tesseract")
+            path = path / (WINDOWS_PROGRAM if sys.platform == "win32" else "tesseract")
         if not path.is_file():
             raise TunehiveError("knowledge.ocr_not_found_at", path=configured)
         return path

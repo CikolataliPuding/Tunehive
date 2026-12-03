@@ -3,7 +3,6 @@ plain-language messages when Tesseract is missing."""
 
 import shutil
 import zlib
-from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
@@ -33,11 +32,10 @@ class FakeEngine:
 
 
 @pytest.fixture
-def no_tesseract(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+def no_tesseract(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv(ocr.ENV_PROGRAM, raising=False)
     monkeypatch.setattr(shutil, "which", lambda _name: None)
     monkeypatch.setattr(ocr, "_windows_candidates", list)
-    yield
 
 
 # --- PDFs for the tests -----------------------------------------------------------------
@@ -113,7 +111,8 @@ def build_pdf(
             stream = f"BT /F1 12 Tf 20 100 Td ({content}) Tj ET".encode()
             resources = f"<< /Font << /F1 {font_id} 0 R >> >>"
         else:
-            assert image is not None and image_id is not None
+            assert image is not None
+            assert image_id is not None
             _, width, height = image
             # Scanned at 300 dpi: the page is the image's size in points.
             w, h = width * 72 / 300, height * 72 / 300
@@ -172,7 +171,8 @@ def test_only_scanned_pages_are_read_and_keep_their_numbers(tmp_path: Path) -> N
     assert document.pages[2].text == ""
     assert document.ocr is not None
     assert document.ocr.pages == [2]
-    assert document.ocr.engine == "fake 1.0" and document.ocr.languages == "tur+eng"
+    assert document.ocr.engine == "fake 1.0"
+    assert document.ocr.languages == "tur+eng"
     assert seen == [(1, 1)]
 
 
@@ -189,7 +189,9 @@ def test_the_manifest_records_ocr_and_indexing_does_not_repeat_it(
     engine = FakeEngine()
     base = KnowledgeBase(tmp_path / "knowledge")
     entry, new = base.add(mixed_pdf(tmp_path), "u_1", ocr=engine)
-    assert new and entry.ocr is not None and entry.ocr.pages == [2]
+    assert new
+    assert entry.ocr is not None
+    assert entry.ocr.pages == [2]
     assert entry.pages == 3
     reopened = KnowledgeBase(tmp_path / "knowledge").documents()[0]
     assert reopened.ocr == entry.ocr
@@ -202,7 +204,9 @@ def test_the_manifest_records_ocr_and_indexing_does_not_repeat_it(
 
     # Adding the same file again doesn't read it again either.
     again, new = base.add(mixed_pdf(tmp_path), "u_1", ocr=engine)
-    assert not new and again == entry and engine.calls == 1
+    assert not new
+    assert again == entry
+    assert engine.calls == 1
 
     base.remove(entry.sha256)
     assert list((tmp_path / "knowledge" / "documents").iterdir()) == []
@@ -213,20 +217,22 @@ def test_the_manifest_records_ocr_and_indexing_does_not_repeat_it(
 
 def test_missing_tesseract_says_how_to_install_it(tmp_path: Path, no_tesseract: None) -> None:
     base = KnowledgeBase(tmp_path / "knowledge")
+    scanned = mixed_pdf(tmp_path)
     with pytest.raises(TunehiveError) as info:
-        base.add(mixed_pdf(tmp_path), "u_1")
+        base.add(scanned, "u_1")
     assert info.value.key == "knowledge.ocr_missing"
     message = info.value.message
-    assert "kilavuz.pdf" in message and "Tesseract" in message
-    assert "tesseract-ocr-tur" in message and "TUNEHIVE_TESSERACT" in message
+    for needed in ("kilavuz.pdf", "Tesseract", "tesseract-ocr-tur", "TUNEHIVE_TESSERACT"):
+        assert needed in message
     assert base.documents() == []
 
 
 def test_a_wrong_tesseract_path_is_named(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     missing = tmp_path / "nowhere" / "tesseract.exe"
     monkeypatch.setenv(ocr.ENV_PROGRAM, str(missing))
+    scanned = mixed_pdf(tmp_path)
     with pytest.raises(TunehiveError) as info:
-        read_document(mixed_pdf(tmp_path))
+        read_document(scanned)
     assert info.value.key == "knowledge.ocr_not_found_at"
     assert str(missing) in info.value.message
 
@@ -244,7 +250,8 @@ def test_missing_turkish_data_is_named(tmp_path: Path, monkeypatch: pytest.Monke
 
     outputs["--list-langs"] += b"tur\n"
     engine = ocr.TesseractEngine(tmp_path / "tesseract")
-    assert engine.description == "tesseract 5.4.0" and engine.languages == "tur+eng"
+    assert engine.description == "tesseract 5.4.0"
+    assert engine.languages == "tur+eng"
 
 
 def test_tesseract_that_does_not_start_is_reported(
@@ -294,7 +301,8 @@ def test_tesseract_reads_a_scanned_turkish_page(tmp_path: Path) -> None:
     if not any(f.is_file() for f in FONT_FILES):
         pytest.skip("No font to draw the scanned page with")
     document = read_document(mixed_pdf(tmp_path), engine)
-    assert document.ocr is not None and document.ocr.pages == [2]
+    assert document.ocr is not None
+    assert document.ocr.pages == [2]
     assert document.ocr.engine.startswith("tesseract")
     text = document.pages[1].text.casefold()
     for word in ("yağ", "filtresi", "2000", "değiştirilir", "basınç"):
