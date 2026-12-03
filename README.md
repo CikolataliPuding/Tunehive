@@ -343,4 +343,4 @@ scripts/         update_translations.py
 
 ## License
 
-Not decided yet. The licensing model (for example open-source Studio with commercial Hub features) is an open decision.
+MIT, see [LICENSE](LICENSE). Dependencies keep their own licenses: Studio uses PySide6 (LGPL) and pyqtgraph (MIT), not PyQt or Qt Charts (GPL); base models and datasets have their own licenses, which Tunehive records for every run and version.
