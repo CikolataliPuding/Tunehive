@@ -54,16 +54,15 @@ def ico_bytes(sizes: tuple[int, ...] = (16, 24, 32, 48, 64, 256)) -> bytes:
     return header + entries + b"".join(images)
 
 
-def main(argv: list[str] | None = None) -> int:
-    """``python -m tunehive.studio.logo OUT.ico``: write the logo as an icon file."""
+ICO_FILE = "tunehive.ico"
+
+
+def main() -> int:
+    """``python -m tunehive.studio.logo``: write ``tunehive.ico`` in the current folder."""
     from PySide6.QtGui import QGuiApplication
 
-    args = sys.argv[1:] if argv is None else argv
-    if len(args) != 1 or not args[0].lower().endswith(".ico"):
-        print("usage: python -m tunehive.studio.logo OUT.ico", file=sys.stderr)
-        return 2
     app = QGuiApplication.instance() or QGuiApplication([])
-    Path(args[0]).write_bytes(ico_bytes())
+    (Path.cwd() / ICO_FILE).write_bytes(ico_bytes())
     del app
     return 0
 
