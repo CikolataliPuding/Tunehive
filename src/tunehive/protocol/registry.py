@@ -1,9 +1,11 @@
 """Schemas of the model registry on the Hub: roles, version packages, review states.
 
 A version created in a project is *submitted* to the Hub as a package: a zip with
-``package.json`` (this manifest), ``version.json``, ``eval_report.json`` and the
-adapter files. The manifest lists the SHA-256 of every file; the Hub checks each one,
-and that the adapter weights match the hash the version pinned.
+``package.json`` (this manifest), ``version.json``, ``eval_report.json``, the adapter
+files (trained versions) and the search index (versions with documents; a
+documents-only version has no adapter). The manifest lists the SHA-256 of every file;
+the Hub checks each one, and that the adapter weights match the hash the version
+pinned.
 
 States: ``submitted`` → ``approved`` or ``rejected``; ``approved`` → ``published``.
 Publishing another version *retires* the current one; a rollback publishes an
@@ -56,13 +58,15 @@ class RegistryVersion(_Model):
     version_id: Id
     number: int
     state: VersionState
-    run_id: Id
+    kind: Literal["trained", "documents"] = "trained"
+    """``documents``: the base model without training, answering from documents only."""
+    run_id: Id | None
     base_model_id: ModelId
     base_model_revision: str | None
     base_model_license: str | None
-    method: str
+    method: str | None
     dataset_name: str | None
-    dataset_version_id: Id
+    dataset_version_id: Id | None
     eval_set_name: str | None
     eval_set_hash: Id | None
     improved: int

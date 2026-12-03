@@ -195,7 +195,23 @@ CORE_MESSAGES = (
     ),
     QT_TRANSLATE_NOOP(
         "StudioText",
-        "The assistant's documents changed after this run was evaluated. Evaluate it again so the version is tested with the documents it will use.",
+        "The assistant's documents changed after the evaluation. Evaluate again so the version is tested with the documents it will use.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "Version {version_id} answers from the assistant's documents with the base model; it has no trained adapter.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "Evaluate the base model with the assistant's documents before creating a documents-only version.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "This evaluation is already version {version_id}. Evaluate again to make a new version.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "This model has no chat template. Answering from documents without training needs a chat (instruct) model.",
     ),
     QT_TRANSLATE_NOOP("StudioText", "The base model could not be found."),
     QT_TRANSLATE_NOOP(

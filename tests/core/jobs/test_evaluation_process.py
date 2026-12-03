@@ -84,10 +84,10 @@ def test_evaluation_subprocess_writes_report_and_event(trained: Project) -> None
     assert result.status == "finished", "\n".join(logs[-30:])
     (done,) = events
     assert isinstance(done, EvaluationDone)
-    report = read_report(process.run_dir)
+    report = read_report(process.job_dir)
     assert report is not None and len(report.items) == 3
     assert report.generation.batch_size == 2
-    assert not (process.run_dir / "CANCEL_EVAL").exists()
+    assert not (process.job_dir / "CANCEL_EVAL").exists()
 
 
 @pytest.mark.slow

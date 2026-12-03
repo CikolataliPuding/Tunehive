@@ -1,9 +1,10 @@
 """Submitting a version to the team's registry on the Hub.
 
 A version is packed into one zip: ``package.json`` (a manifest with the SHA-256 of
-every file), ``version.json``, ``eval_report.json`` and the adapter folder. The adapter
-must still be the one the version pinned; a changed adapter is refused here, before
-anything is sent.
+every file), ``version.json``, ``eval_report.json``, the adapter folder (trained
+versions) and the version's copy of the search index (versions with documents). The
+adapter must still be the one the version pinned; a changed adapter is refused here,
+before anything is sent. A documents-only version has no adapter.
 """
 
 import tempfile
@@ -32,17 +33,18 @@ def build_package(project: Project, assistant_id: str, version_id: str, target: 
     assistant = project.get_assistant(assistant_id)
     version = get_version(project, assistant_id, version_id)
     folder = versions_dir(project, assistant_id) / version_id
-    adapter = version_adapter_dir(project, version)
-    weights = adapter / ADAPTER_WEIGHTS
-    if not weights.is_file() or file_sha256(weights) != version.adapter_sha256:
-        raise TunehiveError("export.adapter_changed", version_id=version_id)
     files: dict[str, Path] = {
         VERSION_FILE: folder / VERSION_FILE,
         REPORT_COPY: folder / REPORT_COPY,
     }
-    for path in sorted(adapter.rglob("*")):
-        if path.is_file():
-            files[f"{ADAPTER_DIR}/{path.relative_to(adapter).as_posix()}"] = path
+    if version.kind == "trained":
+        adapter = version_adapter_dir(project, version)
+        weights = adapter / ADAPTER_WEIGHTS
+        if not weights.is_file() or file_sha256(weights) != version.adapter_sha256:
+            raise TunehiveError("export.adapter_changed", version_id=version_id)
+        for path in sorted(adapter.rglob("*")):
+            if path.is_file():
+                files[f"{ADAPTER_DIR}/{path.relative_to(adapter).as_posix()}"] = path
     if version.knowledge is not None:
         knowledge = folder / KNOWLEDGE_COPY
         for path in sorted(knowledge.iterdir()):

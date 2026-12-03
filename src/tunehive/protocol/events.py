@@ -232,15 +232,39 @@ class EvaluationDone(_EventBase):
     payload: EvaluationDonePayload
 
 
+VersionKind = Literal["trained", "documents"]
+"""``trained``: a run's adapter on its base model. ``documents``: a base model without
+training that answers only from the assistant's documents (RAG)."""
+
+
 class VersionCreatedPayload(_Model):
-    dataset_version_id: Id
+    kind: VersionKind = "trained"
+    dataset_version_id: Id | None = None
+    """The training data; None for a documents-only version."""
+    knowledge_version_id: Id | None = None
     eval_set_hash: Id | None = None
+
+    @model_validator(mode="after")
+    def _check_kind(self) -> Self:
+        if self.kind == "trained" and self.dataset_version_id is None:
+            raise ValueError("a trained version needs dataset_version_id")
+        if self.kind == "documents" and (
+            self.knowledge_version_id is None or self.dataset_version_id is not None
+        ):
+            raise ValueError("a documents-only version has documents and no dataset")
+        return self
 
 
 class VersionCreated(_EventBase):
-    required_ids = ("assistant_id", "version_id", "run_id")
+    required_ids = ("assistant_id", "version_id")
     type: Literal["version.created"] = "version.created"
     payload: VersionCreatedPayload
+
+    @model_validator(mode="after")
+    def _check_run(self) -> Self:
+        if (self.run_id is None) != (self.payload.kind == "documents"):
+            raise ValueError("a trained version has a run; a documents-only version has none")
+        return self
 
 
 # --- the registry (Phase 2): a version's way to publication -------------------------
@@ -250,10 +274,19 @@ class VersionCreated(_EventBase):
 
 class VersionSubmittedPayload(_Model):
     number: int = Field(ge=1)
-    dataset_version_id: Id
+    kind: VersionKind = "trained"
+    dataset_version_id: Id | None = None
+    """None for a documents-only version."""
+    knowledge_version_id: Id | None = None
     eval_set_hash: Id | None = None
     improved: int = Field(ge=0)
     regressed: int = Field(ge=0)
+
+    @model_validator(mode="after")
+    def _check_kind(self) -> Self:
+        if (self.dataset_version_id is None) != (self.kind == "documents"):
+            raise ValueError("a trained version has a dataset; a documents-only one has none")
+        return self
 
 
 class VersionSubmitted(_EventBase):
