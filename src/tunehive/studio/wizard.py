@@ -1105,6 +1105,8 @@ class TrainingView(QWidget):
     cancel_requested = Signal()
     new_run_requested = Signal()
     evaluate_requested = Signal(str)
+    reuse_requested = Signal(str)
+    """Start a new run with this run's dataset, model and settings."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -1119,10 +1121,17 @@ class TrainingView(QWidget):
         self.cancel = QPushButton(self.tr("Cancel training"))
         self.cancel.setObjectName("Danger")
         self.new_run = QPushButton(self.tr("New run"))
+        self.reuse = QPushButton(self.tr("Run again with these settings"))
+        self.reuse.setToolTip(
+            self.tr(
+                "A new run with the same dataset, base model and settings, to change one thing."
+            )
+        )
         self.evaluate = QPushButton(self.tr("Evaluate this run"))
         self.evaluate.setObjectName("Primary")
         header.addWidget(self.cancel, 0, Qt.AlignmentFlag.AlignTop)
         header.addWidget(self.evaluate, 0, Qt.AlignmentFlag.AlignTop)
+        header.addWidget(self.reuse, 0, Qt.AlignmentFlag.AlignTop)
         header.addWidget(self.new_run, 0, Qt.AlignmentFlag.AlignTop)
         layout.addLayout(header)
 
@@ -1174,6 +1183,9 @@ class TrainingView(QWidget):
 
         self.cancel.clicked.connect(self._on_cancel)
         self.new_run.clicked.connect(self.new_run_requested)
+        self.reuse.clicked.connect(
+            lambda: self.reuse_requested.emit(self.history.run_id) if self.history else None
+        )
         self.evaluate.clicked.connect(self._on_evaluate)
 
     def _on_evaluate(self) -> None:
@@ -1221,6 +1233,7 @@ class TrainingView(QWidget):
         if running and self.cancel.isEnabled():
             self.cancel.setText(self.tr("Cancel training"))
         self.new_run.setVisible(not running)
+        self.reuse.setVisible(not running and self.remote_note is None)
         # A remote run can be evaluated once its result is on this computer.
         self.evaluate.setVisible(history.state == "finished" and self.remote_note is None)
         self.subtitle.setText(self.tr("Run %1").replace("%1", text.short_run(history.run_id)))

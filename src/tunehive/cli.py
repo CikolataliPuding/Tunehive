@@ -245,6 +245,12 @@ def _parser() -> argparse.ArgumentParser:
     runs.add_argument("assistant_id")
     project_option(runs)
 
+    compare = add("compare", _compare, "compare the settings and results of runs")
+    compare.add_argument("assistant_id")
+    compare.add_argument("run_ids", nargs="+", metavar="RUN")
+    compare.add_argument("--differences", action="store_true", help="only the settings that differ")
+    project_option(compare)
+
     def evaluation_options(sub: Any, eval_set_required: bool) -> None:
         sub.add_argument(
             "--documents-only",
@@ -405,6 +411,43 @@ def _runs(args: argparse.Namespace) -> int:
         print(
             f"{run.run_id}  {started}  {run.status:<9}  {run.method.upper():<5}  "
             f"{run.base_model}  steps {steps}  loss {loss}"
+        )
+    return 0
+
+
+def _compare(args: argparse.Namespace) -> int:
+    from tunehive.core.training.compare import compare_runs
+    from tunehive.core.training.record import read_run_record
+
+    project = Project.open(args.project)
+    runs_dir = project.runs_dir(args.assistant_id)
+    records = []
+    for run_id in args.run_ids:
+        try:
+            records.append(read_run_record(runs_dir / run_id))
+        except (OSError, ValueError):
+            print(f"Run {run_id} has no run record (not finished?).", file=sys.stderr)
+            return 1
+    table = compare_runs(records, only_differences=args.differences)
+
+    def cell(value: object) -> str:
+        if isinstance(value, float):
+            return f"{value:.4g}"
+        return "-" if value is None else str(value)
+
+    width = max(len(row.name) for row in [*table.settings, *table.results]) + 2
+    columns = [run_id[:12] for run_id in table.run_ids]
+    print(" " * width + "  ".join(f"{c:<14}" for c in columns))
+    for title, rows in (("Settings", table.settings), ("Results", table.results)):
+        print(title)
+        for row in rows:
+            mark = "*" if row.differs else " "
+            values = "  ".join(f"{cell(v):<14}" for v in row.values)
+            print(f"{mark} {row.name:<{width - 2}}{values}")
+    if not table.same_dataset:
+        print(
+            "Note: the runs used different dataset versions, so their validation losses are "
+            "not comparable. Compare them with an eval set."
         )
     return 0
 
