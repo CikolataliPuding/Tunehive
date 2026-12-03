@@ -87,6 +87,14 @@ class ServedModel:
         if self.retriever is not None:
             question = next((m.content for m in reversed(request.messages) if m.role == "user"), "")
             context, found = self.retriever.context(question)
+            if not found:
+                # The documents don't cover it: say so instead of letting the model guess.
+                return GenerateResult(
+                    text=self.retriever.not_found_answer,
+                    prompt_tokens=0,
+                    completion_tokens=0,
+                    finish_reason="stop",
+                )
         prompt = render_chat(self.tokenizer, request.messages, self.dataset_format, context)
         inputs = self.tokenizer(
             [prompt],

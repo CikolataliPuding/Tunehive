@@ -197,6 +197,9 @@ def test_the_chat_page_is_locked_down(team: Team) -> None:
     script = team.http.get("/chat/app.js")
     assert script.headers["content-type"].startswith("text/javascript")
     assert ".innerHTML" not in script.text  # answers are shown as text only
+    logo = team.http.get("/chat/logo.svg")
+    assert logo.headers["content-type"] == "image/svg+xml"
+    assert "<script" not in logo.text
     assert team.http.get("/chat/secrets.txt").status_code == 404
     assert team.http.get("/chat/../hub.sqlite").status_code == 404
 

@@ -285,3 +285,60 @@ def version_info(folder: Path) -> Any:
     from tunehive.core.knowledge.base import INDEX_FILE, IndexInfo
 
     return IndexInfo.model_validate_json((folder / INDEX_FILE).read_text(encoding="utf-8"))
+
+
+def test_a_question_the_documents_dont_cover_is_answered_not_found(
+    project: Project, tmp_path: Path
+) -> None:
+    manual = tmp_path / "kilavuz.txt"
+    manual.write_text(MANUAL, encoding="utf-8")
+    base = KnowledgeBase(knowledge_folder(project.assistant_dir("bakim")))
+    base.add(manual, ACTOR)
+    info = base.build_index(
+        words, "test/words", "r1", min_score=0.2, not_found_answer="Belgelerde bulamadım."
+    )
+    assert (info.min_score, info.not_found_answer) == (0.2, "Belgelerde bulamadım.")
+    retriever = retriever_for(base)
+    assert retriever.context("Uzay gemisi") == ("", [])
+    assert retriever.context("Emniyet valfi kaç bar?")[1]
+
+    path = tmp_path / "evals.jsonl"
+    rows = [
+        {
+            "prompt": "Emniyet valfi basıncı en fazla kaç bar?",
+            "check": "contains",
+            "keywords": ["10"],
+        },
+        {"prompt": "Uzay gemisi", "check": "contains", "keywords": ["bulamadım"]},
+    ]
+    path.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in rows), encoding="utf-8")
+    asked = Asked()
+    report = evaluate_for_version(
+        project,
+        "bakim",
+        "r1",
+        load_eval_set(path),
+        actor=ACTOR,
+        sink=lambda e: None,
+        generate=asked,
+        retriever=retriever,
+    )
+    assert [item.prompt for item in asked.items] == ["Emniyet valfi basıncı en fazla kaç bar?"]
+    pizza = report.items[1].results
+    assert {name: result.answer for name, result in pizza.items()} == {
+        "base": "Belgelerde bulamadım.",
+        "candidate": "Belgelerde bulamadım.",
+    }
+    assert all(result.passed for result in pizza.values())
+
+
+def test_an_index_built_before_the_threshold_never_says_not_found(
+    project: Project, tmp_path: Path
+) -> None:
+    base = index_documents(project, tmp_path)
+    info_file = base.folder / INDEX / "index.json"
+    data = json.loads(info_file.read_text(encoding="utf-8"))
+    for key in ("min_score", "not_found_answer"):
+        data.pop(key)
+    info_file.write_text(json.dumps(data), encoding="utf-8")
+    assert retriever_for(base).context("Uzay gemisi")[1]

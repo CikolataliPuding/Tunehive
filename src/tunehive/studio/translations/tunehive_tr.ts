@@ -1247,140 +1247,145 @@
         <translation>Gömme modeli yükleniyor (bir kez indirilir, yaklaşık 470 MB)…</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="716"/>
+        <location filename="../main_window.py" line="693"/>
+        <source>I couldn&apos;t find the answer to this in the documents.</source>
+        <translation>Bu sorunun cevabını belgelerde bulamadım.</translation>
+    </message>
+    <message>
+        <location filename="../main_window.py" line="724"/>
         <source>Indexed %1 documents, %2 passages.</source>
         <translation>%1 belge, %2 bölüm dizinlendi.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="766"/>
+        <location filename="../main_window.py" line="774"/>
         <source>Searching…</source>
         <translation>Aranıyor…</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="811"/>
+        <location filename="../main_window.py" line="819"/>
         <source>Publish %1?</source>
         <translation>%1 yayınlansın mı?</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="813"/>
+        <location filename="../main_window.py" line="821"/>
         <source>The team will use %1 from now on. The version published now is retired and can be published again later.</source>
         <translation>Takım bundan sonra %1 kullanacak. Şu an yayında olan versiyon emekliye ayrılır ve daha sonra yeniden yayınlanabilir.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="836"/>
+        <location filename="../main_window.py" line="844"/>
         <source>%1 was sent to the team server.</source>
         <translation>%1 takım sunucusuna gönderildi.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="837"/>
+        <location filename="../main_window.py" line="845"/>
         <source>%1 is approved.</source>
         <translation>%1 onaylandı.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="838"/>
+        <location filename="../main_window.py" line="846"/>
         <source>%1 is rejected.</source>
         <translation>%1 reddedildi.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="839"/>
+        <location filename="../main_window.py" line="847"/>
         <source>%1 is published.</source>
         <translation>%1 yayınlandı.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="840"/>
+        <location filename="../main_window.py" line="848"/>
         <source>%1 is published again.</source>
         <translation>%1 yeniden yayınlandı.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="876"/>
+        <location filename="../main_window.py" line="884"/>
         <source>Sending the run to the training server…</source>
         <translation>Run eğitim sunucusuna gönderiliyor…</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="885"/>
+        <location filename="../main_window.py" line="893"/>
         <source>The run is queued on the training server.</source>
         <translation>Run eğitim sunucusunda sıraya alındı.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="992"/>
+        <location filename="../main_window.py" line="1000"/>
         <source>Run %1 finished on the training server; its result is here.</source>
         <translation>%1 run&apos;ı eğitim sunucusunda bitti; sonucu bu bilgisayarda.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1008"/>
+        <location filename="../main_window.py" line="1016"/>
         <source>a server</source>
         <translation>bir sunucu</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1010"/>
+        <location filename="../main_window.py" line="1018"/>
         <source>Queued on the training server; it starts when a server is free.</source>
         <translation>Eğitim sunucusunda sırada; bir sunucu boşalınca başlayacak.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1012"/>
-        <location filename="../main_window.py" line="1185"/>
+        <location filename="../main_window.py" line="1020"/>
+        <location filename="../main_window.py" line="1193"/>
         <source>Finished on %1. Downloading the result…</source>
         <translation>%1 üzerinde bitti. Sonuç indiriliyor…</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1014"/>
-        <location filename="../main_window.py" line="1187"/>
+        <location filename="../main_window.py" line="1022"/>
+        <location filename="../main_window.py" line="1195"/>
         <source>Cancelling on %1…</source>
         <translation>%1 üzerinde iptal ediliyor…</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1015"/>
+        <location filename="../main_window.py" line="1023"/>
         <source>Training on %1. Studio can be closed; the run continues.</source>
         <translation>%1 üzerinde eğitiliyor. Studio kapatılabilir; run devam eder.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1074"/>
+        <location filename="../main_window.py" line="1082"/>
         <source>Sending the run to %1…</source>
         <translation>Çalıştırma %1 sunucusuna gönderiliyor…</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1082"/>
+        <location filename="../main_window.py" line="1090"/>
         <source>The run is training on %1.</source>
         <translation>Çalıştırma %1 üzerinde eğitiliyor.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1162"/>
+        <location filename="../main_window.py" line="1170"/>
         <source>Run %1 finished on %2; its result is here.</source>
         <translation>%1 çalıştırması %2 üzerinde bitti; sonucu burada.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1182"/>
+        <location filename="../main_window.py" line="1190"/>
         <source>Can&apos;t reach %1 right now; trying again. The run continues on the server.</source>
         <translation>%1 şu anda erişilemiyor; yeniden deneniyor. Çalıştırma sunucuda sürüyor.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1188"/>
+        <location filename="../main_window.py" line="1196"/>
         <source>Training on %1 over SSH. Studio can be closed; the run continues.</source>
         <translation>SSH ile %1 üzerinde eğitiliyor. Studio kapatılabilir; çalıştırma sürer.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1237"/>
-        <location filename="../main_window.py" line="1272"/>
+        <location filename="../main_window.py" line="1245"/>
+        <location filename="../main_window.py" line="1280"/>
         <source>peak during training</source>
         <translation>eğitim sırasındaki en yüksek</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1341"/>
+        <location filename="../main_window.py" line="1349"/>
         <source>Evaluation failed: %1</source>
         <translation>Değerlendirme başarısız: %1</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1344"/>
+        <location filename="../main_window.py" line="1352"/>
         <source>Evaluation was cancelled.</source>
         <translation>Değerlendirme iptal edildi.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1346"/>
+        <location filename="../main_window.py" line="1354"/>
         <source>Evaluation finished.</source>
         <translation>Değerlendirme bitti.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1361"/>
+        <location filename="../main_window.py" line="1369"/>
         <source>Create %1 from run %2? A version can&apos;t be changed or deleted later.
 
 Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
@@ -1389,87 +1394,87 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
 %3 ile karşılaştırma: %4 iyileşen, %5 gerileyen, %6 değişmeyen.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1373"/>
+        <location filename="../main_window.py" line="1381"/>
         <source>Create version</source>
         <translation>Versiyon oluştur</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1384"/>
+        <location filename="../main_window.py" line="1392"/>
         <source>Version %1 created.</source>
         <translation>%1 versiyonu oluşturuldu.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1437"/>
+        <location filename="../main_window.py" line="1445"/>
         <source>Export failed: %1</source>
         <translation>Dışa aktarma başarısız: %1</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1440"/>
+        <location filename="../main_window.py" line="1448"/>
         <source>Export was cancelled.</source>
         <translation>Dışa aktarma iptal edildi.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1442"/>
+        <location filename="../main_window.py" line="1450"/>
         <source>Export finished.</source>
         <translation>Dışa aktarma bitti.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1461"/>
+        <location filename="../main_window.py" line="1469"/>
         <source>A training run is in progress. Wait for it to finish first.</source>
         <translation>Bir eğitim sürüyor. Önce bitmesini bekleyin.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1463"/>
+        <location filename="../main_window.py" line="1471"/>
         <source>An evaluation is running. Wait for it to finish first.</source>
         <translation>Bir değerlendirme sürüyor. Önce bitmesini bekleyin.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1465"/>
+        <location filename="../main_window.py" line="1473"/>
         <source>An export is running. Wait for it to finish first.</source>
         <translation>Bir dışa aktarma sürüyor. Önce bitmesini bekleyin.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1478"/>
+        <location filename="../main_window.py" line="1486"/>
         <source>The light theme is used from the next start of Studio.</source>
         <translation>Açık tema, Studio bir sonraki açılışında kullanılacak.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1480"/>
+        <location filename="../main_window.py" line="1488"/>
         <source>The dark theme is used from the next start of Studio.</source>
         <translation>Koyu tema, Studio bir sonraki açılışında kullanılacak.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1536"/>
+        <location filename="../main_window.py" line="1544"/>
         <source>That name can&apos;t be used. Avoid slashes and leading dots.</source>
         <translation>Bu ad kullanılamaz. Eğik çizgi ve baştaki noktadan kaçının.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1546"/>
+        <location filename="../main_window.py" line="1554"/>
         <source>Training is running</source>
         <translation>Eğitim devam ediyor</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1548"/>
+        <location filename="../main_window.py" line="1556"/>
         <source>Training stops when Studio closes. Cancel the run and quit? The run is kept as cancelled.</source>
         <translation>Studio kapanınca eğitim durur. Çalışma iptal edilip çıkılsın mı? Çalışma, iptal edildi olarak saklanır.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1552"/>
+        <location filename="../main_window.py" line="1560"/>
         <source>Evaluation is running</source>
         <translation>Değerlendirme sürüyor</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1553"/>
+        <location filename="../main_window.py" line="1561"/>
         <source>Evaluation stops when Studio closes. Cancel it and quit?</source>
         <translation>Studio kapanınca değerlendirme durur. İptal edip çıkılsın mı?</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1555"/>
+        <location filename="../main_window.py" line="1563"/>
         <source>Export is running</source>
         <translation>Dışa aktarma sürüyor</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1557"/>
+        <location filename="../main_window.py" line="1565"/>
         <source>The export stops when Studio closes and its folder is removed. Cancel it and quit?</source>
         <translation>Studio kapanınca dışa aktarma durur ve klasörü silinir. İptal edip çıkılsın mı?</translation>
     </message>
@@ -1971,67 +1976,67 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
 <context>
     <name>Sidebar</name>
     <message>
-        <location filename="../chrome.py" line="176"/>
+        <location filename="../chrome.py" line="180"/>
         <source>WORKFLOW</source>
         <translation>İŞ AKIŞI</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="178"/>
+        <location filename="../chrome.py" line="182"/>
         <source>Overview</source>
         <translation>Genel bakış</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="179"/>
+        <location filename="../chrome.py" line="183"/>
         <source>1  Dataset</source>
         <translation>1  Veri seti</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="180"/>
+        <location filename="../chrome.py" line="184"/>
         <source>2  Documents</source>
         <translation>2  Belgeler</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="181"/>
+        <location filename="../chrome.py" line="185"/>
         <source>3  Model</source>
         <translation>3  Model</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="182"/>
+        <location filename="../chrome.py" line="186"/>
         <source>4  Training</source>
         <translation>4  Eğitim</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="183"/>
+        <location filename="../chrome.py" line="187"/>
         <source>5  Evaluation</source>
         <translation>5  Değerlendirme</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="184"/>
+        <location filename="../chrome.py" line="188"/>
         <source>6  Export</source>
         <translation>6  Dışa aktar</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="185"/>
+        <location filename="../chrome.py" line="189"/>
         <source>7  Publish</source>
         <translation>7  Yayınla</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="201"/>
+        <location filename="../chrome.py" line="205"/>
         <source>RECENT RUNS</source>
         <translation>SON ÇALIŞMALAR</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="221"/>
+        <location filename="../chrome.py" line="225"/>
         <source>No runs yet</source>
         <translation>Henüz çalışma yok</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="226"/>
+        <location filename="../chrome.py" line="230"/>
         <source>loss %1</source>
         <translation>kayıp %1</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="230"/>
+        <location filename="../chrome.py" line="234"/>
         <source>Open run %1</source>
         <translation>%1 run&apos;ını aç</translation>
     </message>
@@ -2887,80 +2892,80 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
 <context>
     <name>TeamPanel</name>
     <message>
-        <location filename="../chrome.py" line="242"/>
+        <location filename="../chrome.py" line="246"/>
         <source>Team</source>
         <translation>Takım</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="244"/>
-        <location filename="../chrome.py" line="281"/>
-        <location filename="../chrome.py" line="282"/>
+        <location filename="../chrome.py" line="248"/>
+        <location filename="../chrome.py" line="285"/>
+        <location filename="../chrome.py" line="286"/>
         <source>Offline</source>
         <translation>Çevrimdışı</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="252"/>
+        <location filename="../chrome.py" line="256"/>
         <source>MEMBERS</source>
         <translation>ÜYELER</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="280"/>
-        <location filename="../chrome.py" line="336"/>
+        <location filename="../chrome.py" line="284"/>
+        <location filename="../chrome.py" line="340"/>
         <source>Online</source>
         <translation>Çevrimiçi</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="288"/>
+        <location filename="../chrome.py" line="292"/>
         <source>Activity of this project is shared with the team.</source>
         <translation>Bu projedeki etkinlik takımla paylaşılıyor.</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="293"/>
+        <location filename="../chrome.py" line="297"/>
         <source>Your activity is sent when the connection is back.</source>
         <translation>Etkinliğiniz bağlantı geri gelince gönderilir.</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="297"/>
+        <location filename="../chrome.py" line="301"/>
         <source>Not connected to a team server. Your activity stays on this computer.</source>
         <translation>Bir takım sunucusuna bağlı değil. Etkinlikleriniz bu bilgisayarda kalır.</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="259"/>
+        <location filename="../chrome.py" line="263"/>
         <source>RECENT ACTIVITY</source>
         <translation>SON AKTİVİTE</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="319"/>
+        <location filename="../chrome.py" line="323"/>
         <source>%1 (you)</source>
         <translation>%1 (siz)</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="324"/>
+        <location filename="../chrome.py" line="328"/>
         <source>Training %1 %2</source>
         <translation>%1 %2 eğitiliyor</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="331"/>
+        <location filename="../chrome.py" line="335"/>
         <source>loss %1</source>
         <translation>kayıp %1</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="333"/>
+        <location filename="../chrome.py" line="337"/>
         <source>%1 left</source>
         <translation>%1 kaldı</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="338"/>
+        <location filename="../chrome.py" line="342"/>
         <source>Last seen %1</source>
         <translation>Son görülme %1</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="340"/>
+        <location filename="../chrome.py" line="344"/>
         <source>Not seen yet</source>
         <translation>Henüz görülmedi</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="350"/>
+        <location filename="../chrome.py" line="354"/>
         <source>Nothing yet</source>
         <translation>Henüz bir şey yok</translation>
     </message>
@@ -2968,77 +2973,77 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
 <context>
     <name>TopBar</name>
     <message>
-        <location filename="../chrome.py" line="52"/>
+        <location filename="../chrome.py" line="55"/>
         <source>Assistant</source>
         <translation>Asistan</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="53"/>
+        <location filename="../chrome.py" line="56"/>
         <source>+ New assistant</source>
         <translation>+ Yeni asistan</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="55"/>
+        <location filename="../chrome.py" line="58"/>
         <source>Detecting hardware…</source>
         <translation>Donanım algılanıyor…</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="59"/>
+        <location filename="../chrome.py" line="62"/>
         <source>Team server settings</source>
         <translation>Takım sunucusu ayarları</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="88"/>
+        <location filename="../chrome.py" line="92"/>
         <source>Project: %1</source>
         <translation>Proje: %1</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="102"/>
+        <location filename="../chrome.py" line="106"/>
         <source>No assistants yet</source>
         <translation>Henüz asistan yok</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="107"/>
+        <location filename="../chrome.py" line="111"/>
         <source>Hardware unknown</source>
         <translation>Donanım bilinmiyor</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="110"/>
+        <location filename="../chrome.py" line="114"/>
         <source>GPU: %1 · %2</source>
         <translation>GPU: %1 · %2</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="115"/>
+        <location filename="../chrome.py" line="119"/>
         <source>Apple GPU (MPS)</source>
         <translation>Apple GPU (MPS)</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="117"/>
+        <location filename="../chrome.py" line="121"/>
         <source>CPU only</source>
         <translation>Yalnızca CPU</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="123"/>
+        <location filename="../chrome.py" line="127"/>
         <source>Switch to the light theme</source>
         <translation>Açık temaya geç</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="125"/>
+        <location filename="../chrome.py" line="129"/>
         <source>Switch to the dark theme</source>
         <translation>Koyu temaya geç</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="131"/>
+        <location filename="../chrome.py" line="135"/>
         <source>● Connected to team server</source>
         <translation>● Takım sunucusuna bağlı</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="132"/>
+        <location filename="../chrome.py" line="136"/>
         <source>● Team server unreachable</source>
         <translation>● Takım sunucusuna ulaşılamıyor</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="133"/>
+        <location filename="../chrome.py" line="137"/>
         <source>● Team server not connected</source>
         <translation>● Takım sunucusuna bağlı değil</translation>
     </message>
