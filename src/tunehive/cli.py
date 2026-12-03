@@ -5,6 +5,10 @@
     tunehive assistant list                    list assistants
     tunehive dataset preview FILE              check a JSONL, CSV or Parquet dataset
     tunehive dataset fetch ORG/NAME [--split S] download a Hugging Face dataset into data/
+    tunehive knowledge add ASSISTANT FILE...   add PDF, Word or text documents
+    tunehive knowledge list|index ASSISTANT    the documents; build the search index
+    tunehive knowledge search ASSISTANT TEXT   find the passages that answer a question
+    tunehive knowledge remove ASSISTANT DOC
     tunehive check RECIPE                      estimate GPU memory before training
     tunehive train RECIPE --assistant ID       train a new run of an assistant
         [--remote [--worker NAME]]             ... on a team training server instead
@@ -58,6 +62,7 @@ from tunehive.protocol.events import (
     EvaluationDone,
     Event,
     FeedbackReceived,
+    KnowledgeIndexed,
     TrainingCancelled,
     TrainingFailed,
     TrainingFinished,
@@ -73,6 +78,7 @@ from tunehive.protocol.events import (
 
 LOG_FILE = "train.log"
 if TYPE_CHECKING:
+    from tunehive.core.knowledge.base import KnowledgeBase
     from tunehive.core.sync.client import HubClient
 
 EXIT_ERROR = 1
@@ -135,6 +141,33 @@ def _parser() -> argparse.ArgumentParser:
     fetch.add_argument("--config", default=None, help="the dataset's subset, if it has several")
     fetch.add_argument("--revision", default=None, help="a commit or tag (default: latest)")
     project_option(fetch)
+
+    knowledge = commands.add_parser("knowledge", help="an assistant's documents (RAG)")
+    knowledge_commands = knowledge.add_subparsers(dest="knowledge_command", required=True)
+    kadd = knowledge_commands.add_parser("add", help="add documents")
+    kadd.set_defaults(handler=_knowledge_add)
+    kadd.add_argument("assistant_id")
+    kadd.add_argument("files", type=Path, nargs="+")
+    project_option(kadd)
+    for name, handler, help_text in (
+        ("list", _knowledge_list, "list the documents and the index state"),
+        ("index", _knowledge_index, "build the search index (embeds every passage)"),
+    ):
+        sub = knowledge_commands.add_parser(name, help=help_text)
+        sub.set_defaults(handler=handler)
+        sub.add_argument("assistant_id")
+        project_option(sub)
+    kremove = knowledge_commands.add_parser("remove", help="remove a document")
+    kremove.set_defaults(handler=_knowledge_remove)
+    kremove.add_argument("assistant_id")
+    kremove.add_argument("document", help="its file name or hash")
+    project_option(kremove)
+    ksearch = knowledge_commands.add_parser("search", help="find passages for a question")
+    ksearch.set_defaults(handler=_knowledge_search)
+    ksearch.add_argument("assistant_id")
+    ksearch.add_argument("query")
+    ksearch.add_argument("-k", type=int, default=5, help="how many passages")
+    project_option(ksearch)
 
     check = add("check", _check, "estimate GPU memory for a recipe before training")
     check.add_argument("recipe", type=Path)
@@ -373,6 +406,119 @@ def _shown_path(path: Path) -> str:
         return Path(os.path.relpath(path)).as_posix()
     except ValueError:  # another drive on Windows
         return str(path)
+
+
+# --- knowledge (documents for RAG) ----------------------------------------------------
+
+
+def _knowledge(project: Project, assistant_id: str) -> "KnowledgeBase":
+    from tunehive.core.knowledge.base import KnowledgeBase, knowledge_folder
+
+    project.get_assistant(assistant_id)
+    return KnowledgeBase(knowledge_folder(project.assistant_dir(assistant_id)))
+
+
+def _knowledge_add(args: argparse.Namespace) -> int:
+    project = Project.open(args.project)
+    base = _knowledge(project, args.assistant_id)
+    identity = load_or_create_identity()
+    failed = 0
+    for path in args.files:
+        try:
+            entry, new = base.add(path, identity.user_id)
+        except TunehiveError as exc:
+            print(f"{path.name}: {exc.message}", file=sys.stderr)
+            failed += 1
+            continue
+        if new:
+            print(f"Added {entry.name}: {entry.pages} pages, {entry.chunks} passages")
+        else:
+            print(f"{path.name} is already there (as {entry.name}).")
+    print(f"Index the documents with: tunehive knowledge index {args.assistant_id}")
+    return EXIT_ERROR if failed else 0
+
+
+def _knowledge_list(args: argparse.Namespace) -> int:
+    project = Project.open(args.project)
+    base = _knowledge(project, args.assistant_id)
+    documents = base.documents()
+    if not documents:
+        print(f"No documents. Add some: tunehive knowledge add {args.assistant_id} FILE...")
+        return 0
+    for d in documents:
+        print(f"{d.sha256[:10]}  {d.name}  {d.kind}, {d.pages} pages, {d.chunks} passages")
+    info = base.index_info()
+    if info is None:
+        print("Not indexed yet.")
+    elif base.is_current(info.embedding_model_id, info.embedding_model_revision):
+        print(f"Indexed: {info.chunks} passages ({info.knowledge_version_id[:19]})")
+    else:
+        print("The index is out of date: index the documents again.")
+    return 0
+
+
+def _knowledge_remove(args: argparse.Namespace) -> int:
+    project = Project.open(args.project)
+    entry = _knowledge(project, args.assistant_id).remove(args.document)
+    print(f"Removed {entry.name}. Index the documents again to update search.")
+    return 0
+
+
+def _knowledge_index(args: argparse.Namespace) -> int:
+    from tunehive.core.evaluation.embeddings import TransformerEmbedder
+    from tunehive.protocol.events import KnowledgeIndexedPayload
+
+    project = Project.open(args.project)
+    base = _knowledge(project, args.assistant_id)
+    if not base.documents():
+        raise TunehiveError("knowledge.no_documents")
+    print("Loading the embedding model (downloaded once, about 470 MB)...", flush=True)
+    embedder = TransformerEmbedder()
+
+    def progress(done: int, total: int) -> None:
+        print(f"\r{done}/{total} passages", end="", flush=True)
+
+    info = base.build_index(embedder, embedder.model_id, embedder.revision, progress)
+    print()
+    identity = load_or_create_identity()
+    with project.event_log() as log:
+        log.record(
+            KnowledgeIndexed(
+                actor=identity.user_id,
+                assistant_id=args.assistant_id,
+                payload=KnowledgeIndexedPayload(
+                    knowledge_version_id=info.knowledge_version_id,
+                    documents=info.documents,
+                    chunks=info.chunks,
+                ),
+            )
+        )
+    print(f"Indexed {info.documents} documents, {info.chunks} passages.")
+    print(f"Knowledge version: {info.knowledge_version_id}")
+    return 0
+
+
+def _knowledge_search(args: argparse.Namespace) -> int:
+    from tunehive.core.evaluation.embeddings import TransformerEmbedder
+    from tunehive.core.models.sources import ModelRef
+
+    project = Project.open(args.project)
+    base = _knowledge(project, args.assistant_id)
+    index = base.open_index()
+    info = index.info
+    embedder = TransformerEmbedder(
+        ModelRef(source="hf", ref=info.embedding_model_id, revision=info.embedding_model_revision)
+    )
+    if not base.is_current(info.embedding_model_id, info.embedding_model_revision):
+        print("Note: documents changed since indexing; results may be out of date.")
+    hits = index.search(embedder([args.query])[0], args.k)
+    for rank, hit in enumerate(hits, start=1):
+        chunk = hit.chunk
+        snippet = " ".join(chunk.text.split())
+        snippet = snippet if len(snippet) <= 240 else snippet[:237] + "..."
+        print(f"{rank}. {chunk.document_name}, page {chunk.page}  (score {hit.score:.3f})")
+        print(f"   {snippet}")
+    return 0
 
 
 # --- team server ----------------------------------------------------------------------
@@ -1084,6 +1230,8 @@ def format_event(event: Event) -> str:
             return f"Version {event.version_id} published{before}"
         case VersionRolledBack(payload=p):
             return f"Rolled back from {p.from_version_id} to {event.version_id}"
+        case KnowledgeIndexed(payload=p):
+            return f"Knowledge indexed: {p.documents} documents, {p.chunks} passages"
         case FeedbackReceived(payload=p):
             comment = " with a comment" if p.has_comment else ""
             return f"Answer of {event.version_id} rated {p.rating}{comment}"

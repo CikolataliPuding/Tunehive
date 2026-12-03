@@ -142,6 +142,25 @@ CORE_MESSAGES = (
         "The assistant could not be started, or it stopped answering. Try again; an admin can check the Hub's serving log.",
     ),
     QT_TRANSLATE_NOOP("StudioText", "Streamed answers are not supported yet."),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "Files ending in '{suffix}' can't be added. Use PDF, Word (.docx) or a text file (.txt, .md, .log).",
+    ),
+    QT_TRANSLATE_NOOP("StudioText", "The document '{name}' could not be found."),
+    QT_TRANSLATE_NOOP("StudioText", "The document '{name}' is larger than 200 MB."),
+    QT_TRANSLATE_NOOP("StudioText", "The document '{name}' could not be read."),
+    QT_TRANSLATE_NOOP(
+        "StudioText", "The PDF '{name}' is password-protected. Remove the password first."
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "The PDF '{name}' has no text to read; it may be scanned pages. Reading text from images is not supported yet.",
+    ),
+    QT_TRANSLATE_NOOP("StudioText", "The document '{name}' has no text."),
+    QT_TRANSLATE_NOOP("StudioText", "There is no document '{name}' in this assistant's knowledge."),
+    QT_TRANSLATE_NOOP("StudioText", "Add documents to the assistant's knowledge first."),
+    QT_TRANSLATE_NOOP("StudioText", "The documents are not indexed yet. Index them first."),
+    QT_TRANSLATE_NOOP("StudioText", "The search index is damaged. Index the documents again."),
     QT_TRANSLATE_NOOP("StudioText", "The base model could not be found."),
     QT_TRANSLATE_NOOP(
         "StudioText",

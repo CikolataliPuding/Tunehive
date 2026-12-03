@@ -1,0 +1,283 @@
+"""An assistant's knowledge base: its documents and a search index over them.
+
+Layout, inside ``assistants/<id>/knowledge/``::
+
+    knowledge.json          the documents (name, hash, pages, chunks) and settings
+    documents/<sha256>.<ext> a copy of every document, by content hash
+    index/index.json        what the index was built from (knowledge version, model)
+    index/chunks.jsonl      the chunks, in index order
+    index/vectors.safetensors  one normalized embedding per chunk
+
+The *knowledge version* is derived from the documents' hashes, the chunk settings and
+the embedding model, like a dataset version: the same documents with the same
+settings are always the same knowledge version. A version of the assistant records it.
+
+Search is exact cosine similarity over all chunks, which is fast for thousands of
+pages. A larger store (LanceDB, Qdrant) can replace :class:`VectorIndex` later.
+"""
+
+import hashlib
+import json
+import shutil
+from collections.abc import Callable, Sequence
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Literal
+
+from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
+
+from tunehive.core.errors import TunehiveError
+from tunehive.core.fileio import write_model_json
+from tunehive.core.knowledge.chunking import CHUNKING_ID, Chunk, ChunkSettings, chunk_document
+from tunehive.core.knowledge.documents import read_document
+
+KNOWLEDGE_DIR = "knowledge"
+MANIFEST = "knowledge.json"
+DOCUMENTS = "documents"
+INDEX = "index"
+INDEX_FILE = "index.json"
+CHUNKS_FILE = "chunks.jsonl"
+VECTORS_FILE = "vectors.safetensors"
+EMBED_BATCH = 32
+
+Embedder = Callable[[Sequence[str]], list[list[float]]]
+
+
+class DocumentEntry(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    sha256: str
+    name: str
+    kind: Literal["pdf", "docx", "text"]
+    file: str
+    """The copy's file name inside ``documents/``."""
+    pages: int
+    characters: int
+    chunks: int
+    added_at: AwareDatetime
+    added_by: str
+
+
+class KnowledgeManifest(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    format_version: Literal[1] = 1
+    chunking: ChunkSettings = Field(default_factory=ChunkSettings)
+    documents: list[DocumentEntry] = Field(default_factory=list)
+
+
+class IndexInfo(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    format_version: Literal[1] = 1
+    knowledge_version_id: str
+    embedding_model_id: str
+    embedding_model_revision: str | None
+    chunking_id: str
+    documents: int
+    chunks: int
+    dimensions: int
+    built_at: AwareDatetime
+
+
+class Hit(BaseModel):
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    chunk: Chunk
+    score: float
+
+
+def knowledge_version_id(
+    document_hashes: Sequence[str],
+    chunking: ChunkSettings,
+    embedding_model_id: str,
+    embedding_model_revision: str | None,
+) -> str:
+    canonical = json.dumps(
+        {
+            "documents": sorted(document_hashes),
+            "chunking": [CHUNKING_ID, chunking.model_dump()],
+            "embedding": [embedding_model_id, embedding_model_revision],
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    return "sha256:" + hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+class KnowledgeBase:
+    def __init__(self, folder: Path) -> None:
+        self.folder = folder
+
+    # --- documents ------------------------------------------------------------------------
+
+    def manifest(self) -> KnowledgeManifest:
+        path = self.folder / MANIFEST
+        if not path.is_file():
+            return KnowledgeManifest()
+        return KnowledgeManifest.model_validate_json(path.read_text(encoding="utf-8"))
+
+    def documents(self) -> list[DocumentEntry]:
+        return self.manifest().documents
+
+    def add(
+        self, path: Path, actor: str, now: datetime | None = None
+    ) -> tuple[DocumentEntry, bool]:
+        """Add a document (a copy is kept); returns its entry and whether it is new."""
+        document = read_document(path)
+        manifest = self.manifest()
+        existing = next((d for d in manifest.documents if d.sha256 == document.sha256), None)
+        if existing is not None:
+            return existing, False
+        chunks = chunk_document(document, manifest.chunking)
+        copy_name = f"{document.sha256}{path.suffix.lower()}"
+        (self.folder / DOCUMENTS).mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(path, self.folder / DOCUMENTS / copy_name)
+        entry = DocumentEntry(
+            sha256=document.sha256,
+            name=document.name,
+            kind=document.kind,
+            file=copy_name,
+            pages=len(document.pages),
+            characters=document.characters,
+            chunks=len(chunks),
+            added_at=now or datetime.now(UTC),
+            added_by=actor,
+        )
+        self._save(manifest.model_copy(update={"documents": [*manifest.documents, entry]}))
+        return entry, True
+
+    def remove(self, name_or_sha: str) -> DocumentEntry:
+        manifest = self.manifest()
+        entry = next(
+            (
+                d
+                for d in manifest.documents
+                if name_or_sha in (d.sha256, d.name) or d.sha256.startswith(name_or_sha)
+            ),
+            None,
+        )
+        if entry is None or len(name_or_sha) < 6:
+            raise TunehiveError("knowledge.document_not_found", name=name_or_sha)
+        remaining = [d for d in manifest.documents if d.sha256 != entry.sha256]
+        self._save(manifest.model_copy(update={"documents": remaining}))
+        (self.folder / DOCUMENTS / entry.file).unlink(missing_ok=True)
+        return entry
+
+    def chunks(self) -> list[Chunk]:
+        """All chunks of all documents, in document order (read from the copies)."""
+        manifest = self.manifest()
+        chunks: list[Chunk] = []
+        for entry in manifest.documents:
+            copy = self.folder / DOCUMENTS / entry.file
+            document = read_document(copy).model_copy(update={"name": entry.name})
+            chunks.extend(chunk_document(document, manifest.chunking))
+        return chunks
+
+    # --- the index ------------------------------------------------------------------------
+
+    def index_info(self) -> IndexInfo | None:
+        path = self.folder / INDEX / INDEX_FILE
+        if not path.is_file():
+            return None
+        return IndexInfo.model_validate_json(path.read_text(encoding="utf-8"))
+
+    def is_current(self, model_id: str, revision: str | None) -> bool:
+        """Whether the index matches the documents and the embedding model."""
+        info = self.index_info()
+        manifest = self.manifest()
+        expected = knowledge_version_id(
+            [d.sha256 for d in manifest.documents], manifest.chunking, model_id, revision
+        )
+        return info is not None and info.knowledge_version_id == expected
+
+    def build_index(
+        self,
+        embed: Embedder,
+        model_id: str,
+        revision: str | None,
+        progress: Callable[[int, int], None] | None = None,
+    ) -> IndexInfo:
+        """Embed every chunk and write the index; returns what it was built from."""
+        import numpy as np
+        from safetensors.numpy import save_file
+
+        manifest = self.manifest()
+        if not manifest.documents:
+            raise TunehiveError("knowledge.no_documents")
+        chunks = self.chunks()
+        vectors: list[list[float]] = []
+        for start in range(0, len(chunks), EMBED_BATCH):
+            batch = chunks[start : start + EMBED_BATCH]
+            vectors.extend(embed([c.text for c in batch]))
+            if progress is not None:
+                progress(min(start + EMBED_BATCH, len(chunks)), len(chunks))
+        matrix = np.asarray(vectors, dtype=np.float32)
+        norms = np.linalg.norm(matrix, axis=1, keepdims=True)
+        matrix = matrix / np.clip(norms, 1e-12, None)
+
+        staging = self.folder / f"{INDEX}.new"
+        shutil.rmtree(staging, ignore_errors=True)
+        staging.mkdir(parents=True)
+        save_file({"vectors": matrix}, str(staging / VECTORS_FILE))
+        with (staging / CHUNKS_FILE).open("w", encoding="utf-8", newline="\n") as handle:
+            for chunk in chunks:
+                handle.write(chunk.model_dump_json() + "\n")
+        info = IndexInfo(
+            knowledge_version_id=knowledge_version_id(
+                [d.sha256 for d in manifest.documents], manifest.chunking, model_id, revision
+            ),
+            embedding_model_id=model_id,
+            embedding_model_revision=revision,
+            chunking_id=CHUNKING_ID,
+            documents=len(manifest.documents),
+            chunks=len(chunks),
+            dimensions=int(matrix.shape[1]),
+            built_at=datetime.now(UTC),
+        )
+        write_model_json(staging / INDEX_FILE, info)
+        target = self.folder / INDEX
+        shutil.rmtree(target, ignore_errors=True)
+        staging.replace(target)
+        return info
+
+    def open_index(self) -> "VectorIndex":
+        info = self.index_info()
+        if info is None:
+            raise TunehiveError("knowledge.no_index")
+        return VectorIndex(self.folder / INDEX, info)
+
+    # --- helpers --------------------------------------------------------------------------
+
+    def _save(self, manifest: KnowledgeManifest) -> None:
+        self.folder.mkdir(parents=True, exist_ok=True)
+        write_model_json(self.folder / MANIFEST, manifest)
+
+
+class VectorIndex:
+    """Exact cosine search over the stored chunk embeddings."""
+
+    def __init__(self, folder: Path, info: IndexInfo) -> None:
+        from safetensors.numpy import load_file
+
+        self.info = info
+        self._vectors = load_file(str(folder / VECTORS_FILE))["vectors"]
+        with (folder / CHUNKS_FILE).open(encoding="utf-8") as handle:
+            self._chunks = [Chunk.model_validate_json(line) for line in handle if line.strip()]
+        if len(self._chunks) != self._vectors.shape[0]:
+            raise TunehiveError("knowledge.index_damaged")
+
+    def search(self, query_vector: Sequence[float], k: int = 5) -> list[Hit]:
+        import numpy as np
+
+        query = np.asarray(query_vector, dtype=np.float32)
+        norm = float(np.linalg.norm(query))
+        if norm == 0 or not self._chunks:
+            return []
+        scores = self._vectors @ (query / norm)
+        order = np.argsort(-scores)[: max(1, k)]
+        return [Hit(chunk=self._chunks[i], score=float(scores[i])) for i in order]
+
+
+def knowledge_folder(assistant_dir: Path) -> Path:
+    return assistant_dir / KNOWLEDGE_DIR

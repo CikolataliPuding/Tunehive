@@ -125,6 +125,23 @@ MESSAGES: Mapping[str, str] = {
         "can check the Hub's serving log."
     ),
     "serving.no_stream": "Streamed answers are not supported yet.",
+    "knowledge.unsupported_format": (
+        "Files ending in '{suffix}' can't be added. Use PDF, Word (.docx) or a text file "
+        "(.txt, .md, .log)."
+    ),
+    "knowledge.file_not_found": "The document '{name}' could not be found.",
+    "knowledge.too_large": "The document '{name}' is larger than 200 MB.",
+    "knowledge.unreadable": "The document '{name}' could not be read.",
+    "knowledge.encrypted_pdf": "The PDF '{name}' is password-protected. Remove the password first.",
+    "knowledge.no_text_pdf": (
+        "The PDF '{name}' has no text to read; it may be scanned pages. Reading text from "
+        "images is not supported yet."
+    ),
+    "knowledge.empty": "The document '{name}' has no text.",
+    "knowledge.document_not_found": "There is no document '{name}' in this assistant's knowledge.",
+    "knowledge.no_documents": "Add documents to the assistant's knowledge first.",
+    "knowledge.no_index": "The documents are not indexed yet. Index them first.",
+    "knowledge.index_damaged": "The search index is damaged. Index the documents again.",
     "model.not_found": "The base model could not be found.",
     "model.no_safetensors": (
         "This model has no safetensors weights. Tunehive does not load pickle-based "

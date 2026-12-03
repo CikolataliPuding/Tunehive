@@ -301,6 +301,23 @@ class VersionRolledBack(_EventBase):
     payload: VersionRolledBackPayload
 
 
+# --- knowledge (Phase 3) -----------------------------------------------------------------
+
+
+class KnowledgeIndexedPayload(_Model):
+    knowledge_version_id: Id
+    documents: int = Field(ge=0)
+    chunks: int = Field(ge=0)
+
+
+class KnowledgeIndexed(_EventBase):
+    """An assistant's documents were indexed for search. Counts only: never names or text."""
+
+    required_ids = ("assistant_id",)
+    type: Literal["knowledge.indexed"] = "knowledge.indexed"
+    payload: KnowledgeIndexedPayload
+
+
 # --- feedback from chat users (Phase 2) -------------------------------------------------
 
 
@@ -335,7 +352,8 @@ Event = Annotated[
     | VersionRejected
     | VersionPublished
     | VersionRolledBack
-    | FeedbackReceived,
+    | FeedbackReceived
+    | KnowledgeIndexed,
     Field(discriminator="type"),
 ]
 
