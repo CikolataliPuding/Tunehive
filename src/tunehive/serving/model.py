@@ -1,5 +1,7 @@
 """A version loaded for answering: its base model with its adapter.
 
+A documents-only version has no adapter: its base model answers alone, with the
+passages of its documents as context, in full precision as it was evaluated.
 Built on the same loading code as training and evaluation, so a version answers the
 way it was evaluated. The prompt is formatted like the training data: the chat
 template for chat-format versions, the instruction template (with the last user
@@ -12,6 +14,7 @@ from typing import Any, Literal
 
 from tunehive.core.assistants.versions import KNOWLEDGE_COPY, VERSION_FILE, VersionRecord
 from tunehive.core.datasets.formatting import instruction_prompt
+from tunehive.core.errors import TunehiveError
 from tunehive.core.evaluation.generation import context_length, generation_budget
 from tunehive.core.knowledge.base import INDEX_FILE
 from tunehive.core.knowledge.retrieval import Retriever, Source
@@ -47,9 +50,8 @@ class ServedModel:
         models_dir: Path | None = None,
         device_preference: Literal["auto", "cuda", "mps", "cpu"] = "auto",
     ) -> None:
-        """``version_dir`` holds ``version.json`` and the ``adapter`` folder."""
-        from peft import PeftModel
-
+        """``version_dir`` holds ``version.json``, the ``adapter`` folder (trained
+        versions) and the ``knowledge`` folder (versions with documents)."""
         from tunehive.core.training.runner import choose_device, load_base_model
 
         self.version = VersionRecord.model_validate_json(
@@ -58,6 +60,13 @@ class ServedModel:
         base = self.version.base_model
         ref = model_on_server(base.model_id, base.revision, models_dir)
         self.resolved: ResolvedModel = resolve_model(ref)
+        knowledge = version_dir / KNOWLEDGE_COPY
+        self.retriever: Retriever | None = (
+            Retriever.open(knowledge) if (knowledge / INDEX_FILE).is_file() else None
+        )
+        documents_only = self.version.kind == "documents"
+        if documents_only and self.retriever is None:
+            raise TunehiveError("knowledge.no_index")
         method: Literal["lora", "qlora"] = "qlora" if self.version.method == "qlora" else "lora"
         hardware = detect_hardware()
         if method == "qlora" and hardware.device != "cuda":
@@ -66,17 +75,18 @@ class ServedModel:
         model, tokenizer = load_base_model(self.resolved, method, self.device, hardware)
         tokenizer.padding_side = "left"
         tokenizer.truncation_side = "left"
-        self.model: Any = PeftModel.from_pretrained(model, str(version_dir / ADAPTER_DIR))
+        if documents_only:
+            self.model: Any = model  # no adapter: the base model as it was evaluated
+        else:
+            from peft import PeftModel
+
+            self.model = PeftModel.from_pretrained(model, str(version_dir / ADAPTER_DIR))
         if method != "qlora":
             self.model.to(self.device)
         self.model.eval()
         self.tokenizer = tokenizer
         self.context = context_length(model.config)
-        self.dataset_format = self.version.dataset.format
-        knowledge = version_dir / KNOWLEDGE_COPY
-        self.retriever: Retriever | None = (
-            Retriever.open(knowledge) if (knowledge / INDEX_FILE).is_file() else None
-        )
+        self.dataset_format = self.version.prompt_format
         self._lock = Lock()
 
     def generate(self, request: GenerateRequest) -> GenerateResult:

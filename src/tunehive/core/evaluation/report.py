@@ -8,6 +8,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict
 
 from tunehive.core.evaluation.evalset import SCORED_CHECKS
 from tunehive.core.evaluation.generation import GenerationSettings
+from tunehive.core.training.record import BaseModelRecord
 
 TIE_MARGIN = 0.05
 """Scored checks count as changed only if the score moves by more than this."""
@@ -58,9 +59,11 @@ class EvalSummary(BaseModel):
 class EvalReport(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    report_version: Literal[1] = 1
+    report_version: Literal[1, 2] = 2
+    """2: ``run_id`` may be None, for a base model evaluated with documents only."""
     assistant_id: str
-    run_id: str
+    run_id: str | None
+    """The evaluated run, or None for a documents-only evaluation of a base model."""
     created_at: AwareDatetime
     eval_set_name: str
     eval_set_hash: str
@@ -72,6 +75,9 @@ class EvalReport(BaseModel):
     """Eval questions that also appear in the training data (they should not)."""
     knowledge_version_id: str | None = None
     """The assistant's documents given as context to every answer, if it has any."""
+    base_model: BaseModelRecord | None = None
+    """The base model of a documents-only evaluation (pinned revision); None for runs.
+    Its variants are ``base`` (no documents) and ``candidate`` (with the documents)."""
     items: list[ItemResult]
     summary: EvalSummary
 

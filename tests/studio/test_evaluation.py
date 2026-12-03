@@ -1,7 +1,9 @@
 """Studio M3: evaluating runs and creating versions."""
 
+import hashlib
 import json
-from collections.abc import Iterator
+import re
+from collections.abc import Iterator, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -20,8 +22,10 @@ from tunehive.core.evaluation.report import (
     summarize,
 )
 from tunehive.core.identity import LocalIdentity
+from tunehive.core.knowledge.base import KnowledgeBase, knowledge_folder
+from tunehive.core.training.record import BaseModelRecord
 from tunehive.core.training.runner import run_training
-from tunehive.studio.data import EvaluationDetails
+from tunehive.studio.data import DOCUMENTS_ONLY, EvaluationDetails, load_evaluation
 from tunehive.studio.evaluation import EvaluationPage
 from tunehive.studio.i18n import install_language
 from tunehive.studio.main_window import MainWindow
@@ -277,5 +281,206 @@ def test_evaluate_and_version_a_run_from_studio(
         assert questions and questions[0].startswith("Create v1 from run #r1?")
         assert not page.create_version.isVisibleTo(page)
         qtbot.waitUntil(lambda: window.overview.versions.rowCount() == 1, timeout=10_000)
+    finally:
+        window.stop_jobs(timeout_seconds=30)
+
+
+# --- documents only: a base model without training -----------------------------------------
+
+
+def documents_report() -> EvalReport:
+    report = make_report(previous=None)
+    return report.model_copy(
+        update={
+            "run_id": None,
+            "knowledge_version_id": "sha256:kn",
+            "base_model": BaseModelRecord(
+                model_id="Qwen/Qwen2.5-1.5B-Instruct", source="hf", revision="abc", license=None
+            ),
+        }
+    )
+
+
+def test_documents_only_is_offered_when_the_assistant_has_documents(
+    qtbot: QtBot, tmp_path: Path
+) -> None:
+    page = EvaluationPage()
+    qtbot.addWidget(page)
+    page.set_runs([], [], has_documents=False)
+    assert page.no_runs.isVisibleTo(page)
+
+    with qtbot.waitSignal(page.run_selected) as selected:
+        page.set_runs([], [], has_documents=True)
+    assert selected.args == [DOCUMENTS_ONLY]
+    assert page.setup.isVisibleTo(page)
+    assert not page.no_runs.isVisibleTo(page)
+    assert page.base_model.isVisibleTo(page)
+    assert "No training needed" in page.compare_note.text()
+
+    evals = tmp_path / "evals.jsonl"
+    evals.write_text('{"prompt": "a", "reference": "b", "check": "exact"}\n', encoding="utf-8")
+    page.set_eval_set(evals)
+    qtbot.waitUntil(lambda: page.eval_set is not None, timeout=10_000)
+    assert not page.evaluate.isEnabled()  # no base model yet
+    page.base_model.setText("Qwen/Qwen2.5-1.5B-Instruct")
+    assert page.evaluate.isEnabled()
+    with qtbot.waitSignal(page.evaluate_documents_requested) as requested:
+        page.evaluate.click()
+    assert requested.args == ["Qwen/Qwen2.5-1.5B-Instruct", evals]
+
+    # With runs too, a run is selected first and the base model field goes away.
+    page.set_runs([finished_run("r1")], [], has_documents=True)
+    page.select_run("r1")
+    assert page.runs.count() == 2
+    assert not page.base_model.isVisibleTo(page)
+
+
+def test_a_documents_only_report_compares_with_and_without_documents(qtbot: QtBot) -> None:
+    page = EvaluationPage()
+    qtbot.addWidget(page)
+    page.set_runs([], [], has_documents=True)
+    details = EvaluationDetails(
+        run_id=DOCUMENTS_ONLY,
+        report=documents_report(),
+        version_id=None,
+        latest_version_id=None,
+        next_version_id="v1",
+    )
+    assert details.documents_only
+    assert details.can_create_version
+    page.show_details(details)
+    assert page.answers["base"].title.text() == "Without the documents"
+    assert page.answers["candidate"].title.text() == "With the documents"
+    banners = " ".join(
+        w.text()
+        for i in range(page.banner_layout.count())
+        if (item := page.banner_layout.itemAt(i)) is not None
+        and (w := item.widget()) is not None
+        and hasattr(w, "text")
+    )
+    assert "Base model Qwen/Qwen2.5-1.5B-Instruct, no training" in banners
+    assert "the base model without the documents" in banners
+    assert page.create_version.isEnabled()
+
+    changed = EvaluationDetails(
+        run_id=DOCUMENTS_ONLY,
+        report=documents_report(),
+        version_id=None,
+        latest_version_id=None,
+        next_version_id="v1",
+        knowledge_changed=True,
+    )
+    assert changed.outdated
+    page.show_details(changed)
+    assert not page.create_version.isEnabled()
+    assert page.version_note.text() == "Evaluate again with the current documents."
+
+
+def test_load_documents_evaluation_finds_its_version(tmp_path: Path) -> None:
+    from tunehive.core.assistants.versions import create_documents_version, documents_eval_dir
+    from tunehive.core.evaluation.run import REPORT_FILE
+    from tunehive.core.fileio import write_model_json
+    from tunehive.studio.data import load_assistant, load_documents_evaluation
+
+    project = Project.init(tmp_path / "proj", name="test", actor=IDENTITY.user_id)
+    project.create_assistant("Support", actor=IDENTITY.user_id, sink=lambda e: None)
+    assert load_documents_evaluation(project, "support").report is None
+    assert not load_assistant(project, "support").has_documents
+
+    base = index_manual(project, tmp_path)
+    info = base.index_info()
+    assert info is not None
+    report = documents_report().model_copy(
+        update={"assistant_id": "support", "knowledge_version_id": info.knowledge_version_id}
+    )
+    write_model_json(documents_eval_dir(project, "support") / REPORT_FILE, report)
+    details = load_documents_evaluation(project, "support")
+    assert (details.run_id, details.version_id, details.next_version_id) == (
+        DOCUMENTS_ONLY,
+        None,
+        "v1",
+    )
+    assert details.can_create_version
+    assert load_assistant(project, "support").has_documents
+
+    create_documents_version(project, "support", actor=IDENTITY.user_id, sink=lambda e: None)
+    assert load_documents_evaluation(project, "support").version_id == "v1"
+
+    more = tmp_path / "more.txt"
+    more.write_text("The fan belt is checked weekly.", encoding="utf-8")
+    base.add(more, IDENTITY.user_id)
+    base.build_index(words, "test/words", "r1")
+    evaluation = load_evaluation(project, "support", DOCUMENTS_ONLY)
+    assert evaluation.knowledge_changed
+    assert evaluation.version_id == "v1"
+
+
+def words(texts: Sequence[str]) -> list[list[float]]:
+    vectors = []
+    for value in texts:
+        vector = [0.0] * 32
+        for word in re.findall(r"\w+", value.casefold()):
+            vector[int(hashlib.md5(word.encode()).hexdigest(), 16) % 32] += 1.0
+        vectors.append(vector)
+    return vectors
+
+
+def index_manual(project: Project, tmp_path: Path) -> KnowledgeBase:
+    manual = tmp_path / "manual.txt"
+    manual.write_text("The safety valve opens at 10 bar.", encoding="utf-8")
+    base = KnowledgeBase(knowledge_folder(project.assistant_dir("support")))
+    base.add(manual, IDENTITY.user_id)
+    base.build_index(words, "test/words", "r1")
+    return base
+
+
+def test_version_the_documents_only_assistant_from_studio(
+    qtbot: QtBot, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tunehive.core.assistants.versions import documents_eval_dir, get_version
+    from tunehive.core.evaluation.run import REPORT_FILE
+    from tunehive.core.fileio import write_model_json
+
+    project = Project.init(tmp_path / "proj", name="test", actor=IDENTITY.user_id)
+    with project.event_log() as log:
+        project.create_assistant("Support", actor=IDENTITY.user_id, sink=log.record)
+    info = index_manual(project, tmp_path).index_info()
+    assert info is not None
+    report = documents_report().model_copy(
+        update={"assistant_id": "support", "knowledge_version_id": info.knowledge_version_id}
+    )
+    write_model_json(documents_eval_dir(project, "support") / REPORT_FILE, report)
+
+    settings = QSettings(str(tmp_path / "studio.ini"), QSettings.Format.IniFormat)
+    window = MainWindow(IDENTITY, settings, detect_hardware=False)
+    qtbot.addWidget(window)
+    page = window.evaluation_page
+    try:
+        window.open_project(project.root)
+        qtbot.waitUntil(lambda: page.current_run_id() == DOCUMENTS_ONLY, timeout=10_000)
+        qtbot.waitUntil(
+            lambda: page.details is not None and page.details.can_create_version, timeout=10_000
+        )
+        questions: list[str] = []
+
+        def confirm(_title: str, question: str) -> bool:
+            questions.append(question)
+            return True
+
+        monkeypatch.setattr(window, "confirm", confirm)
+        page.create_version.click()
+        qtbot.waitUntil(
+            lambda: page.details is not None and page.details.version_id == "v1", timeout=10_000
+        )
+        assert questions[0].startswith("Create v1 without training?")
+        assert "Qwen/Qwen2.5-1.5B-Instruct" in questions[0]
+        version = get_version(project, "support", "v1")
+        assert (version.kind, version.run_id) == ("documents", None)
+        qtbot.waitUntil(lambda: window.overview.versions.rowCount() == 1, timeout=10_000)
+        run_cell = window.overview.versions.item(0, 2)
+        assert run_cell is not None
+        assert run_cell.text() == "Documents only"
+        assert window.overview.base_model.detail.text() == "Documents only"
+        assert window.export_page.version.count() == 0  # nothing to export without an adapter
     finally:
         window.stop_jobs(timeout_seconds=30)

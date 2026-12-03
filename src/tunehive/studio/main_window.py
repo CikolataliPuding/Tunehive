@@ -20,7 +20,12 @@ from PySide6.QtWidgets import (
 )
 
 from tunehive.core.assistants.project import Assistant, Project
-from tunehive.core.assistants.versions import VersionRecord, create_version, list_versions
+from tunehive.core.assistants.versions import (
+    VersionRecord,
+    create_documents_version,
+    create_version,
+    list_versions,
+)
 from tunehive.core.datasets.editing import DatasetEditor, EditRecord
 from tunehive.core.datasets.lengths import LengthStats, measure_dataset_lengths
 from tunehive.core.datasets.sources import DATA_DIR, DatasetRef, fetch_dataset
@@ -34,6 +39,7 @@ from tunehive.core.identity import LocalIdentity
 from tunehive.core.jobs.child import JobResult
 from tunehive.core.knowledge.base import Hit, IndexInfo, KnowledgeBase, knowledge_folder
 from tunehive.core.models.hardware import HardwareInfo
+from tunehive.core.models.sources import ModelRef
 from tunehive.core.sync.client import HubClient
 from tunehive.core.sync.connection import HubConnection, load_connection
 from tunehive.core.sync.registry import submit_version
@@ -48,6 +54,7 @@ from tunehive.protocol.registry import RegistryAssistant
 from tunehive.studio import text
 from tunehive.studio.chrome import Sidebar, TeamPanel, TopBar
 from tunehive.studio.data import (
+    DOCUMENTS_ONLY,
     AssistantSnapshot,
     EvaluationDetails,
     KnowledgeSnapshot,
@@ -117,7 +124,7 @@ class ActiveEvaluation:
         self.bridge = bridge
         self.log = log
         self.log_file = log_file
-        self.run_id = process.job.run_id
+        self.run_id = process.job.run_id or DOCUMENTS_ONLY
 
     def close(self) -> None:
         self.log.close()
@@ -236,6 +243,7 @@ class MainWindow(QMainWindow):
         self.training_step.view.evaluate_requested.connect(self.open_evaluation)
         self.evaluation_page.run_selected.connect(self.load_evaluation)
         self.evaluation_page.evaluate_requested.connect(self.start_evaluation)
+        self.evaluation_page.evaluate_documents_requested.connect(self.start_documents_evaluation)
         self.evaluation_page.cancel_requested.connect(self.cancel_evaluation)
         self.evaluation_page.create_version_requested.connect(self.create_version)
         self.export_page.export_requested.connect(self.start_export)
@@ -357,7 +365,7 @@ class MainWindow(QMainWindow):
         self.sidebar.set_recent_runs(snapshot.runs)
         # The page wants versions oldest first; the snapshot lists them newest first.
         oldest_first = list(reversed(snapshot.versions))
-        self.evaluation_page.set_runs(snapshot.runs, oldest_first)
+        self.evaluation_page.set_runs(snapshot.runs, oldest_first, snapshot.has_documents)
         if self.project is not None:
             self.export_page.set_versions(
                 self.project.root, snapshot.assistant.assistant_id, oldest_first
@@ -1093,6 +1101,21 @@ class MainWindow(QMainWindow):
         self.evaluation_page.show_details(details)
 
     def start_evaluation(self, run_id: str, eval_set_path: Path) -> None:
+        self._start_evaluation(eval_set_path, run_id=run_id)
+
+    def start_documents_evaluation(self, base_model: str, eval_set_path: Path) -> None:
+        """Evaluate a base model answering from the assistant's documents, no training."""
+        folder = Path(base_model)
+        ref = (
+            ModelRef(source="local", ref=str(folder.resolve()))
+            if folder.is_absolute() and folder.is_dir()
+            else ModelRef(source="hf", ref=base_model)
+        )
+        self._start_evaluation(eval_set_path, base_model=ref)
+
+    def _start_evaluation(
+        self, eval_set_path: Path, run_id: str | None = None, base_model: ModelRef | None = None
+    ) -> None:
         project, assistant_id = self.project, self.assistant_id
         if project is None or assistant_id is None:
             return
@@ -1104,6 +1127,7 @@ class MainWindow(QMainWindow):
             project_root=project.root,
             assistant_id=assistant_id,
             run_id=run_id,
+            base_model=base_model,
             eval_set_path=eval_set_path.resolve(),
             actor=self.identity.user_id,
         )
@@ -1113,7 +1137,7 @@ class MainWindow(QMainWindow):
             process,
             bridge,
             project.event_log(),
-            (process.run_dir / EVAL_LOG).open("a", encoding="utf-8"),
+            (process.job_dir / EVAL_LOG).open("a", encoding="utf-8"),
         )
         self.evaluation = active
         bridge.event_received.connect(active.log.record)
@@ -1153,13 +1177,24 @@ class MainWindow(QMainWindow):
         if project is None or assistant_id is None or details is None or details.report is None:
             return
         summary = details.report.summary
-        question = self.tr(
-            "Create %1 from run %2? A version can't be changed or deleted later.\n\n"
-            "Compared with %3: %4 improved, %5 regressed, %6 unchanged."
-        )
+        documents_only = run_id == DOCUMENTS_ONLY
+        if documents_only:
+            base = details.report.base_model
+            question = self.tr(
+                "Create %1 without training? The base model %2 will answer only from the "
+                "assistant's documents. A version can't be changed or deleted later.\n\n"
+                "Compared with %3: %4 improved, %5 regressed, %6 unchanged."
+            )
+            subject = base.model_id if base is not None else ""
+        else:
+            question = self.tr(
+                "Create %1 from run %2? A version can't be changed or deleted later.\n\n"
+                "Compared with %3: %4 improved, %5 regressed, %6 unchanged."
+            )
+            subject = text.short_run(run_id)
         for placeholder, value in (
             ("%1", details.next_version_id),
-            ("%2", text.short_run(run_id)),
+            ("%2", subject),
             ("%3", self.evaluation_page.reference_name(details.report)),
             ("%4", text.integer(summary.improved)),
             ("%5", text.integer(summary.regressed)),
@@ -1171,6 +1206,10 @@ class MainWindow(QMainWindow):
 
         def work() -> VersionRecord:
             with project.event_log() as log:
+                if documents_only:
+                    return create_documents_version(
+                        project, assistant_id, actor=self.identity.user_id, sink=log.record
+                    )
                 return create_version(
                     project, assistant_id, run_id, actor=self.identity.user_id, sink=log.record
                 )

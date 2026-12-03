@@ -211,7 +211,8 @@ class ExportPage(QWidget):
             self.result.hide()
         self.assistant_id = assistant_id
         self.project_root = project_root
-        self.versions = list(reversed(versions))
+        # A documents-only version is the base model plus documents: no adapter to export.
+        self.versions = [v for v in reversed(versions) if v.kind == "trained"]
         if project_root is not None and (
             self.parent_dir is None or not self.parent_dir.is_relative_to(project_root)
         ):
@@ -274,9 +275,10 @@ class ExportPage(QWidget):
             return
         base = version.base_model
         self.base_model.set(base.model_id, base.license or self.tr("License unknown"))
+        dataset = version.dataset  # only trained versions are offered: they have one
         self.dataset.set(
-            version.dataset.name or "—",
-            self.tr("%1 rows").replace("%1", text.integer(version.dataset.num_rows)),
+            (dataset.name or "—") if dataset else "—",
+            self.tr("%1 rows").replace("%1", text.integer(dataset.num_rows)) if dataset else "",
         )
         summary = version.eval_summary
         compared = (
