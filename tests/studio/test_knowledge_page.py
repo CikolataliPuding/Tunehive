@@ -94,3 +94,79 @@ def test_documents_from_adding_to_searching(
     page.remove.click()
     qtbot.waitUntil(lambda: not page.snapshot.documents, timeout=10_000)
     assert not page.empty.isHidden()
+
+
+def _drawn_pdf(pages: int) -> bytes:
+    """A PDF whose pages have a drawing but no text, like scanned pages."""
+    objects = [b"<< /Type /Catalog /Pages 2 0 R >>", b""]
+    kids = []
+    for _ in range(pages):
+        stream = b"10 10 m 200 150 l S"
+        objects.append(b"<< /Length %d >>\nstream\n%s\nendstream" % (len(stream), stream))
+        objects.append(
+            b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 200] /Contents %d 0 R >>"
+            % len(objects)
+        )
+        kids.append(f"{len(objects)} 0 R")
+    objects[1] = f"<< /Type /Pages /Kids [{' '.join(kids)}] /Count {pages} >>".encode()
+    out = bytearray(b"%PDF-1.4\n")
+    offsets = []
+    for number, obj in enumerate(objects, start=1):
+        offsets.append(len(out))
+        out += b"%d 0 obj\n%s\nendobj\n" % (number, obj)
+    xref = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objects) + 1)
+    out += b"".join(b"%010d 00000 n \n" % offset for offset in offsets)
+    out += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (
+        len(objects) + 1,
+        xref,
+    )
+    return bytes(out)
+
+
+class PageReader:
+    description = "fake 1.0"
+    languages = "tur+eng"
+
+    def read_image(self, pgm: bytes) -> str:
+        return "Taranmış sayfa: kompresör yağı her ay kontrol edilir."
+
+
+def test_scanned_pdfs_are_read_with_ocr_and_show_progress(
+    qtbot: QtBot, window: MainWindow, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tunehive.core.knowledge import ocr
+
+    page = window.knowledge_page
+    window.show_step("knowledge")
+    scanned = tmp_path / "taranmis.pdf"
+    scanned.write_bytes(_drawn_pdf(3))
+
+    # Without Tesseract: a plain message on how to install it, nothing added.
+    monkeypatch.setattr(ocr, "default_engine", lambda: None)
+    page.add_requested.emit([scanned])
+    qtbot.waitUntil(lambda: "Tesseract" in page.status.text(), timeout=10_000)
+    assert "taranmis.pdf" in page.status.text()
+    assert not page.snapshot.documents
+    assert page.progress.isHidden()
+
+    # With it: progress per page, then the document marked as scanned.
+    updates: list[tuple[str, int, int]] = []
+    show = page.show_reading_progress
+
+    def record(name: str, done: int, total: int) -> None:
+        updates.append((name, done, total))
+        show(name, done, total)
+
+    monkeypatch.setattr(page, "show_reading_progress", record)
+    monkeypatch.setattr(ocr, "default_engine", PageReader)
+    page.add_requested.emit([scanned])
+    qtbot.waitUntil(lambda: len(page.snapshot.documents) == 1, timeout=10_000)
+    assert updates == [("taranmis.pdf", 1, 3), ("taranmis.pdf", 2, 3), ("taranmis.pdf", 3, 3)]
+    entry = page.snapshot.documents[0]
+    assert entry.ocr is not None
+    assert entry.ocr.pages == [1, 2, 3]
+    kind = page.table.item(0, 1)
+    assert kind is not None
+    assert kind.text() == "Scanned PDF"
+    assert "fake 1.0" in kind.toolTip()

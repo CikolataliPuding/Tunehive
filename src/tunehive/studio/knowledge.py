@@ -176,9 +176,17 @@ class KnowledgePage(QWidget):
         self.table.setRowCount(len(documents))
         kinds = {"pdf": "PDF", "docx": "Word", "text": self.tr("Text")}
         for row, doc in enumerate(documents):
+            kind = kinds.get(doc.kind, doc.kind)
+            if doc.ocr is not None:
+                scanned = len(doc.ocr.pages)
+                kind = (
+                    self.tr("Scanned PDF")
+                    if scanned >= doc.pages
+                    else self.tr("PDF, %1 scanned pages").replace("%1", text.integer(scanned))
+                )
             cells = [
                 doc.name,
-                kinds.get(doc.kind, doc.kind),
+                kind,
                 text.integer(doc.pages),
                 text.integer(doc.chunks),
                 text.relative_time(doc.added_at),
@@ -186,6 +194,12 @@ class KnowledgePage(QWidget):
             for column, value in enumerate(cells):
                 item = QTableWidgetItem(value)
                 item.setData(Qt.ItemDataRole.UserRole, doc.sha256)
+                if doc.ocr is not None:
+                    item.setToolTip(
+                        self.tr("Scanned pages read with OCR (%1, languages %2)")
+                        .replace("%1", doc.ocr.engine)
+                        .replace("%2", doc.ocr.languages)
+                    )
                 self.table.setItem(row, column, item)
         fit_height(self.table)
         if snapshot.state != "current":
@@ -210,6 +224,19 @@ class KnowledgePage(QWidget):
             self.tr("Indexing… %1 of %2 passages")
             .replace("%1", text.integer(done))
             .replace("%2", text.integer(total)),
+            error=False,
+        )
+
+    def show_reading_progress(self, name: str, done: int, total: int) -> None:
+        """Scanned pages of ``name`` being read with OCR."""
+        self.progress.setMaximum(max(total, 1))
+        self.progress.setValue(done)
+        self.progress.show()
+        self.show_status(
+            self.tr("Reading the scanned pages of %1 (OCR)… %2 of %3")
+            .replace("%1", name)
+            .replace("%2", text.integer(done))
+            .replace("%3", text.integer(total)),
             error=False,
         )
 

@@ -151,7 +151,7 @@ uv run tunehive knowledge search maint-assistant "How often is the oil filter ch
 uv run tunehive knowledge list maint-assistant
 ```
 
-Documents are read locally (PDF page by page, Word with its tables, text files in UTF-8 or the Turkish Windows encoding) and kept as copies in the assistant's `knowledge/` folder. They are split into passages of about 900 characters along paragraph boundaries; every passage remembers its document and page. The index uses the same small multilingual model as `semantic` checks, pinned, on the CPU, with exact cosine search, enough for thousands of pages. Scanned PDFs without text are reported (OCR comes later).
+Documents are read locally (PDF page by page, Word with its tables, text files in UTF-8 or the Turkish Windows encoding) and kept as copies in the assistant's `knowledge/` folder. They are split into passages of about 900 characters along paragraph boundaries; every passage remembers its document and page. The index uses the same small multilingual model as `semantic` checks, pinned, on the CPU, with exact cosine search, enough for thousands of pages. Scanned PDF pages (no text layer) are read with OCR on this computer: pages are rendered with PDFium and read by [Tesseract](https://github.com/tesseract-ocr/tesseract) in Turkish and English. Only pages without text are read this way, each keeps its page number, and the knowledge manifest records which pages were OCR'd and by which Tesseract version. Tunehive never downloads Tesseract: install it yourself (Windows: the UB Mannheim installer with Turkish ticked; Linux: `tesseract-ocr` and `tesseract-ocr-tur`). It is found on `PATH`, in its usual Windows folder, or through `TUNEHIVE_TESSERACT`; `TUNEHIVE_OCR_LANGUAGES` changes the languages (default `tur+eng`).
 
 **Answering with the documents.** Once an assistant's documents are indexed, everything uses them the same way:
 
@@ -388,4 +388,4 @@ scripts/         update_translations.py
 
 ## License
 
-MIT, see [LICENSE](LICENSE). Dependencies keep their own licenses: Studio uses PySide6 (LGPL) and pyqtgraph (MIT), not PyQt or Qt Charts (GPL); base models and datasets have their own licenses, which Tunehive records for every run and version.
+MIT, see [LICENSE](LICENSE). Dependencies keep their own licenses: Studio uses PySide6 (LGPL) and pyqtgraph (MIT), not PyQt or Qt Charts (GPL); scanned PDF pages are rendered with pypdfium2/PDFium (Apache-2.0 or BSD-3-Clause) and read by Tesseract (Apache-2.0), which runs as a separate program you install yourself and is neither linked nor bundled; base models and datasets have their own licenses, which Tunehive records for every run and version.

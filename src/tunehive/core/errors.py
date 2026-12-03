@@ -134,8 +134,34 @@ MESSAGES: Mapping[str, str] = {
     "knowledge.unreadable": "The document '{name}' could not be read.",
     "knowledge.encrypted_pdf": "The PDF '{name}' is password-protected. Remove the password first.",
     "knowledge.no_text_pdf": (
-        "The PDF '{name}' has no text to read; it may be scanned pages. Reading text from "
-        "images is not supported yet."
+        "No text could be found in the PDF '{name}'. If it is scanned, the scan may be "
+        "too faint or blurry to read."
+    ),
+    "knowledge.ocr_missing": (
+        "The PDF '{name}' has scanned pages. Reading them needs the free Tesseract OCR "
+        "program with Turkish language data, which Tunehive does not download itself. On "
+        "Windows, install Tesseract from the UB Mannheim installer and tick Turkish under "
+        "the additional languages; on Linux, install the 'tesseract-ocr' and "
+        "'tesseract-ocr-tur' packages. Then add the document again. If Tesseract is "
+        "installed somewhere else, set TUNEHIVE_TESSERACT to its path."
+    ),
+    "knowledge.ocr_not_found_at": (
+        "TUNEHIVE_TESSERACT is set to '{path}', but the Tesseract program is not there."
+    ),
+    "knowledge.ocr_broken": (
+        "The Tesseract program at '{path}' does not start. Reinstall it, then try again."
+    ),
+    "knowledge.ocr_language_missing": (
+        "Tesseract is installed, but its language data for {languages} is missing. Add "
+        "it (on Windows, run the Tesseract installer again and tick the language; on "
+        "Linux, install the 'tesseract-ocr-<language>' package), then try again."
+    ),
+    "knowledge.ocr_bad_languages": (
+        "TUNEHIVE_OCR_LANGUAGES must be Tesseract language codes joined with '+', "
+        "like 'tur+eng', not '{languages}'."
+    ),
+    "knowledge.ocr_failed": (
+        "Tesseract could not read page {page} of '{name}'. See the log file for details."
     ),
     "knowledge.empty": "The document '{name}' has no text.",
     "knowledge.document_not_found": "There is no document '{name}' in this assistant's knowledge.",

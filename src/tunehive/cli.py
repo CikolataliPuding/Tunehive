@@ -466,14 +466,21 @@ def _knowledge_add(args: argparse.Namespace) -> int:
     identity = load_or_create_identity()
     failed = 0
     for path in args.files:
+
+        def progress(done: int, total: int, name: str = path.name) -> None:
+            end = "\n" if done == total else ""
+            line = f"{name}: reading scanned pages (OCR) {done}/{total}"
+            print("\r" + line, end=end, file=sys.stderr, flush=True)
+
         try:
-            entry, new = base.add(path, identity.user_id)
+            entry, new = base.add(path, identity.user_id, progress=progress)
         except TunehiveError as exc:
             print(f"{path.name}: {exc.message}", file=sys.stderr)
             failed += 1
             continue
         if new:
-            print(f"Added {entry.name}: {entry.pages} pages, {entry.chunks} passages")
+            scanned = f" ({len(entry.ocr.pages)} read with OCR)" if entry.ocr else ""
+            print(f"Added {entry.name}: {entry.pages} pages{scanned}, {entry.chunks} passages")
         else:
             print(f"{path.name} is already there (as {entry.name}).")
     print(f"Index the documents with: tunehive knowledge index {args.assistant_id}")
@@ -488,7 +495,8 @@ def _knowledge_list(args: argparse.Namespace) -> int:
         print(f"No documents. Add some: tunehive knowledge add {args.assistant_id} FILE...")
         return 0
     for d in documents:
-        print(f"{d.sha256[:10]}  {d.name}  {d.kind}, {d.pages} pages, {d.chunks} passages")
+        scanned = f" ({len(d.ocr.pages)} with OCR)" if d.ocr else ""
+        print(f"{d.sha256[:10]}  {d.name}  {d.kind}, {d.pages} pages{scanned}, {d.chunks} passages")
     info = base.index_info()
     if info is None:
         print("Not indexed yet.")
