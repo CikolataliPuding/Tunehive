@@ -78,6 +78,8 @@ class CurrentRun(_Model):
     loss: float | None
     eta_seconds: float | None
     updated_at: AwareDatetime
+    worker_name: DisplayName | None = None
+    """The training server of a remote job; None when it runs on the member's own computer."""
 
 
 class TeamMember(_Model):

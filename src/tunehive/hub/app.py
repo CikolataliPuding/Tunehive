@@ -9,7 +9,7 @@ request back. The interactive API docs are off: fewer surfaces to review.
 
 import logging
 import re
-from collections.abc import Awaitable, Callable, MutableMapping
+from collections.abc import Awaitable, Callable, MutableMapping, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Any
@@ -17,7 +17,8 @@ from typing import Annotated, Any
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi import Path as Path_
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import FileResponse, JSONResponse, Response
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from tunehive.core.errors import TunehiveError, render_message
@@ -122,6 +123,42 @@ CHAT_HEADERS = {
     "Referrer-Policy": "no-referrer",
     "Cache-Control": "no-store",
 }
+PANEL_DIR = Path(__file__).parent / "panel"
+PANEL_HEADERS = {
+    **CHAT_HEADERS,
+    # Chat's policy, plus the app manifest and the service worker that keeps the files.
+    "Content-Security-Policy": (
+        "default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; "
+        "img-src 'self'; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'; "
+        "base-uri 'none'; form-action 'self'"
+    ),
+}
+PANEL_FILES = (
+    ("", "index.html", "text/html; charset=utf-8"),
+    ("app.js", "app.js", "text/javascript; charset=utf-8"),
+    ("app.css", "app.css", "text/css; charset=utf-8"),
+    ("sw.js", "sw.js", "text/javascript; charset=utf-8"),
+    ("manifest.webmanifest", "manifest.webmanifest", "application/manifest+json"),
+    ("icon-192.png", "icon-192.png", "image/png"),
+    ("icon-512.png", "icon-512.png", "image/png"),
+    ("apple-touch-icon.png", "apple-touch-icon.png", "image/png"),
+)
+"""(route under /panel/, file in PANEL_DIR, media type); the logo comes from the assets."""
+_PANEL_ORIGIN = re.compile(
+    r"^(https://[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*"
+    r"|http://(localhost|127\.0\.0\.1))(:[0-9]{1,5})?$"
+)
+
+
+def check_panel_origin(origin: str) -> str:
+    """An origin allowed to host Tunehive Panel elsewhere (e.g. ``https://panel.example.com``).
+
+    Only exact ``https`` origins (plain ``http`` only on this computer): no wildcards, paths
+    or credentials. Raises ``ValueError`` otherwise.
+    """
+    if not _PANEL_ORIGIN.fullmatch(origin):
+        raise ValueError(f"not an https origin: {origin!r}")
+    return origin
 
 
 class BodyLimit:
@@ -165,11 +202,13 @@ class BodyLimit:
             await _error(exc.status, exc.key)(scope, receive, send)
 
 
-def _static_file(body: bytes, media_type: str) -> Callable[[], Response]:
-    """An endpoint that always returns the same file, with Chat's locked-down headers."""
+def _static_file(
+    body: bytes, media_type: str, headers: dict[str, str] = CHAT_HEADERS
+) -> Callable[[], Response]:
+    """An endpoint that always returns the same file, with locked-down headers."""
 
     def serve() -> Response:
-        return Response(body, media_type=media_type, headers=CHAT_HEADERS)
+        return Response(body, media_type=media_type, headers=headers)
 
     return serve
 
@@ -180,10 +219,14 @@ def create_app(
     files: FileStore | None = None,
     upload_limit: int = MAX_UPLOAD_BYTES,
     serving: Answerer | None = None,
+    panel_origins: Sequence[str] = (),
 ) -> FastAPI:
     """``files`` holds uploaded datasets, results and version packages; without it,
     remote training and the registry are off. ``serving`` answers with published
-    versions (the OpenAI-compatible API and Tunehive Chat); without it, that is off."""
+    versions (the OpenAI-compatible API and Tunehive Chat); without it, that is off.
+    ``panel_origins`` are other sites allowed to call the API from a browser (Tunehive
+    Panel hosted elsewhere); the Hub's own ``/panel/`` needs none."""
+    origins = [check_panel_origin(origin) for origin in panel_origins]
     now: Clock = clock or (lambda: datetime.now(UTC))
     jobs = JobStore(store)
     registry = RegistryStore(store)
@@ -317,20 +360,52 @@ def create_app(
         more = len(events) == limit
         return EventPage(events=events, next_after=events[-1].seq if more else None)
 
+    @app.get(f"{API_PREFIX}/events/latest")
+    def latest_events(
+        _user: CurrentUser, limit: Annotated[int, Query(ge=1, le=200)] = 50
+    ) -> EventPage:
+        """The newest events, oldest first: the activity list of Tunehive Panel."""
+        return EventPage(events=store.latest_events(limit), next_after=None)
+
+    @app.get(f"{API_PREFIX}/runs/{{run_id}}/events")
+    def run_events(
+        run_id: Annotated[str, Path_(pattern=_ID)],
+        _user: CurrentUser,
+        after: Annotated[int, Query(ge=0)] = 0,
+        limit: Annotated[int, Query(ge=1, le=1000)] = 500,
+    ) -> EventPage:
+        """One run's events (its loss curve), wherever it trains; the team sees all events."""
+        events = store.events_for_run(run_id, after, limit)
+        more = len(events) == limit
+        return EventPage(events=events, next_after=events[-1].seq if more else None)
+
     @app.post(f"{API_PREFIX}/presence")
     def heartbeat(_beat: Heartbeat, user: CurrentUser) -> Team:
         """Say "I'm here"; returns the team panel, so one request per tick is enough."""
         moment = now()
         store.heartbeat(user, moment)
-        return store.team(moment)
+        return with_workers(store.team(moment))
 
     @app.delete(f"{API_PREFIX}/presence", status_code=204)
     def goodbye(user: CurrentUser) -> None:
         store.goodbye(user, now())
 
+    def with_workers(panel: Team) -> Team:
+        """Name the training server of each remote run, so the team sees where it runs."""
+        members = []
+        for member in panel.members:
+            run = member.current_run
+            job = jobs.job_for_run(run.run_id) if run is not None else None
+            if run is not None and job is not None and job.worker_name is not None:
+                member = member.model_copy(
+                    update={"current_run": run.model_copy(update={"worker_name": job.worker_name})}
+                )
+            members.append(member)
+        return panel.model_copy(update={"members": members})
+
     @app.get(f"{API_PREFIX}/team")
     def team(_user: CurrentUser) -> Team:
-        return store.team(now())
+        return with_workers(store.team(now()))
 
     @app.get(f"{API_PREFIX}/users")
     def users(_admin: Admin) -> list[Me]:
@@ -702,5 +777,30 @@ def create_app(
             route, _static_file(path.read_bytes(), media_type), include_in_schema=False
         )
 
+    # --- Tunehive Panel (a phone app: an installable page that uses the API above) --------
+
+    def to_panel() -> RedirectResponse:
+        return RedirectResponse("/panel/", status_code=308)
+
+    app.add_api_route("/panel", to_panel, include_in_schema=False)
+    panel_files = [(name, PANEL_DIR / file, kind) for name, file, kind in PANEL_FILES]
+    panel_files.append(("logo.svg", LOGO_FILE, "image/svg+xml"))
+    for name, path, media_type in panel_files:
+        app.add_api_route(
+            f"/panel/{name}",
+            _static_file(path.read_bytes(), media_type, PANEL_HEADERS),
+            include_in_schema=False,
+        )
+
     app.add_middleware(BodyLimit, limit=MAX_REQUEST_BYTES, upload_limit=upload_limit)
+    if origins:
+        # Bearer tokens, never cookies: no credentials mode, and only the listed origins.
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=origins,
+            allow_methods=["GET", "POST"],
+            allow_headers=["Authorization"],
+            allow_credentials=False,
+            max_age=600,
+        )
     return app

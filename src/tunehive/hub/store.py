@@ -250,6 +250,17 @@ class HubStore:
             for seq, received, body in rows
         ]
 
+    def latest_events(self, limit: int) -> list[ReceivedEvent]:
+        """The newest ``limit`` events, oldest first."""
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT seq, received_at, body FROM events ORDER BY seq DESC LIMIT ?", (limit,)
+            ).fetchall()
+        return [
+            ReceivedEvent(event=parse_event(body), received_at=_parse(received), seq=seq)
+            for seq, received, body in reversed(rows)
+        ]
+
     def events_for_run(self, run_id: str, after: int, limit: int) -> list[ReceivedEvent]:
         with self._lock:
             rows = self._conn.execute(

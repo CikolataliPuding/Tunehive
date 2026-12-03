@@ -228,6 +228,7 @@ def test_presence_and_the_team_panel(client: TestClient, store: HubStore, clock:
     assert run["assistant_name"] == "Destek"
     assert (run["step"], run["total_steps"], run["loss"]) == (40, 100, 1.25)
     assert run["base_model_id"] == "Qwen/Qwen2.5-0.5B-Instruct"
+    assert run["worker_name"] is None  # on the member's own computer
 
     finished = TrainingFinished(
         actor="x",

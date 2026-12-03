@@ -10,7 +10,7 @@
     tunehive-hub worker list
     tunehive-hub worker disable WORKER_ID
     tunehive-hub worker token WORKER_ID
-    tunehive-hub serve [--host 127.0.0.1] [--port 8765]
+    tunehive-hub serve [--host 127.0.0.1] [--port 8765] [--panel-origin URL]
 
 The database defaults to ``~/.tunehive/hub/hub.sqlite`` (``--db`` or
 ``$TUNEHIVE_HOME`` change it); uploaded datasets and training results go to a
@@ -60,6 +60,14 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--models-dir", type=Path, default=None, help="base models as <org>/<name> folders"
     )
     serve.add_argument("--device", default="auto", choices=["auto", "cuda", "mps", "cpu"])
+    serve.add_argument(
+        "--panel-origin",
+        action="append",
+        default=[],
+        metavar="URL",
+        help="another site allowed to host Tunehive Panel, e.g. https://panel.example.com "
+        "(repeatable; the Hub's own /panel/ needs none)",
+    )
 
     user = commands.add_parser("user", help="manage users")
     user_commands = user.add_subparsers(dest="user_command", required=True)
@@ -96,7 +104,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     db: Path = args.db or default_db()
     files: Path = args.files or db.parent / "files"
     if args.command == "serve":
-        return _serve(db, files, args.host, args.port, args.answer, args.models_dir, args.device)
+        return _serve(
+            db,
+            files,
+            args.host,
+            args.port,
+            args.answer,
+            args.models_dir,
+            args.device,
+            args.panel_origin,
+        )
     if args.command == "worker":
         return _worker_command(db, args)
     with HubStore(db) as store:
@@ -178,10 +195,11 @@ def _serve(
     answer: bool,
     models_dir: Path | None,
     device: str,
+    panel_origins: list[str],
 ) -> int:
     import uvicorn
 
-    from tunehive.hub.app import create_app
+    from tunehive.hub.app import check_panel_origin, create_app
     from tunehive.hub.files import FileStore
     from tunehive.hub.serving import ProcessServing
 
@@ -191,6 +209,11 @@ def _serve(
             "reverse proxy with TLS so tokens are not sent in clear.",
             file=sys.stderr,
         )
+    try:
+        origins = [check_panel_origin(origin.rstrip("/").lower()) for origin in panel_origins]
+    except ValueError as exc:
+        print(f"--panel-origin: {exc}. Use https://host[:port].", file=sys.stderr)
+        return 2
     from tunehive.core.jobs.awake import stay_awake
 
     stay_awake("Tunehive Hub is serving the team")
@@ -200,11 +223,12 @@ def _serve(
     file_store = FileStore(files)
     serving = ProcessServing(file_store, models_dir, device) if answer else None
     print(f"Tunehive Hub on http://{host}:{port} (database {db}, files {files})")
+    print(f"Tunehive Panel (phone app): http://{host}:{port}/panel/")
     if serving is not None:
         print(f"Answering with published assistants: Tunehive Chat on http://{host}:{port}/chat")
     try:
         uvicorn.run(
-            create_app(store, files=file_store, serving=serving),
+            create_app(store, files=file_store, serving=serving, panel_origins=origins),
             host=host,
             port=port,
             log_level="info",
