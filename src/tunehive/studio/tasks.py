@@ -16,6 +16,7 @@ class _TaskSignals(QObject):
     done = Signal(object)
     failed = Signal(object)
     progress = Signal(int, int)
+    update = Signal(object)
 
 
 class _Task(QRunnable):
@@ -31,6 +32,29 @@ class _Task(QRunnable):
             self._signals.failed.emit(exc)
             return
         self._signals.done.emit(result)
+
+
+def run_with_updates(
+    work: Callable[[Callable[[Any], None]], Any],
+    on_update: Callable[[Any], None],
+    on_done: Callable[[Any], None],
+    on_error: Callable[[Exception], None] | None = None,
+) -> None:
+    """Like :func:`run_with_progress`, but ``work`` reports any value (a tuple, say)
+    with ``report(value)``; each reaches ``on_update`` on the UI thread."""
+    signals = _TaskSignals()
+    _alive.add(signals)
+
+    def finish() -> None:
+        _alive.discard(signals)
+
+    signals.update.connect(on_update)
+    signals.done.connect(on_done)
+    signals.done.connect(finish)
+    if on_error is not None:
+        signals.failed.connect(on_error)
+    signals.failed.connect(finish)
+    QThreadPool.globalInstance().start(_Task(lambda: work(signals.update.emit), signals))
 
 
 def run_with_progress(
