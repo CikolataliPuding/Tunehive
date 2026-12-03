@@ -230,6 +230,7 @@ def test_a_worker_trains_a_job_end_to_end(hub: Hub) -> None:
     team = hub.http.get(f"{API}/team", headers=hub.user(hub.ali.token)).json()
     ayse = next(m for m in team["members"] if m["user_id"] == hub.ayse.user_id)
     assert ayse["current_run"]["run_id"] == "r1"  # remote runs show in the team panel
+    assert ayse["current_run"]["worker_name"] == "GPU server"  # and where they run
 
     result = b"PK fake zip"
     sha = hashlib.sha256(result).hexdigest()

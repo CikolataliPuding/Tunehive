@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a1424">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Tunehive">
+  <title>Tunehive Panel</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="logo.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="stylesheet" href="app.css">
+  <script type="module" src="app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><img src="logo.svg" alt="" width="24" height="24"> Tunehive <span class="muted" data-t="panel">Panel</span></div>
+    <div class="spacer"></div>
+    <span id="live" class="live" hidden></span>
+    <button id="logout" class="ghost" hidden data-t="logout">Sign out</button>
+  </header>
+
+  <main>
+    <section id="login" class="card narrow" hidden>
+      <h1 data-t="signin_title">Sign in</h1>
+      <p class="muted" data-t="signin_help">Follow your team's training from your phone. Use the token your Tunehive admin gave you.</p>
+      <form id="login-form">
+        <label for="hub" data-t="hub_label">Hub address</label>
+        <input id="hub" type="url" inputmode="url" autocomplete="url" spellcheck="false" placeholder="https://hub.example.ts.net">
+        <label for="token" data-t="token_label">Hub token</label>
+        <input id="token" type="password" autocomplete="off" spellcheck="false" required>
+        <label class="check"><input id="remember" type="checkbox"> <span data-t="remember">Remember on this device</span></label>
+        <button type="submit" class="primary" data-t="signin">Sign in</button>
+      </form>
+      <p id="login-error" class="error" hidden></p>
+    </section>
+
+    <section id="board" hidden>
+      <p id="hub-name" class="muted small"></p>
+      <p id="offline" class="banner" hidden></p>
+
+      <h2 data-t="training_now">Training now</h2>
+      <div id="runs"></div>
+      <p id="no-runs" class="muted" hidden data-t="no_runs">Nobody is training right now.</p>
+
+      <section id="detail" class="card" hidden>
+        <div class="row">
+          <h3 id="detail-title" data-t="run">Run</h3>
+          <div class="spacer"></div>
+          <button id="detail-close" class="ghost" data-t="close">Close</button>
+        </div>
+        <svg id="chart" viewBox="0 0 320 140" role="img" preserveAspectRatio="none"></svg>
+        <p id="chart-note" class="muted small"></p>
+        <button id="cancel" class="danger" hidden data-t="cancel">Cancel training</button>
+      </section>
+
+      <h2 data-t="jobs">My remote jobs</h2>
+      <div id="jobs"></div>
+      <p id="no-jobs" class="muted" hidden data-t="no_jobs">No remote jobs yet.</p>
+
+      <h2 data-t="team">Team</h2>
+      <ul id="team" class="list"></ul>
+
+      <h2 data-t="activity">Activity</h2>
+      <ul id="activity" class="list"></ul>
+    </section>
+  </main>
+</body>
+</html>

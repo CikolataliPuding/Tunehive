@@ -119,6 +119,22 @@ Each user connects once, with the token their admin gave them: in Studio, click 
 
 The Hub speaks plain HTTP. Beyond one machine, put it behind a reverse proxy with TLS so tokens don't travel in clear (it warns when you bind to a non-local address).
 
+### Tunehive Panel: training on your phone
+
+`http://hub-host:8765/panel/` is a small page for phones that installs like an app ("Add to Home Screen"). It shows who is training what, live progress with ETA and loss, where each run trains (a team server, or the member's own computer), a loss chart per run, the team's online status and recent activity. It can cancel your own remote jobs. It is English or Turkish, following the browser's language.
+
+Runs on a team server keep going, and stay visible, after the PC that started them is switched off. The panel sees what the Hub sees: runs started in Studio while it is connected to the Hub, and remote jobs. SSH runs (#21) only reach the Hub through the PC that started them, so they are not visible while it is off.
+
+Your phone has to reach the Hub. On the same network that works directly. Away from it, use a private network such as Tailscale or WireGuard rather than opening the Hub to the internet. `tailscale serve` also gives the Hub the HTTPS that installing the page needs.
+
+To host the page on another site, such as a subdomain of your own on Cloudflare Pages, or Vercel. The build writes `_headers` and `vercel.json` with the Hub's security headers:
+
+1. Run `uv run python scripts/build_panel.py`.
+2. Deploy `dist/panel` as a static site. For example, `npx wrangler pages deploy dist/panel --project-name tunehive-panel`; then add the subdomain under the project's Custom domains.
+3. Allow that site on the Hub with `tunehive-hub serve --panel-origin https://panel.example.com`.
+
+At sign-in the page asks for the Hub's address. The hosting site only serves the page's files: your data and token go straight from the phone to the Hub.
+
 ### Roles, review and publishing
 
 Every Hub user has a role: **admin** (everything, including users), **reviewer** (approve, reject, publish, roll back), **builder** (train, also on team servers, and submit versions; the default) or **member** (use published assistants). `tunehive-hub user add NAME --role reviewer` sets it, `tunehive-hub user role ID ROLE` changes it.
