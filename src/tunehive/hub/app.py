@@ -165,6 +165,15 @@ class BodyLimit:
             await _error(exc.status, exc.key)(scope, receive, send)
 
 
+def _static_file(body: bytes, media_type: str) -> Callable[[], Response]:
+    """An endpoint that always returns the same file, with Chat's locked-down headers."""
+
+    def serve() -> Response:
+        return Response(body, media_type=media_type, headers=CHAT_HEADERS)
+
+    return serve
+
+
 def create_app(
     store: HubStore,
     clock: Clock | None = None,
@@ -682,21 +691,16 @@ def create_app(
 
     # --- Tunehive Chat (a static page that uses the API above) ----------------------------
 
-    chat_files = {
-        "": (CHAT_DIR / "index.html", "text/html; charset=utf-8"),
-        "app.js": (CHAT_DIR / "app.js", "text/javascript; charset=utf-8"),
-        "app.css": (CHAT_DIR / "app.css", "text/css; charset=utf-8"),
-        "logo.svg": (LOGO_FILE, "image/svg+xml"),
-    }
-
-    @app.get("/chat", include_in_schema=False)
-    @app.get("/chat/{name}", include_in_schema=False)
-    def chat_page(name: str = "") -> Response:
-        if name not in chat_files:
-            raise HubError(404, "hub.not_found")
-        path, media_type = chat_files[name]
-        body = path.read_bytes()
-        return Response(body, media_type=media_type, headers=CHAT_HEADERS)
+    # A fixed route per file, read once at startup: no part of a request picks a file.
+    for route, path, media_type in (
+        ("/chat", CHAT_DIR / "index.html", "text/html; charset=utf-8"),
+        ("/chat/app.js", CHAT_DIR / "app.js", "text/javascript; charset=utf-8"),
+        ("/chat/app.css", CHAT_DIR / "app.css", "text/css; charset=utf-8"),
+        ("/chat/logo.svg", LOGO_FILE, "image/svg+xml"),
+    ):
+        app.add_api_route(
+            route, _static_file(path.read_bytes(), media_type), include_in_schema=False
+        )
 
     app.add_middleware(BodyLimit, limit=MAX_REQUEST_BYTES, upload_limit=upload_limit)
     return app

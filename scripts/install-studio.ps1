@@ -76,7 +76,8 @@ $Python = Join-Path $AppDir ".venv\Scripts\python.exe"
 if (-not (Test-Path $Pythonw)) { throw "The environment has no pythonw.exe: $Pythonw" }
 
 Write-Step "Creating the icon"
-& $Python -m tunehive.studio.logo $IconFile
+Push-Location $InstallDir
+try { & $Python -m tunehive.studio.logo } finally { Pop-Location }
 if ($LASTEXITCODE -ne 0) { throw "Could not write the icon." }
 
 Write-Step "Creating shortcuts"
