@@ -35,6 +35,7 @@ class TopBar(QWidget):
     assistant_selected = Signal(str)
     new_assistant_requested = Signal()
     hub_requested = Signal()
+    server_requested = Signal()
     theme_toggle_requested = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
@@ -60,6 +61,10 @@ class TopBar(QWidget):
         self.hub.setObjectName("HubButton")
         self.hub.setCursor(Qt.CursorShape.PointingHandCursor)
         self.hub.setToolTip(self.tr("Team server settings"))
+        self.server = QPushButton(self.tr("Connect a server"))
+        self.server.setObjectName("HubButton")
+        self.server.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.server.setToolTip(self.tr("Train on your own computer or server over SSH"))
         self.theme = QPushButton()
         self.theme.setObjectName("HubButton")
         self.theme.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -77,6 +82,7 @@ class TopBar(QWidget):
         layout.addStretch(1)
         layout.addWidget(self.hardware)
         layout.addSpacing(8)
+        layout.addWidget(self.server)
         layout.addWidget(self.hub)
         layout.addWidget(self.theme)
         layout.addSpacing(8)
@@ -84,6 +90,7 @@ class TopBar(QWidget):
 
         self.set_hub_state("off")
         self.hub.clicked.connect(self.hub_requested)
+        self.server.clicked.connect(self.server_requested)
         self.theme.clicked.connect(self.theme_toggle_requested)
         self.selector.currentIndexChanged.connect(self._on_index_changed)
         self.new_button.clicked.connect(self.new_assistant_requested)

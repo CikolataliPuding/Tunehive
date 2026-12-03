@@ -143,6 +143,20 @@ CORE_MESSAGES = (
     ),
     QT_TRANSLATE_NOOP("StudioText", "{host} did not answer in time."),
     QT_TRANSLATE_NOOP(
+        "StudioText", "Tunehive could not make its SSH key. See the log file for details."
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText", "Your SSH config already has a server named {host}. Pick another name."
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "No terminal program was found to type the server's password in. Add the key by hand with ssh-copy-id.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "Check the server's details: a name and user made of letters, digits, '.', '_' or '-', a host name or IP address, and a port between 1 and 65535.",
+    ),
+    QT_TRANSLATE_NOOP(
         "StudioText",
         "Tunehive is not installed on {host}. Set it up from Studio or with 'tunehive ssh setup {host}'.",
     ),

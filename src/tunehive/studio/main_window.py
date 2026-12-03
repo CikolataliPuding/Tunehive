@@ -90,6 +90,7 @@ from tunehive.studio.jobs import JobBridge
 from tunehive.studio.knowledge import KnowledgePage
 from tunehive.studio.pages import NewAssistantDialog, OverviewPage, WelcomePage
 from tunehive.studio.publish import PublishPage
+from tunehive.studio.server_dialog import ServerDialog
 from tunehive.studio.sync import SyncClient
 from tunehive.studio.tasks import run_in_background, run_with_progress, run_with_updates
 from tunehive.studio.theme import THEME_KEY, ThemeName, current_theme
@@ -244,6 +245,7 @@ class MainWindow(QMainWindow):
         self.sync.team_changed.connect(self._on_team)
         self.sync.status_changed.connect(self._on_hub_status)
         self.top_bar.hub_requested.connect(self.ask_hub)
+        self.top_bar.server_requested.connect(self.ask_server)
         self.top_bar.theme_toggle_requested.connect(self.toggle_theme)
         self._on_hub_status(self.sync.state, self.sync.error_key)
         self.top_bar.assistant_selected.connect(self.select_assistant)
@@ -1542,6 +1544,18 @@ class MainWindow(QMainWindow):
         dialog = HubDialog(self.sync.connection, self)
         if dialog.exec() and dialog.changed:
             self.sync.set_connection(dialog.connection)
+
+    def ask_server(self) -> None:
+        """Add a server reached over SSH; it then shows under "Train on"."""
+        dialog = ServerDialog(self)
+        if dialog.exec() and dialog.host is not None:
+            self.refresh_ssh_hosts()
+            self.statusBar().showMessage(
+                self.tr('Connected to %1. Choose it under "Train on" in a new run.').replace(
+                    "%1", dialog.host
+                ),
+                15_000,
+            )
 
     def _on_team(self, team: Team | None) -> None:
         self.team_members = list(team.members) if team is not None else []
