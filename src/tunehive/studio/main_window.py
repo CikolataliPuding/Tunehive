@@ -34,6 +34,20 @@ from tunehive.core.identity import LocalIdentity
 from tunehive.core.jobs.child import JobResult
 from tunehive.core.knowledge.base import Hit, IndexInfo, KnowledgeBase, knowledge_folder
 from tunehive.core.models.hardware import HardwareInfo
+from tunehive.core.ssh.client import (
+    ServerCheck,
+    SshRun,
+    SshServer,
+    cancel_ssh_run,
+    clean_ssh_run,
+    fetch_ssh_result,
+    install_on_server,
+    needs_ssh_follow,
+    poll_ssh_run,
+    read_ssh_run,
+    start_ssh_run,
+)
+from tunehive.core.ssh.hosts import list_hosts
 from tunehive.core.sync.client import HubClient
 from tunehive.core.sync.connection import HubConnection, load_connection
 from tunehive.core.sync.registry import submit_version
@@ -60,7 +74,7 @@ from tunehive.studio.data import (
     load_project,
     load_run,
 )
-from tunehive.studio.draft import RunDraft
+from tunehive.studio.draft import RunDraft, ssh_host
 from tunehive.studio.editor import DataEditorPage
 from tunehive.studio.evaluation import EvaluationPage
 from tunehive.studio.export import ExportPage
@@ -76,6 +90,14 @@ from tunehive.studio.wizard import DatasetStep, ModelStep, TrainingStep
 
 LAST_PROJECT_KEY = "last_project"
 REMOTE_POLL_MS = 3000
+SSH_RETRY_KEYS = frozenset({"ssh.unreachable", "ssh.timeout", "ssh.unknown_host"})
+"""Connection problems that following a run on an SSH server rides out."""
+
+
+def _as_tunehive_error(exc: Exception) -> TunehiveError:
+    return exc if isinstance(exc, TunehiveError) else TunehiveError("ssh.server_error", host="")
+
+
 LAST_EVAL_SET_KEY = "last_eval_set"
 TRAIN_LOG = "train.log"
 
@@ -98,12 +120,17 @@ class ActiveRun:
 
 
 class RemoteFollow:
-    """A run training on a team server that this window follows through the Hub."""
+    """A run training on a server that this window follows: a team server through the
+    Hub, or (with ``ssh_host``) the user's own server over SSH."""
 
-    def __init__(self, run_dir: Path, history: RunHistory) -> None:
+    def __init__(self, run_dir: Path, history: RunHistory, ssh_host: str | None = None) -> None:
         self.run_dir = run_dir
         self.history = history
         self.job: JobInfo | None = None
+        self.ssh_host = ssh_host
+        self.ssh_run: SshRun | None = None
+        self.unreachable = False
+        """The last poll could not reach the SSH server (the run goes on there)."""
         self.polling = False
 
 
@@ -232,6 +259,8 @@ class MainWindow(QMainWindow):
         self.model_step.changed.connect(self.measure_lengths)
         self.training_step.setup.start_requested.connect(self.start_run)
         self.training_step.setup.go_to.connect(self.show_step)
+        self.training_step.setup.ssh_check_requested.connect(self.check_ssh_server)
+        self.training_step.setup.ssh_setup_requested.connect(self.setup_ssh_server)
         self.training_step.view.cancel_requested.connect(self.cancel_run)
         self.training_step.view.evaluate_requested.connect(self.open_evaluation)
         self.evaluation_page.run_selected.connect(self.load_evaluation)
@@ -388,6 +417,7 @@ class MainWindow(QMainWindow):
         if step == "training" and self.training_step.currentWidget() is self.training_step.setup:
             self.training_step.setup.refresh()
             self.refresh_workers()
+            self.refresh_ssh_hosts()
         page = self.overview if step == "overview" else self.step_pages[step]
         self.pages.setCurrentWidget(page)
 
@@ -459,6 +489,9 @@ class MainWindow(QMainWindow):
             )
         except (TunehiveError, ValidationError, ValueError) as exc:
             self._on_error(exc)
+            return
+        if (host := ssh_host(target)) is not None:
+            self.start_ssh_run(config, host)
             return
         if target is not None:
             self.start_remote_run(config, target)
@@ -881,24 +914,34 @@ class MainWindow(QMainWindow):
                     if not runs_dir.is_dir():
                         continue
                     for run_dir in runs_dir.iterdir():
-                        if run_dir.is_dir() and needs_follow(run_dir):
+                        if run_dir.is_dir() and (
+                            needs_follow(run_dir) or needs_ssh_follow(run_dir)
+                        ):
                             events = log.events(run_id=run_dir.name)
                             found.append((run_dir, RunHistory.from_events(run_dir.name, events)))
             return found
 
         def add(found: list[tuple[Path, RunHistory]]) -> None:
             for run_dir, history in found:
-                self.remote_runs.setdefault(run_dir.name, RemoteFollow(run_dir, history))
+                ssh_run = read_ssh_run(run_dir)
+                follow = RemoteFollow(run_dir, history, ssh_run.host if ssh_run else None)
+                follow.ssh_run = ssh_run
+                self.remote_runs.setdefault(run_dir.name, follow)
             self.poll_remote_runs()
 
         run_in_background(find, add, self._on_error)
 
     def poll_remote_runs(self) -> None:
         connection, project = self.sync.connection, self.project
-        if connection is None or project is None:
+        if project is None:
             return
         for run_id, follow in list(self.remote_runs.items()):
             if follow.polling:
+                continue
+            if follow.ssh_host is not None:
+                self._poll_ssh_run(run_id, follow, project)
+                continue
+            if connection is None:
                 continue
             follow.polling = True
 
@@ -959,6 +1002,8 @@ class MainWindow(QMainWindow):
             self.refresh()  # the run list shows the new state
 
     def _remote_note(self, follow: RemoteFollow) -> str:
+        if follow.ssh_host is not None:
+            return self._ssh_note(follow, follow.ssh_host)
         job = follow.job
         server = job.worker_name if job is not None and job.worker_name else self.tr("a server")
         if job is None or job.state == "queued":
@@ -974,6 +1019,9 @@ class MainWindow(QMainWindow):
     def cancel_remote_run(self, run_id: str) -> None:
         connection = self.sync.connection
         follow = self.remote_runs.get(run_id)
+        if follow is not None and follow.ssh_host is not None:
+            self._cancel_ssh_run(follow, follow.ssh_host)
+            return
         if connection is None or follow is None or follow.job is None:
             return
         job_id = follow.job.job_id
@@ -984,6 +1032,170 @@ class MainWindow(QMainWindow):
 
         def cancelled(job: JobInfo) -> None:
             follow.job = job
+            self.poll_remote_runs()
+
+        run_in_background(cancel, cancelled, self._on_error)
+
+    # --- runs on your own server over SSH ---------------------------------------------------
+
+    def refresh_ssh_hosts(self) -> None:
+        """Load the hosts of ~/.ssh/config for the "Train on" choice."""
+        setup = self.training_step.setup
+        run_in_background(list_hosts, setup.set_ssh_hosts, lambda _exc: None)
+
+    def check_ssh_server(self, host: str) -> None:
+        """Reach the server, check its Tunehive version and read its GPU."""
+        setup = self.training_step.setup
+
+        def check() -> ServerCheck:
+            return SshServer(host).check()
+
+        def failed(exc: Exception) -> None:
+            setup.set_ssh_error(host, _as_tunehive_error(exc))
+
+        run_in_background(check, lambda result: setup.set_ssh_check(host, result), failed)
+
+    def setup_ssh_server(self, host: str) -> None:
+        """Install this Tunehive on the server (a few minutes; it downloads PyTorch there)."""
+        setup = self.training_step.setup
+        setup.set_ssh_installing(host)
+
+        def install() -> ServerCheck:
+            return install_on_server(SshServer(host))
+
+        def failed(exc: Exception) -> None:
+            setup.set_ssh_error(host, _as_tunehive_error(exc))
+
+        run_in_background(install, lambda result: setup.set_ssh_check(host, result), failed)
+
+    def start_ssh_run(self, config: TrainingConfig, host: str) -> None:
+        setup = self.training_step.setup
+        setup.start.setEnabled(False)
+        self.statusBar().showMessage(self.tr("Sending the run to %1…").replace("%1", host))
+
+        def start() -> SshRun:
+            return start_ssh_run(SshServer(host), config)
+
+        def started(run: SshRun) -> None:
+            setup.start.setEnabled(True)
+            self.statusBar().showMessage(
+                self.tr("The run is training on %1.").replace("%1", host), 10_000
+            )
+            follow = RemoteFollow(config.output_dir, RunHistory(config.run_id), host)
+            follow.ssh_run = run
+            self.remote_runs[config.run_id] = follow
+            self.training_step.view.show_run(
+                follow.history, live=True, memory=("—", ""), remote_note=self._remote_note(follow)
+            )
+            self.training_step.show_view()
+            self.show_step("training")
+            self.refresh()
+            self.poll_remote_runs()
+
+        def failed(exc: Exception) -> None:
+            setup.start.setEnabled(True)
+            self.statusBar().clearMessage()
+            shutil.rmtree(config.output_dir, ignore_errors=True)
+            if isinstance(exc, TunehiveError) and exc.key.startswith("ssh."):
+                setup.set_ssh_error(host, exc)
+            self._on_error(exc)
+
+        run_in_background(start, started, failed)
+
+    def _poll_ssh_run(self, run_id: str, follow: RemoteFollow, project: Project) -> None:
+        host = follow.ssh_host
+        assert host is not None
+        follow.polling = True
+
+        def poll() -> tuple[SshRun, list[Event], bool]:
+            server = SshServer(host)
+            with project.event_log() as log:
+                result = poll_ssh_run(server, follow.run_dir, log)
+            fetched = False
+            if result.run.state == "finished":
+                fetch_ssh_result(server, follow.run_dir)
+                fetched = True
+            elif result.run.state == "cancelled":
+                clean_ssh_run(server, run_id)
+            return result.run, result.new, fetched
+
+        def done(result: tuple[SshRun, list[Event], bool]) -> None:
+            self._on_ssh_polled(run_id, *result)
+
+        def failed(exc: Exception) -> None:
+            follow = self.remote_runs.get(run_id)
+            if follow is None:
+                return
+            follow.polling = False
+            if isinstance(exc, TunehiveError) and exc.key in SSH_RETRY_KEYS:
+                if not follow.unreachable:  # keep following; the run goes on there
+                    follow.unreachable = True
+                    self._refresh_remote_note(run_id, follow)
+                return
+            self.remote_runs.pop(run_id, None)
+            self._on_error(exc)
+
+        run_in_background(poll, done, failed)
+
+    def _on_ssh_polled(self, run_id: str, run: SshRun, new: list[Event], fetched: bool) -> None:
+        follow = self.remote_runs.get(run_id)
+        if follow is None:
+            return
+        follow.polling = False
+        follow.unreachable = False
+        follow.ssh_run = run
+        state_before = follow.history.state
+        for event in new:
+            follow.history.add(event)
+        view = self.training_step.view
+        showing = view.history is not None and view.history.run_id == run_id
+        if run.state in ("finished", "failed", "cancelled", "lost"):
+            self.remote_runs.pop(run_id, None)
+            if showing:
+                view.set_remote_note(None)
+                view.set_live(False)
+                if fetched:
+                    self._show_peak_memory(run_id, follow.run_dir)
+            self.refresh()
+            if fetched:
+                self.statusBar().showMessage(
+                    self.tr("Run %1 finished on %2; its result is here.")
+                    .replace("%1", text.short_run(run_id))
+                    .replace("%2", run.host),
+                    10_000,
+                )
+            return
+        self._refresh_remote_note(run_id, follow)
+        if follow.history.state != state_before:
+            self.refresh()  # the run list shows the new state
+
+    def _refresh_remote_note(self, run_id: str, follow: RemoteFollow) -> None:
+        view = self.training_step.view
+        if view.history is not None and view.history.run_id == run_id:
+            view.remote_note = self._remote_note(follow)
+            view.refresh()
+
+    def _ssh_note(self, follow: RemoteFollow, host: str) -> str:
+        run = follow.ssh_run
+        if follow.unreachable:
+            return self.tr(
+                "Can't reach %1 right now; trying again. The run continues on the server."
+            ).replace("%1", host)
+        if run is not None and run.state == "finished":
+            return self.tr("Finished on %1. Downloading the result…").replace("%1", host)
+        if run is not None and run.cancel_requested:
+            return self.tr("Cancelling on %1…").replace("%1", host)
+        return self.tr("Training on %1 over SSH. Studio can be closed; the run continues.").replace(
+            "%1", host
+        )
+
+    def _cancel_ssh_run(self, follow: RemoteFollow, host: str) -> None:
+        def cancel() -> SshRun:
+            return cancel_ssh_run(SshServer(host), follow.run_dir)
+
+        def cancelled(run: SshRun) -> None:
+            follow.ssh_run = run
+            self._refresh_remote_note(follow.run_dir.name, follow)
             self.poll_remote_runs()
 
         run_in_background(cancel, cancelled, self._on_error)

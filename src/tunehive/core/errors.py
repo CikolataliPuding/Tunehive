@@ -107,6 +107,60 @@ MESSAGES: Mapping[str, str] = {
     "job.result_invalid": "The training result from the server is damaged or incomplete.",
     "job.result_missing": "The server has no result for this run yet.",
     "job.no_worker": "No training server is connected to the team server.",
+    "ssh.invalid_host": (
+        "That server name can't be used. Use a Host from your SSH config or user@server."
+    ),
+    "ssh.not_installed": (
+        "The OpenSSH client (ssh) was not found on this computer. Install it first."
+    ),
+    "ssh.unknown_host": "The server name {host} could not be found. Check that it is right.",
+    "ssh.unreachable": (
+        "The server {host} can't be reached. Check that it is on and on the network."
+    ),
+    "ssh.auth_failed": (
+        "{host} did not accept the login. Tunehive uses your SSH keys and never asks for a "
+        "password: check that 'ssh {host}' works in a terminal without one."
+    ),
+    "ssh.host_key": (
+        "The host key of {host} is not known yet or has changed. Connect once in a terminal "
+        "with 'ssh {host}' and check the key."
+    ),
+    "ssh.timeout": "{host} did not answer in time.",
+    "ssh.tunehive_missing": (
+        "Tunehive is not installed on {host}. Set it up from Studio or with "
+        "'tunehive ssh setup {host}'."
+    ),
+    "ssh.version_mismatch": (
+        "{host} has Tunehive {remote} and this computer has {local}. Update the server from "
+        "Studio or with 'tunehive ssh setup {host}'."
+    ),
+    "ssh.no_gpu": (
+        "{host} has no NVIDIA GPU that Tunehive can use, so QLoRA can't run there. Choose LoRA "
+        "or another server."
+    ),
+    "ssh.uv_missing": (
+        "uv is not installed on {host}. Install it there first "
+        "(https://docs.astral.sh/uv/), then set up the server again."
+    ),
+    "ssh.no_source": (
+        "This Tunehive can't be copied to a server because it doesn't run from a source "
+        "folder with uv. Install the same version on the server yourself."
+    ),
+    "ssh.build_failed": "Tunehive could not be packaged for the server. See the log file.",
+    "ssh.install_failed": "Installing Tunehive on {host} failed. See the log file for details.",
+    "ssh.server_error": "Tunehive on {host} reported an error. See the log file for details.",
+    "ssh.invalid_run": (
+        "This run's ID can't be used on a server. Use letters, digits, '-' and '_' only."
+    ),
+    "ssh.invalid_request": "The server could not read the request.",
+    "ssh.run_exists": "The server already has a run with this ID.",
+    "ssh.run_not_found": "The server has no files for this run.",
+    "ssh.run_active": "The run is still training on the server.",
+    "ssh.dataset_missing": "The dataset did not arrive on the server. Start the run again.",
+    "ssh.too_large": "The dataset is too large to send to the server (4 GiB at most).",
+    "ssh.run_lost": (
+        "The run stopped on the server without a result. The server may have restarted."
+    ),
     "hub.role_required": "Your role on the team server doesn't allow this.",
     "registry.invalid_package": "The version package is damaged or incomplete.",
     "registry.version_exists": (

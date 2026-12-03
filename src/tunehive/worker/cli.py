@@ -3,11 +3,16 @@
     tunehive-worker connect URL [--token-stdin]   the worker token from `tunehive-hub worker add`
     tunehive-worker status
     tunehive-worker run [--work-dir DIR] [--models-dir DIR] [--keep-files]
+    tunehive-worker ssh ...                       used by Studio and the CLI over SSH
 
 The connection is saved in ``~/.tunehive/worker.json`` (``$TUNEHIVE_HOME`` changes
 the folder), never in a project. The worker only connects out to the Hub; training
 data arrives from the Hub and the result goes back to it. A server without internet
 access can keep models in ``--models-dir`` as ``<org>/<name>`` folders.
+
+``tunehive-worker ssh`` is not for people: Studio and ``tunehive train --ssh`` run it
+over SSH to train on a personal server without a Hub (see ``tunehive.core.ssh``).
+Such a server keeps models for offline use in ``~/.tunehive/models/<org>/<name>``.
 """
 
 import argparse
@@ -51,6 +56,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")
+    args_list = list(sys.argv[1:] if argv is None else argv)
+    if args_list[:1] == ["ssh"]:
+        from tunehive.core.ssh.agent import main as ssh_main
+
+        return ssh_main(args_list[1:])
     parser = argparse.ArgumentParser(prog="tunehive-worker", description="Tunehive training worker")
     commands = parser.add_subparsers(dest="command", required=True)
     connect = commands.add_parser("connect", help="save the Hub address and this worker's token")
@@ -68,7 +78,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     run.add_argument(
         "--keep-files", action="store_true", help="keep each job's files after it is reported"
     )
-    args = parser.parse_args(argv)
+    args = parser.parse_args(args_list)
     try:
         match args.command:
             case "connect":

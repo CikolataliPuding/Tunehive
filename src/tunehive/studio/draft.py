@@ -11,6 +11,22 @@ from tunehive.core.models.hardware import HardwareInfo
 from tunehive.core.models.sources import ModelRef
 from tunehive.core.models.vram import MemoryEstimate, estimate_training_memory
 
+SSH_PREFIX = "ssh:"
+"""``RunDraft.target`` of a server reached over SSH: ``ssh:<host>``."""
+
+Missing = Literal["dataset", "model", "remote_model", "server"]
+
+
+def ssh_target(host: str) -> str:
+    return SSH_PREFIX + host
+
+
+def ssh_host(target: str | None) -> str | None:
+    """The SSH host of a target, or None for this computer or a Hub server."""
+    if target is not None and target.startswith(SSH_PREFIX):
+        return target[len(SSH_PREFIX) :]
+    return None
+
 
 @dataclass
 class RunDraft:
@@ -32,23 +48,28 @@ class RunDraft:
     """The (dataset, model) that ``lengths`` was measured for."""
     lengths_state: Literal["none", "measuring", "ready", "failed"] = "none"
     target: str | None = None
-    """Where to train: None for this computer, else a training server's worker ID."""
+    """Where to train: None for this computer, ``ssh:<host>`` for your own server over
+    SSH, else a team training server's worker ID (through the Hub)."""
     target_hardware: HardwareInfo | None = None
     """The training server's hardware, for the memory estimate."""
+    target_ready: bool = True
+    """False while a server reached over SSH is not checked (or can't train yet)."""
 
     def adapt_to(self, hardware: HardwareInfo | None) -> None:
         """QLoRA needs CUDA; elsewhere fall back to LoRA."""
         if hardware is not None and hardware.device != "cuda" and self.method == "qlora":
             self.method = "lora"
 
-    def missing(self) -> list[Literal["dataset", "model", "remote_model"]]:
-        missing: list[Literal["dataset", "model", "remote_model"]] = []
+    def missing(self) -> list[Missing]:
+        missing: list[Missing] = []
         if self.preview is None or self.dataset_path is None:
             missing.append("dataset")
         if self.model is None or self.model_ref is None:
             missing.append("model")
         elif self.target is not None and self.model_ref.source != "hf":
             missing.append("remote_model")
+        if self.target is not None and not self.target_ready:
+            missing.append("server")
         return missing
 
     def training_hardware(self, local: HardwareInfo | None) -> HardwareInfo | None:

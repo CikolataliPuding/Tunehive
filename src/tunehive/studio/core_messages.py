@@ -120,6 +120,75 @@ CORE_MESSAGES = (
     ),
     QT_TRANSLATE_NOOP("StudioText", "The server has no result for this run yet."),
     QT_TRANSLATE_NOOP("StudioText", "No training server is connected to the team server."),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "That server name can't be used. Use a Host from your SSH config or user@server.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText", "The OpenSSH client (ssh) was not found on this computer. Install it first."
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText", "The server name {host} could not be found. Check that it is right."
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText", "The server {host} can't be reached. Check that it is on and on the network."
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "{host} did not accept the login. Tunehive uses your SSH keys and never asks for a password: check that 'ssh {host}' works in a terminal without one.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "The host key of {host} is not known yet or has changed. Connect once in a terminal with 'ssh {host}' and check the key.",
+    ),
+    QT_TRANSLATE_NOOP("StudioText", "{host} did not answer in time."),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "Tunehive is not installed on {host}. Set it up from Studio or with 'tunehive ssh setup {host}'.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "{host} has Tunehive {remote} and this computer has {local}. Update the server from Studio or with 'tunehive ssh setup {host}'.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "{host} has no NVIDIA GPU that Tunehive can use, so QLoRA can't run there. Choose LoRA or another server.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "uv is not installed on {host}. Install it there first (https://docs.astral.sh/uv/), then set up the server again.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "This Tunehive can't be copied to a server because it doesn't run from a source folder with uv. Install the same version on the server yourself.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText", "Tunehive could not be packaged for the server. See the log file."
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText", "Installing Tunehive on {host} failed. See the log file for details."
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText", "Tunehive on {host} reported an error. See the log file for details."
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "This run's ID can't be used on a server. Use letters, digits, '-' and '_' only.",
+    ),
+    QT_TRANSLATE_NOOP("StudioText", "The server could not read the request."),
+    QT_TRANSLATE_NOOP("StudioText", "The server already has a run with this ID."),
+    QT_TRANSLATE_NOOP("StudioText", "The server has no files for this run."),
+    QT_TRANSLATE_NOOP("StudioText", "The run is still training on the server."),
+    QT_TRANSLATE_NOOP(
+        "StudioText", "The dataset did not arrive on the server. Start the run again."
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText", "The dataset is too large to send to the server (4 GiB at most)."
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "The run stopped on the server without a result. The server may have restarted.",
+    ),
     QT_TRANSLATE_NOOP("StudioText", "Your role on the team server doesn't allow this."),
     QT_TRANSLATE_NOOP("StudioText", "The version package is damaged or incomplete."),
     QT_TRANSLATE_NOOP(

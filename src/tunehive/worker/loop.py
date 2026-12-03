@@ -7,7 +7,6 @@ the job's owner arrives with the heartbeat and creates the run's cancel file.
 """
 
 import logging
-import re
 import shutil
 import subprocess
 import sys
@@ -16,20 +15,23 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Literal
 
-from tunehive.core.datasets.splits import SplitSettings
 from tunehive.core.errors import TunehiveError
 from tunehive.core.models.hardware import HardwareInfo
-from tunehive.core.models.sources import ModelRef, model_on_server
+from tunehive.core.models.sources import ModelRef
 from tunehive.core.sync.client import WorkerClient
-from tunehive.core.sync.remote import pack_result
-from tunehive.core.training.config import LoraSettings, TrainingConfig, ValidationSettings
+from tunehive.core.sync.remote import (
+    dataset_file_name,
+    pack_result,
+    server_model_ref,
+    server_training_config,
+)
+from tunehive.core.training.config import TrainingConfig
 from tunehive.core.training.process import TrainingProcess
 from tunehive.protocol.events import Event, dump_event
 from tunehive.protocol.jobs import (
     ClaimedJob,
     JobUpdate,
     RemoteModel,
-    RemoteTraining,
     WorkerHardware,
     WorkerHello,
 )
@@ -45,47 +47,16 @@ Ended = Literal["finished", "failed", "cancelled"]
 
 def model_ref(model: RemoteModel, models_dir: Path | None) -> ModelRef:
     """The job's model, from the server's models folder if it has it there."""
-    return model_on_server(model.model_id, model.revision, models_dir)
+    return server_model_ref(model, models_dir)
 
 
 def training_config(
     claimed: ClaimedJob, job_dir: Path, dataset: Path, models_dir: Path | None = None
 ) -> TrainingConfig:
     """The local training config for a claimed job (paths on this server)."""
-    job, t = claimed.job, claimed.training
-    return TrainingConfig(
-        actor=job.actor,
-        assistant_id=job.assistant_id,
-        run_id=job.run_id,
-        model=model_ref(t.model, models_dir),
-        dataset_path=dataset,
-        dataset_format=t.dataset_format,
-        validation=ValidationSettings(
-            enabled=t.validation, passes=t.validation_passes, split=SplitSettings(seed=t.split_seed)
-        ),
-        output_dir=job_dir / "run",
-        method=t.method,
-        lora=LoraSettings(
-            r=t.lora_r,
-            alpha=t.lora_alpha,
-            dropout=t.lora_dropout,
-            target_modules=t.lora_target_modules,
-        ),
-        learning_rate=t.learning_rate,
-        num_epochs=t.num_epochs,
-        max_steps=t.max_steps,
-        batch_size=t.batch_size,
-        gradient_accumulation_steps=t.gradient_accumulation_steps,
-        max_length=t.max_length,
-        seed=t.seed,
-        gradient_checkpointing=t.gradient_checkpointing,
-    )
-
-
-def dataset_file_name(training: RemoteTraining) -> str:
-    """``<dataset name><suffix>``: the name shows up in events, so keep it readable."""
-    name = re.sub(r"[^A-Za-z0-9._-]+", "-", training.dataset_name or "dataset").strip("-.")
-    return f"{name or 'dataset'}{training.dataset_suffix}"
+    job = claimed.job
+    ids = (job.actor, job.assistant_id, job.run_id)
+    return server_training_config(ids, claimed.training, job_dir, dataset, models_dir)
 
 
 class JobRunner:

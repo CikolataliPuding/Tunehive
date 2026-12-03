@@ -19,6 +19,7 @@ from tunehive.core.models.hardware import HardwareInfo
 from tunehive.core.sync.client import HubClient, WorkerClient
 from tunehive.core.sync.connection import HubConnection
 from tunehive.core.sync.remote import (
+    dataset_file_name,
     fetch_result,
     needs_follow,
     pull_events,
@@ -32,7 +33,7 @@ from tunehive.hub.app import create_app
 from tunehive.hub.files import FileStore
 from tunehive.hub.jobs import JobStore
 from tunehive.hub.store import HubStore
-from tunehive.worker.loop import WorkerLoop, dataset_file_name, model_ref
+from tunehive.worker.loop import WorkerLoop, model_ref
 
 MODEL_ID = "test-org/tiny-gpt2"
 

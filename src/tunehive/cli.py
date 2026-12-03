@@ -12,8 +12,12 @@
     tunehive check RECIPE                      estimate GPU memory before training
     tunehive train RECIPE --assistant ID       train a new run of an assistant
         [--remote [--worker NAME]]             ... on a team training server instead
+        [--ssh HOST]                           ... on your own GPU server over SSH
     tunehive workers                           list the team's training servers
-    tunehive remote status|follow|cancel RUN   a run on a training server
+    tunehive remote status|follow|cancel RUN   a run on a training server (Hub or SSH)
+    tunehive ssh hosts                         servers from your ~/.ssh/config
+    tunehive ssh check HOST                    reach a server, show its GPU and Tunehive
+    tunehive ssh setup HOST                    install this Tunehive on a server (needs uv)
     tunehive runs ASSISTANT                    list an assistant's runs
     tunehive evaluate ASSISTANT --run RUN --eval-set FILE
                                                score a run against your eval set
@@ -41,6 +45,7 @@ full config with ``assistant_id`` and ``output_dir``, for scripts.
 import argparse
 import getpass
 import json
+import shutil
 import subprocess
 import sys
 import time
@@ -79,6 +84,7 @@ from tunehive.protocol.events import (
 LOG_FILE = "train.log"
 if TYPE_CHECKING:
     from tunehive.core.knowledge.base import KnowledgeBase
+    from tunehive.core.ssh.client import ServerCheck, SshServer
     from tunehive.core.sync.client import HubClient
 
 EXIT_ERROR = 1
@@ -179,7 +185,23 @@ def _parser() -> argparse.ArgumentParser:
         "--remote", action="store_true", help="train on a team training server (via the Hub)"
     )
     train.add_argument("--worker", default=None, help="a specific training server (name or ID)")
+    train.add_argument(
+        "--ssh", metavar="HOST", default=None, help="train on your own server over SSH"
+    )
     project_option(train)
+
+    ssh = commands.add_parser("ssh", help="your own GPU servers, reached over SSH")
+    ssh_commands = ssh.add_subparsers(dest="ssh_command", required=True)
+    ssh_commands.add_parser("hosts", help="servers from ~/.ssh/config").set_defaults(
+        handler=_ssh_hosts
+    )
+    for name, handler, help_text in (
+        ("check", _ssh_check, "reach a server and show its GPU and Tunehive version"),
+        ("setup", _ssh_setup, "install this Tunehive on a server (needs uv there)"),
+    ):
+        sub = ssh_commands.add_parser(name, help=help_text)
+        sub.set_defaults(handler=handler)
+        sub.add_argument("host")
 
     add("workers", _workers, "list the team's training servers")
 
@@ -724,6 +746,13 @@ def format_bytes(value: int) -> str:
 
 
 def _train(args: argparse.Namespace) -> int:
+    if (args.remote or args.ssh) and args.assistant_id is None:
+        option = "--ssh" if args.ssh else "--remote"
+        print(f"{option} needs --assistant: remote runs belong to a project.", file=sys.stderr)
+        return EXIT_BAD_INPUT
+    if args.remote and args.ssh:
+        print("Choose either --remote or --ssh.", file=sys.stderr)
+        return EXIT_BAD_INPUT
     recipe = _read_recipe(args.recipe)
     if recipe is None:
         return EXIT_BAD_INPUT
@@ -745,10 +774,9 @@ def _train(args: argparse.Namespace) -> int:
         event_log_path = args.project / EVENT_LOG
     if config is None:
         return EXIT_BAD_INPUT
-    if args.remote:
-        if args.assistant_id is None:
-            print("--remote needs --assistant: remote runs belong to a project.", file=sys.stderr)
-            return EXIT_BAD_INPUT
+    if args.remote or args.ssh:
+        if args.ssh:
+            return _train_ssh(config, event_log_path, args.ssh)
         return _train_remote(config, event_log_path, args.worker)
 
     config.output_dir.mkdir(parents=True, exist_ok=True)
@@ -861,11 +889,12 @@ def _follow(client: "HubClient", run_dir: Path, event_log_path: Path) -> int:
 
 
 def _remote_run_dir(project: Project, run_id: str) -> Path:
+    from tunehive.core.ssh.client import read_ssh_run
     from tunehive.core.sync.remote import read_remote
 
     for assistant in project.list_assistants():
         run_dir = project.runs_dir(assistant.assistant_id) / run_id
-        if read_remote(run_dir) is not None:
+        if read_remote(run_dir) is not None or read_ssh_run(run_dir) is not None:
             return run_dir
     print(f"No remote run {run_id} in this project.", file=sys.stderr)
     raise SystemExit(EXIT_BAD_INPUT)
@@ -877,7 +906,8 @@ def _remote_status(args: argparse.Namespace) -> int:
     project = Project.open(args.project)
     run_dir = _remote_run_dir(project, args.run_id)
     remote = read_remote(run_dir)
-    assert remote is not None
+    if remote is None:
+        return _ssh_status(run_dir, project.event_log_path)
     with _hub() as client:
         job = client.job(remote.job_id)
     where = f" on {job.worker_name}" if job.worker_name else ""
@@ -894,24 +924,174 @@ def _remote_status(args: argparse.Namespace) -> int:
 
 
 def _remote_follow(args: argparse.Namespace) -> int:
+    from tunehive.core.ssh.client import SshServer, read_ssh_run
+
     project = Project.open(args.project)
     run_dir = _remote_run_dir(project, args.run_id)
+    ssh_run = read_ssh_run(run_dir)
+    if ssh_run is not None:
+        return _follow_ssh(SshServer(ssh_run.host), run_dir, project.event_log_path)
     with _hub() as client:
         return _follow(client, run_dir, project.event_log_path)
 
 
 def _remote_cancel(args: argparse.Namespace) -> int:
+    from tunehive.core.ssh.client import SshServer, cancel_ssh_run, read_ssh_run
     from tunehive.core.sync.remote import read_remote
 
     project = Project.open(args.project)
-    remote = read_remote(_remote_run_dir(project, args.run_id))
-    assert remote is not None
+    run_dir = _remote_run_dir(project, args.run_id)
+    remote = read_remote(run_dir)
+    if remote is None:
+        ssh_run = read_ssh_run(run_dir)
+        assert ssh_run is not None
+        cancel_ssh_run(SshServer(ssh_run.host), run_dir)
+        print(f"Run {args.run_id} stops at its next step on {ssh_run.host}.")
+        return 0
     with _hub() as client:
         job = client.cancel_job(remote.job_id)
     if job.state == "cancelled":
         print(f"Run {args.run_id} cancelled.")
     else:
         print(f"Run {args.run_id} stops at its next step.")
+    return 0
+
+
+# --- training on your own server over SSH -------------------------------------------------
+
+SSH_WAIT_SECONDS = 20.0
+SSH_RETRY_SECONDS = 15.0
+SSH_RETRY_KEYS = frozenset({"ssh.unreachable", "ssh.timeout", "ssh.unknown_host"})
+
+
+def _ssh_hosts(args: argparse.Namespace) -> int:
+    from tunehive.core.ssh.hosts import list_hosts, ssh_dir
+
+    hosts = list_hosts()
+    if not hosts:
+        print(f"No hosts in {ssh_dir() / 'config'}. Any user@server works too.")
+        return 0
+    for host in hosts:
+        print(host)
+    return 0
+
+
+def _print_server(host: str, check: "ServerCheck") -> None:
+    info = check.info
+    hw = info.hardware
+    gpu = hw.device_name or hw.device.upper()
+    memory = f", {format_bytes(hw.total_memory_bytes)}" if hw.total_memory_bytes else ""
+    print(f"{host}: Tunehive {info.tunehive_version} on {info.platform}")
+    print(f"  Device: {gpu}{memory}")
+    if info.free_disk_bytes is not None:
+        print(f"  Free disk: {format_bytes(info.free_disk_bytes)}")
+    if hw.device != "cuda":
+        print("  No NVIDIA GPU: QLoRA can't run there, and LoRA will be slow.")
+    if not check.same_build:
+        print(f"  The server runs other code of this version. Update it: tunehive ssh setup {host}")
+
+
+def _ssh_check(args: argparse.Namespace) -> int:
+    from tunehive.core.ssh.client import SshServer
+
+    server = SshServer(args.host)
+    print(f"Connecting to {server.host}...", flush=True)
+    _print_server(server.host, server.check())
+    return 0
+
+
+def _ssh_setup(args: argparse.Namespace) -> int:
+    from tunehive.core.ssh.client import SshServer, install_on_server
+
+    server = SshServer(args.host)
+    messages = {
+        "building": "Packaging this Tunehive...",
+        "installing": (
+            f"Installing it on {server.host} with uv (the first time, PyTorch and the other "
+            "dependencies are downloaded there; this can take several minutes)..."
+        ),
+        "checking": "Checking the server...",
+    }
+    check = install_on_server(server, lambda step: print(messages[step], flush=True))
+    _print_server(server.host, check)
+    return 0
+
+
+def _train_ssh(config: TrainingConfig, event_log_path: Path, host: str) -> int:
+    from tunehive.core.ssh.client import SSH_FILE, SshServer, start_ssh_run
+
+    server = SshServer(host)
+    messages = {
+        "checking": f"Connecting to {server.host}...",
+        "hashing": "Checking the dataset...",
+        "uploading": f"Sending the dataset to {server.host}...",
+        "starting": "Starting the run...",
+    }
+    try:
+        start_ssh_run(server, config, lambda step: print(messages[step], flush=True))
+    except BaseException:
+        if not (config.output_dir / SSH_FILE).is_file():
+            shutil.rmtree(config.output_dir, ignore_errors=True)
+        raise
+    print(
+        f"Run {config.run_id} is training on {server.host}. Ctrl+C stops following; "
+        "the run keeps going on the server.",
+        flush=True,
+    )
+    return _follow_ssh(server, config.output_dir, event_log_path)
+
+
+def _follow_ssh(server: "SshServer", run_dir: Path, event_log_path: Path) -> int:
+    from tunehive.core.ssh.client import clean_ssh_run, fetch_ssh_result, poll_ssh_run
+
+    with EventLog(event_log_path) as log:
+        try:
+            while True:
+                try:
+                    poll = poll_ssh_run(server, run_dir, log, wait=SSH_WAIT_SECONDS)
+                except TunehiveError as exc:
+                    if exc.key not in SSH_RETRY_KEYS:
+                        raise
+                    print(f"{exc.message} Trying again...", file=sys.stderr, flush=True)
+                    time.sleep(SSH_RETRY_SECONDS)
+                    continue
+                for event in poll.new:
+                    print(format_event(event), flush=True)
+                if poll.ended:
+                    break
+        except KeyboardInterrupt:
+            print(
+                f"Stopped following. The run continues on {server.host}: "
+                f"tunehive remote follow {run_dir.name}",
+                flush=True,
+            )
+            return 0
+    run = poll.run
+    if run.state == "finished":
+        print(f"Downloading the result from {server.host}...", flush=True)
+        fetch_ssh_result(server, run_dir)
+        print(f"Result saved in {run_dir}")
+        _print_run_warnings(run_dir)
+        return 0
+    if run.state == "cancelled":
+        clean_ssh_run(server, run_dir.name)
+        return 0
+    print(render_message(run.error_code or "training.unexpected_error"), file=sys.stderr)
+    return EXIT_ERROR
+
+
+def _ssh_status(run_dir: Path, event_log_path: Path) -> int:
+    from tunehive.core.ssh.client import SshServer, poll_ssh_run, read_ssh_run
+
+    run = read_ssh_run(run_dir)
+    assert run is not None
+    with EventLog(event_log_path) as log:
+        run = poll_ssh_run(SshServer(run.host), run_dir, log).run
+    print(f"Run {run_dir.name}: {run.state} on {run.host}, step {run.last_step}")
+    if run.error_code:
+        print(f"  {render_message(run.error_code)}")
+    if run.state == "finished" and not run.fetched:
+        print(f"  Result not downloaded yet: tunehive remote follow {run_dir.name}")
     return 0
 
 
