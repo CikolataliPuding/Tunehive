@@ -9,6 +9,7 @@ folder; from then on evaluation and versions work as for a local run.
 """
 
 import hashlib
+import re
 import shutil
 import tempfile
 import zipfile
@@ -21,11 +22,13 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict
 
 from tunehive.core.datasets.loading import dataset_name_from_path
 from tunehive.core.datasets.sources import read_provenance
+from tunehive.core.datasets.splits import SplitSettings
 from tunehive.core.errors import TunehiveError
 from tunehive.core.eventlog.store import EventLog
 from tunehive.core.fileio import write_model_json
+from tunehive.core.models.sources import ModelRef, model_on_server
 from tunehive.core.sync.client import HubClient
-from tunehive.core.training.config import TrainingConfig
+from tunehive.core.training.config import LoraSettings, TrainingConfig, ValidationSettings
 from tunehive.core.training.process import CONFIG_FILE
 from tunehive.core.training.record import RUN_RECORD_FILE, RunRecord
 from tunehive.core.training.types import ADAPTER_DIR
@@ -103,6 +106,60 @@ def remote_training(config: TrainingConfig, dataset_sha256: str) -> RemoteTraini
             "gradient_checkpointing": config.gradient_checkpointing,
         }
     )
+
+
+def server_training_config(
+    ids: tuple[str, str, str],
+    training: RemoteTraining,
+    job_dir: Path,
+    dataset: Path,
+    models_dir: Path | None = None,
+) -> TrainingConfig:
+    """The training config on the server that trains a run (paths on that server).
+
+    ``ids`` is ``(actor, assistant_id, run_id)``. Used by the Hub worker and by the
+    runner of a run started over SSH.
+    """
+    actor, assistant_id, run_id = ids
+    t = training
+    return TrainingConfig(
+        actor=actor,
+        assistant_id=assistant_id,
+        run_id=run_id,
+        model=server_model_ref(t.model, models_dir),
+        dataset_path=dataset,
+        dataset_format=t.dataset_format,
+        validation=ValidationSettings(
+            enabled=t.validation, passes=t.validation_passes, split=SplitSettings(seed=t.split_seed)
+        ),
+        output_dir=job_dir / "run",
+        method=t.method,
+        lora=LoraSettings(
+            r=t.lora_r,
+            alpha=t.lora_alpha,
+            dropout=t.lora_dropout,
+            target_modules=t.lora_target_modules,
+        ),
+        learning_rate=t.learning_rate,
+        num_epochs=t.num_epochs,
+        max_steps=t.max_steps,
+        batch_size=t.batch_size,
+        gradient_accumulation_steps=t.gradient_accumulation_steps,
+        max_length=t.max_length,
+        seed=t.seed,
+        gradient_checkpointing=t.gradient_checkpointing,
+    )
+
+
+def server_model_ref(model: RemoteModel, models_dir: Path | None) -> ModelRef:
+    """The run's model, from the server's models folder if it has it there."""
+    return model_on_server(model.model_id, model.revision, models_dir)
+
+
+def dataset_file_name(training: RemoteTraining) -> str:
+    """``<dataset name><suffix>``: the name shows up in events, so keep it readable."""
+    name = re.sub(r"[^A-Za-z0-9._-]+", "-", training.dataset_name or "dataset").strip("-.")
+    return f"{name or 'dataset'}{training.dataset_suffix}"
 
 
 def submit_run(
@@ -184,17 +241,28 @@ def pull_events(client: HubClient, run_dir: Path, log: EventLog) -> tuple[JobInf
 
 
 def fetch_result(client: HubClient, job: JobInfo, run_dir: Path) -> Path:
-    """Download and unpack a finished job's result into the run folder.
-
-    Only the adapter folder, the run record and the log are unpacked, after the
-    archive's hash matched. The run record keeps this computer's settings (paths) and
-    the dataset's provenance, since the server knew neither.
-    """
+    """Download and unpack a finished job's result into the run folder (see
+    :func:`install_result`); the client checks the archive's hash."""
     if job.state != "finished" or job.result_sha256 is None:
         raise TunehiveError("job.result_missing")
     with tempfile.TemporaryDirectory(dir=run_dir) as scratch:
         archive = Path(scratch) / "result.zip"
         client.download_result(job, archive)
+        install_result(archive, run_dir)
+    remote = read_remote(run_dir)
+    if remote is not None:
+        save_remote(run_dir, remote.model_copy(update={"fetched": True}))
+    return run_dir
+
+
+def install_result(archive: Path, run_dir: Path) -> None:
+    """Unpack a result archive (already hash-checked) into the run folder.
+
+    Only the adapter folder, the run record and the log are unpacked. The run record
+    keeps this computer's settings (paths) and the dataset's provenance, since the
+    server knew neither.
+    """
+    with tempfile.TemporaryDirectory(dir=run_dir) as scratch:
         unpacked = Path(scratch) / "unpacked"
         _safe_extract(archive, unpacked)
         record_path = unpacked / RUN_RECORD_FILE
@@ -216,10 +284,6 @@ def fetch_result(client: HubClient, job: JobInfo, run_dir: Path) -> Path:
         for name in RESULT_FILES:
             if (unpacked / name).is_file():
                 shutil.move(str(unpacked / name), str(run_dir / name))
-    remote = read_remote(run_dir)
-    if remote is not None:
-        save_remote(run_dir, remote.model_copy(update={"fetched": True}))
-    return run_dir
 
 
 def needs_follow(run_dir: Path) -> bool:

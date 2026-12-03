@@ -31,11 +31,12 @@ from tunehive.core.errors import TunehiveError
 from tunehive.core.models.catalog import SUGGESTED_MODELS, ModelInfo, inspect_model
 from tunehive.core.models.hardware import HardwareInfo
 from tunehive.core.models.sources import ModelRef
+from tunehive.core.ssh.client import ServerCheck
 from tunehive.core.training.history import RunHistory
 from tunehive.protocol.jobs import WorkerInfo
 from tunehive.studio import text
 from tunehive.studio.charts import LossChart, MemoryPanel
-from tunehive.studio.draft import RunDraft
+from tunehive.studio.draft import RunDraft, ssh_host, ssh_target
 from tunehive.studio.pages import fit_height, make_table, page_header, page_layout
 from tunehive.studio.tasks import run_in_background
 from tunehive.studio.theme import COLORS
@@ -412,9 +413,17 @@ CUT_WARNING_SHARE = 0.1
 """Warn (in color) when at least this share of examples is cut at the max length."""
 
 
+SETUP_KEYS = frozenset({"ssh.tunehive_missing", "ssh.version_mismatch"})
+"""Server errors that setting Tunehive up on the server fixes."""
+
+
 class TrainingSetup(QWidget):
     start_requested = Signal()
     go_to = Signal(str)
+    ssh_check_requested = Signal(str)
+    """A server reached over SSH was chosen (or "Check again"): check it."""
+    ssh_setup_requested = Signal(str)
+    """Install this Tunehive on the server."""
 
     def __init__(self, draft: RunDraft, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -446,7 +455,21 @@ class TrainingSetup(QWidget):
         self.target.addItem(self.tr("This computer"), None)
         self.target_label = label(self.tr("Train on"))
         form.addRow(self.target_label, self.target)
+        self.server_row = QWidget()
+        server_layout = QHBoxLayout(self.server_row)
+        server_layout.setContentsMargins(0, 0, 0, 0)
+        self.server_note = label("", "Secondary", word_wrap=True)
+        self.server_check = QPushButton(self.tr("Check again"))
+        self.server_setup = QPushButton(self.tr("Set up Tunehive there"))
+        server_layout.addWidget(self.server_note, 1)
+        server_layout.addWidget(self.server_check)
+        server_layout.addWidget(self.server_setup)
+        form.addRow("", self.server_row)
         self.workers: list[WorkerInfo] = []
+        self.ssh_hosts: list[str] = []
+        self.ssh_checks: dict[str, ServerCheck] = {}
+        self.ssh_errors: dict[str, TunehiveError] = {}
+        self.ssh_busy: dict[str, Literal["checking", "installing"]] = {}
         self.method = QComboBox()
         self.method.addItem(self.tr("QLoRA (4-bit, needs an NVIDIA GPU)"), "qlora")
         self.method.addItem(self.tr("LoRA"), "lora")
@@ -496,6 +519,8 @@ class TrainingSetup(QWidget):
         self.method.currentIndexChanged.connect(self._read_form)
         self.checkpointing.toggled.connect(self._read_form)
         self.target.currentIndexChanged.connect(self._on_target)
+        self.server_check.clicked.connect(self._check_server)
+        self.server_setup.clicked.connect(self._setup_server)
         self.set_workers([])
         self.refresh()
 
@@ -505,13 +530,22 @@ class TrainingSetup(QWidget):
         self.refresh()
 
     def set_workers(self, workers: list[WorkerInfo]) -> None:
-        """The team's training servers; the choice is shown only when there are some."""
+        """The team's training servers (through the Hub)."""
         self.workers = workers
+        self._fill_targets()
+
+    def set_ssh_hosts(self, hosts: list[str]) -> None:
+        """Servers from the user's SSH config, reached directly over SSH."""
+        self.ssh_hosts = hosts
+        self._fill_targets()
+
+    def _fill_targets(self) -> None:
+        """The "Train on" choice, shown only when there is a server to choose."""
         chosen = self.draft.target
         self.target.blockSignals(True)
         self.target.clear()
         self.target.addItem(self.tr("This computer"), None)
-        for worker in workers:
+        for worker in self.workers:
             gpu = worker.hardware.device_name if worker.hardware else None
             state = self.tr("online") if worker.online else self.tr("offline")
             details = ", ".join(part for part in (gpu, state) if part)
@@ -519,28 +553,44 @@ class TrainingSetup(QWidget):
                 self.tr("Server: %1 (%2)").replace("%1", worker.name).replace("%2", details),
                 worker.worker_id,
             )
+        hosts = list(self.ssh_hosts)
+        if (host := ssh_host(chosen)) is not None and host not in hosts:
+            hosts.append(host)
+        for host in hosts:
+            self.target.addItem(
+                self.tr("My server over SSH: %1").replace("%1", host), ssh_target(host)
+            )
         index = self.target.findData(chosen) if chosen else 0
         self.target.setCurrentIndex(max(0, index))
         self.target.blockSignals(False)
-        visible = bool(workers)
+        visible = self.target.count() > 1
         self.target.setVisible(visible)
         self.target_label.setVisible(visible)
         self._on_target()
 
     def _on_target(self) -> None:
-        worker_id = self.target.currentData()
-        worker = next((w for w in self.workers if w.worker_id == worker_id), None)
-        self.draft.target = worker.worker_id if worker else None
-        hardware = worker.hardware if worker else None
-        self.draft.target_hardware = (
-            HardwareInfo(
-                device=hardware.device,
-                device_name=hardware.device_name,
-                total_memory_bytes=hardware.total_memory_bytes,
-            )
-            if hardware is not None
-            else None
-        )
+        target = self.target.currentData()
+        host = ssh_host(target)
+        hardware: HardwareInfo | None = None
+        if host is not None:
+            self.draft.target = target
+            check = self.ssh_checks.get(host)
+            hardware = check.info.hardware if check is not None else None
+            self.draft.target_ready = check is not None
+            if check is None and host not in self.ssh_busy and host not in self.ssh_errors:
+                self.ssh_busy[host] = "checking"
+                self.ssh_check_requested.emit(host)
+        else:
+            worker = next((w for w in self.workers if w.worker_id == target), None)
+            self.draft.target = worker.worker_id if worker else None
+            self.draft.target_ready = True
+            if worker is not None and worker.hardware is not None:
+                hardware = HardwareInfo(
+                    device=worker.hardware.device,
+                    device_name=worker.hardware.device_name,
+                    total_memory_bytes=worker.hardware.total_memory_bytes,
+                )
+        self.draft.target_hardware = hardware
         if (
             self.draft.target is not None
             and self.draft.method == "qlora"
@@ -548,7 +598,82 @@ class TrainingSetup(QWidget):
             and hardware.device != "cuda"
         ):
             self.draft.method = "lora"  # QLoRA needs CUDA on the server too
+        self._show_server(host)
         self.refresh()
+
+    def _show_server(self, host: str | None) -> None:
+        """The chosen SSH server's state, under the "Train on" choice."""
+        self.server_row.setVisible(host is not None)
+        if host is None:
+            return
+        busy = self.ssh_busy.get(host)
+        check = self.ssh_checks.get(host)
+        error = self.ssh_errors.get(host)
+        offer_setup = False
+        if busy == "checking":
+            note = self.tr("Connecting to %1…").replace("%1", host)
+        elif busy == "installing":
+            note = self.tr(
+                "Installing Tunehive on %1. The first time, the server downloads PyTorch and "
+                "the other dependencies; this can take several minutes…"
+            ).replace("%1", host)
+        elif error is not None:
+            note = text.error_message(error.key, error.params)
+            offer_setup = error.key in SETUP_KEYS
+        elif check is not None:
+            note = self._describe_server(check)
+            offer_setup = not check.same_build
+        else:
+            note = ""
+        self.server_note.setText(note)
+        self.server_check.setVisible(busy is None)
+        self.server_setup.setVisible(busy is None and offer_setup)
+
+    def _describe_server(self, check: ServerCheck) -> str:
+        hardware = check.info.hardware
+        if hardware.device == "cuda":
+            device = hardware.device_name or "CUDA"
+            if hardware.total_memory_bytes:
+                device += ", " + text.gigabytes(hardware.total_memory_bytes)
+            note = self.tr("Ready: %1, Tunehive %2.").replace("%1", device)
+        else:
+            note = self.tr("Ready, but without an NVIDIA GPU: only LoRA, and slowly. Tunehive %2.")
+        note = note.replace("%2", check.info.tunehive_version)
+        if not check.same_build:
+            note += " " + self.tr(
+                "The server runs other code of this version; set it up again to update it."
+            )
+        return note
+
+    def set_ssh_check(self, host: str, check: ServerCheck) -> None:
+        self.ssh_busy.pop(host, None)
+        self.ssh_errors.pop(host, None)
+        self.ssh_checks[host] = check
+        self._on_target()
+
+    def set_ssh_error(self, host: str, error: TunehiveError) -> None:
+        self.ssh_busy.pop(host, None)
+        self.ssh_checks.pop(host, None)
+        self.ssh_errors[host] = error
+        self._on_target()
+
+    def set_ssh_installing(self, host: str) -> None:
+        self.ssh_busy[host] = "installing"
+        self._on_target()
+
+    def _check_server(self) -> None:
+        host = ssh_host(self.draft.target)
+        if host is not None:
+            self.ssh_errors.pop(host, None)
+            self.ssh_checks.pop(host, None)
+            self.ssh_busy[host] = "checking"
+            self._show_server(host)
+            self.ssh_check_requested.emit(host)
+
+    def _setup_server(self) -> None:
+        host = ssh_host(self.draft.target)
+        if host is not None:
+            self.ssh_setup_requested.emit(host)
 
     def set_has_assistant(self, has_assistant: bool) -> None:
         """Runs belong to an assistant: without one, starting is not possible."""
@@ -604,6 +729,7 @@ class TrainingSetup(QWidget):
             "remote_model": self.tr(
                 "choose a model from Hugging Face (a server can't see this computer's folders)"
             ),
+            "server": self.tr("wait until the server is checked and ready"),
         }
         needed: list[str] = list(missing)
         if not self.has_assistant:
@@ -683,8 +809,10 @@ class TrainingSetup(QWidget):
         self.length_note.show()
 
     def _on_start(self) -> None:
-        if self.draft.missing():
-            self.go_to.emit(self.draft.missing()[0])
+        if missing := self.draft.missing():
+            step = {"remote_model": "model", "server": None}.get(missing[0], missing[0])
+            if step is not None:
+                self.go_to.emit(step)
             return
         self.start_requested.emit()
 
