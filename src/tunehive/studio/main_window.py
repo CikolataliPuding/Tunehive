@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
 
 from tunehive.core.assistants.project import Assistant, Project
 from tunehive.core.assistants.versions import VersionRecord, create_version, list_versions
+from tunehive.core.datasets.editing import DatasetEditor, EditRecord
 from tunehive.core.datasets.lengths import LengthStats, measure_dataset_lengths
 from tunehive.core.datasets.sources import DATA_DIR, DatasetRef, fetch_dataset
 from tunehive.core.errors import TunehiveError
@@ -60,6 +61,7 @@ from tunehive.studio.data import (
     load_run,
 )
 from tunehive.studio.draft import RunDraft
+from tunehive.studio.editor import DataEditorPage
 from tunehive.studio.evaluation import EvaluationPage
 from tunehive.studio.export import ExportPage
 from tunehive.studio.hub_dialog import HubDialog
@@ -166,6 +168,7 @@ class MainWindow(QMainWindow):
         self.export_page = ExportPage()
         self.publish_page = PublishPage()
         self.knowledge_page = KnowledgePage()
+        self.editor_page = DataEditorPage()
         self.step_pages: dict[str, QWidget] = {
             "dataset": self.dataset_step,
             "knowledge": self.knowledge_page,
@@ -176,6 +179,7 @@ class MainWindow(QMainWindow):
             "publish": self.publish_page,
         }
         self.pages.addWidget(self.welcome)
+        self.pages.addWidget(self.editor_page)
         self.pages.addWidget(self.overview)
         for page in self.step_pages.values():
             self.pages.addWidget(page)
@@ -220,6 +224,10 @@ class MainWindow(QMainWindow):
         self.dataset_step.continue_requested.connect(lambda: self.show_step("model"))
         self.dataset_step.changed.connect(self.measure_lengths)
         self.dataset_step.fetch_requested.connect(self.fetch_dataset)
+        self.dataset_step.edit_requested.connect(self.open_editor)
+        self.editor_page.back_requested.connect(self.close_editor)
+        self.editor_page.save_requested.connect(self.save_edited_dataset)
+        self.editor_page.feedback_requested.connect(self.import_feedback)
         self.model_step.continue_requested.connect(lambda: self.show_step("training"))
         self.model_step.changed.connect(self.measure_lengths)
         self.training_step.setup.start_requested.connect(self.start_run)
@@ -482,6 +490,97 @@ class MainWindow(QMainWindow):
         self.show_step("training")
         process.start()
         bridge.watch(process.wait)
+
+    # --- reviewing and fixing a dataset ----------------------------------------------------
+
+    def open_editor(self, path: Path) -> None:
+        page = self.editor_page
+        connection = self.sync.connection
+        builder = self.sync.role in ("builder", "reviewer", "admin")
+        self.statusBar().showMessage(self.tr("Opening the dataset…"))
+
+        def opened(editor: DatasetEditor) -> None:
+            self.statusBar().clearMessage()
+            page.set_editor(editor, feedback_available=connection is not None and builder)
+            self.pages.setCurrentWidget(page)
+
+        def failed(exc: Exception) -> None:
+            self.statusBar().clearMessage()
+            self._on_error(exc)
+
+        run_in_background(lambda: DatasetEditor.open(path), opened, failed)
+
+    def close_editor(self) -> None:
+        if self.editor_page.dirty and not self.confirm(
+            self.tr("Leave without saving?"),
+            self.tr("Your changes to the dataset are not saved. The original file is unchanged."),
+        ):
+            return
+        self.editor_page.dirty = False
+        self.show_step("dataset")
+
+    def save_edited_dataset(self, target: Path) -> None:
+        editor = self.editor_page.editor
+        if editor is None:
+            return
+        actor = self.identity.user_id
+
+        def done(record: EditRecord) -> None:
+            self.editor_page.dirty = False
+            self.statusBar().showMessage(
+                self.tr("Saved %1 rows to %2. Training will use the fixed file.")
+                .replace("%1", text.integer(record.rows_after))
+                .replace("%2", target.name),
+                10_000,
+            )
+            self.show_step("dataset")
+            self.dataset_step.load(target)
+
+        def failed(exc: Exception) -> None:
+            self.editor_page.show_status(text.exception_message(exc), error=True)
+
+        run_in_background(lambda: editor.save(target, actor), done, failed)
+
+    def import_feedback(self) -> None:
+        connection, assistant_id = self.sync.connection, self.assistant_id
+        page = self.editor_page
+        if connection is None or assistant_id is None:
+            return
+        names = {m.user_id: m.display_name for m in self.team_members}
+
+        def load() -> list[tuple[str, str, str]]:
+            with HubClient(connection) as client:
+                items = client.feedback(assistant_id).items
+            rows = []
+            for item in items:
+                if item.rating != "down":
+                    continue
+                who = names.get(item.user_id, item.user_id)
+                note = (
+                    self.tr("Rated 👎 in Chat by %1 (%2).")
+                    .replace("%1", who)
+                    .replace("%2", item.version_id)
+                )
+                if item.comment:
+                    note += " " + self.tr("Comment: %1").replace("%1", item.comment)
+                rows.append((item.question, item.answer, note))
+            return rows
+
+        def done(rows: list[tuple[str, str, str]]) -> None:
+            added = page.add_feedback_rows(rows)
+            page.show_status(
+                self.tr("%1 answers rated 👎 were added as rows to fix.").replace(
+                    "%1", text.integer(added)
+                )
+                if added
+                else self.tr("No new answers rated 👎 for this assistant."),
+                error=False,
+            )
+
+        def failed(exc: Exception) -> None:
+            page.show_status(text.exception_message(exc), error=True)
+
+        run_in_background(load, done, failed)
 
     # --- documents (the knowledge step) ----------------------------------------------------
 
