@@ -252,6 +252,9 @@ CORE_MESSAGES = (
         "StudioText", "This team server doesn't answer with assistants. An admin can turn it on."
     ),
     QT_TRANSLATE_NOOP(
+        "StudioText", "The assistant is answering other questions. Try again in a moment."
+    ),
+    QT_TRANSLATE_NOOP(
         "StudioText",
         "The assistant could not be started, or it stopped answering. Try again; an admin can check the Hub's serving log.",
     ),

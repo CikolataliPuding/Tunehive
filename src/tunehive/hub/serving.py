@@ -29,7 +29,7 @@ from typing import IO, Protocol
 import httpx2
 
 from tunehive.core.errors import TunehiveError
-from tunehive.hub.files import FileStore
+from tunehive.hub.files import FileStore, inside
 from tunehive.hub.store import HubStore, User, _iso, _parse
 from tunehive.protocol.events import FeedbackReceived, FeedbackReceivedPayload
 from tunehive.protocol.serving import (
@@ -41,6 +41,8 @@ from tunehive.protocol.serving import (
 )
 
 SERVING_DIR = "serving"
+BUSY_WAIT = 20.0
+"""Seconds a question waits for the one serving process before the Hub says it is busy."""
 READY_MARKER = ".unpacked"
 START_TIMEOUT = 600.0
 """Loading a model can take minutes the first time (download, then load)."""
@@ -111,8 +113,11 @@ class ProcessServing:
     def answer(
         self, assistant_id: str, version_id: str, package: Path, request: GenerateRequest
     ) -> GenerateResult:
-        # One question at a time: one GPU, one model.
-        with self._lock:
+        # One question at a time: one GPU, one model. A question that can't get its turn
+        # soon is turned away ("busy"), so waiting requests never tie up the Hub's threads.
+        if not self._lock.acquire(timeout=BUSY_WAIT):
+            raise TunehiveError("serving.busy")
+        try:
             self._ensure(assistant_id, version_id, package)
             try:
                 response = httpx2.post(
@@ -126,6 +131,8 @@ class ProcessServing:
             except (httpx2.HTTPError, ValueError) as exc:
                 self._stop()  # start fresh next time
                 raise TunehiveError("serving.unavailable") from exc
+        finally:
+            self._lock.release()
 
     def stop(self) -> None:
         with self._lock:
@@ -136,7 +143,7 @@ class ProcessServing:
         if self._key == key and self._process is not None and self._process.poll() is None:
             return
         self._stop()
-        folder = self.files.root / SERVING_DIR / assistant_id / version_id
+        folder = inside(self.files.root / SERVING_DIR, assistant_id, version_id)
         unpack_for_serving(package, folder)
         port, secret = free_port(), secrets.token_urlsafe(32)
         command = [

@@ -210,6 +210,7 @@ MESSAGES: Mapping[str, str] = {
     "registry.nothing_published": "No version of this assistant is published yet.",
     "registry.not_submitted": "This version hasn't been submitted to the team server.",
     "serving.off": "This team server doesn't answer with assistants. An admin can turn it on.",
+    "serving.busy": "The assistant is answering other questions. Try again in a moment.",
     "serving.unavailable": (
         "The assistant could not be started, or it stopped answering. Try again; an admin "
         "can check the Hub's serving log."

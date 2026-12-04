@@ -20,6 +20,7 @@ in clear.
 
 import argparse
 import ipaddress
+import os
 import sys
 from collections.abc import Sequence
 from pathlib import Path
@@ -34,6 +35,20 @@ DEFAULT_PORT = 8765
 
 def default_db() -> Path:
     return tunehive_home() / "hub" / "hub.sqlite"
+
+
+def keep_private(db: Path) -> None:
+    """Files the Hub writes are its user's alone: the database holds token hashes and the
+    audit log, the files folder datasets and models. On POSIX, new files get mode 0600
+    and folders 0700, and an existing database is tightened."""
+    if os.name != "posix":
+        return  # Windows: files inherit the user profile's ACL
+    os.umask(0o077)
+    if db.parent.is_dir():
+        db.parent.chmod(0o700)
+    for path in (db, db.with_name(db.name + "-wal"), db.with_name(db.name + "-shm")):
+        if path.is_file():
+            path.chmod(0o600)
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -103,6 +118,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     args = parser.parse_args(argv)
     db: Path = args.db or default_db()
     files: Path = args.files or db.parent / "files"
+    keep_private(db)
     if args.command == "serve":
         return _serve(
             db,
