@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0a1424">
+  <meta name="description" content="Open your Tunehive Hub's panel: follow training runs from your phone.">
+  <title>Tunehive</title>
+  <link rel="icon" href="logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="portal.css">
+  <script type="module" src="portal.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><img src="logo.svg" alt="" width="26" height="26"> Tunehive</div>
+    <div class="spacer"></div>
+    <button id="lang" class="ghost small" type="button">Türkçe</button>
+  </header>
+
+  <main>
+    <section class="hero">
+      <h1 data-t="title">Follow your training from anywhere on your network</h1>
+      <p class="muted" data-t="lead">Tunehive runs on your own computers. Enter the address of your Hub (your team's server) or use this computer, and its panel opens. This site only takes you there: it never sees your data or your token.</p>
+    </section>
+
+    <section id="recent-section" class="card" hidden>
+      <h2 data-t="recent">Your Hubs</h2>
+      <ul id="recent" class="list"></ul>
+    </section>
+
+    <section class="card">
+      <h2 data-t="connect">Open a Hub</h2>
+      <div class="choices" role="tablist">
+        <button id="choose-team" class="choice selected" type="button" role="tab" aria-selected="true">
+          <strong data-t="team">Team Hub</strong>
+          <span class="muted small" data-t="team_hint">A server on your network</span>
+        </button>
+        <button id="choose-local" class="choice" type="button" role="tab" aria-selected="false">
+          <strong data-t="local">This computer</strong>
+          <span class="muted small" data-t="local_hint">A Hub running here</span>
+        </button>
+      </div>
+      <form id="open-form" autocomplete="off">
+        <label for="address" data-t="address">Hub address</label>
+        <input id="address" type="text" inputmode="url" spellcheck="false" autocapitalize="off"
+               placeholder="192.168.1.200 · lab.local:8765">
+        <p class="muted small" data-t="address_hint">Without a port, Tunehive's 8765 is used. Your admin knows the address.</p>
+        <p id="error" class="error" hidden></p>
+        <button type="submit" class="primary" data-t="open">Open the panel</button>
+      </form>
+      <p id="private-note" class="note small" hidden data-t="private_note">This address works at home or at work on the same network, or anywhere over a VPN such as Tailscale.</p>
+    </section>
+
+    <details class="card">
+      <summary data-t="trouble">It doesn't open?</summary>
+      <ul class="help">
+        <li data-t="t_network">Your phone or computer must be on the same network as the Hub (the same Wi-Fi), or connected to it with a VPN such as Tailscale.</li>
+        <li data-t="t_listen">The Hub must listen on the network: <code>tunehive-hub serve --host 0.0.0.0</code>. By default it only answers on its own computer.</li>
+        <li data-t="t_token">The panel asks for a token: your Tunehive admin creates one for you with <code>tunehive-hub user add "Your name"</code>.</li>
+        <li data-t="t_http">The browser may warn that the page is not secure (plain http on your own network). Your token still only goes to your Hub.</li>
+      </ul>
+    </details>
+
+    <details class="card">
+      <summary data-t="start">Start a Hub</summary>
+      <ol class="help">
+        <li data-t="s_install">Install Tunehive on the computer that stays on (with uv): <code>uv tool install git+https://github.com/CikolataliPuding/Tunehive</code>, or set it up from Studio over SSH.</li>
+        <li data-t="s_serve">Start the Hub: <code>tunehive-hub serve --host 0.0.0.0</code></li>
+        <li data-t="s_user">Add yourself: <code>tunehive-hub user add "Your name" --role admin</code> (keep the token it prints private).</li>
+        <li data-t="s_studio">In Studio: Team server → the Hub's address and your token.</li>
+      </ol>
+    </details>
+
+    <footer class="muted small">
+      <span data-t="footer">Tunehive: private AI assistants on your own hardware.</span>
+      <a href="https://github.com/CikolataliPuding/Tunehive" rel="noopener">GitHub</a>
+    </footer>
+  </main>
+</body>
+</html>
