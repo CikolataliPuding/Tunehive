@@ -1,8 +1,8 @@
-"""The "Environment" window: the software Tunehive trains with on this computer."""
+"""This computer's environment: the software Tunehive trains with here. Shown as the
+first tab of the System info window."""
 
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (
-    QDialog,
     QGridLayout,
     QHBoxLayout,
     QPushButton,
@@ -16,12 +16,10 @@ from tunehive.studio.tasks import run_in_background
 from tunehive.studio.widgets import label
 
 
-class EnvironmentDialog(QDialog):
+class EnvironmentPanel(QWidget):
     def __init__(self, parent: QWidget | None = None, load: bool = True) -> None:
         super().__init__(parent)
         self.info: EnvironmentInfo | None = None
-        self.setWindowTitle(self.tr("Environment"))
-        self.setMinimumWidth(520)
         layout = QVBoxLayout(self)
         layout.setSpacing(8)
         layout.addWidget(
@@ -44,13 +42,9 @@ class EnvironmentDialog(QDialog):
         buttons = QHBoxLayout()
         self.copy = QPushButton(self.tr("Copy for a bug report"))
         self.copy.setEnabled(False)
-        close = QPushButton(self.tr("Close"))
-        close.setObjectName("Primary")
         buttons.addWidget(self.copy)
         buttons.addStretch(1)
-        buttons.addWidget(close)
         layout.addLayout(buttons)
-        close.clicked.connect(self.accept)
         self.copy.clicked.connect(self._copy)
         if load:
             run_in_background(detect_environment, self.show_info, self._failed)

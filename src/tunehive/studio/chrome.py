@@ -57,10 +57,10 @@ class TopBar(QWidget):
         self.selector.setToolTip(self.tr("Assistant"))
         self.new_button = QPushButton(self.tr("+ New assistant"))
         self.new_button.setObjectName("TopBarButton")
-        self.hardware = QPushButton(self.tr("Detecting hardware…"))
+        self.hardware = QPushButton(self.tr("System info"))
         self.hardware.setObjectName("HubButton")
         self.hardware.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.hardware.setToolTip(self.tr("Libraries, CUDA and what can run here"))
+        self.hardware.setToolTip(self.tr("This computer, SSH servers and the team server"))
         self.hub = QPushButton()
         self.hub.setObjectName("HubButton")
         self.hub.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -119,18 +119,46 @@ class TopBar(QWidget):
         self.selector.blockSignals(False)
 
     def set_hardware(self, info: HardwareInfo | None) -> None:
+        """The System info button; the GPU it found is in the tooltip."""
         if info is None:
-            self.hardware.setText(self.tr("Hardware unknown"))
+            found = self.tr("Hardware unknown")
         elif info.device == "cuda" and info.total_memory_bytes:
-            self.hardware.setText(
+            found = (
                 self.tr("GPU: %1 · %2")
                 .replace("%1", (info.device_name or "CUDA").replace("NVIDIA GeForce ", ""))
                 .replace("%2", text.gigabytes(info.total_memory_bytes))
             )
         elif info.device == "mps":
-            self.hardware.setText(self.tr("Apple GPU (MPS)"))
+            found = self.tr("Apple GPU (MPS)")
         else:
-            self.hardware.setText(self.tr("CPU only"))
+            found = self.tr("CPU only")
+        self.hardware.setText(self.tr("System info"))
+        self.hardware.setToolTip(
+            found + "\n" + self.tr("This computer, SSH servers and the team server")
+        )
+
+    def set_servers(self, hosts: Sequence[str], state: str) -> None:
+        """SSH servers: ``none``, ``checking``, ``connected`` or ``error`` (one is not
+        reachable now). Connected shows a green dot, like the team server."""
+        if not hosts or state == "none":
+            self.server.setText(self.tr("Connect a server"))
+            self.server.setToolTip(self.tr("Train on your own computer or server over SSH"))
+            state = "off"
+        elif state == "checking":
+            self.server.setText(self.tr("● Checking the server…"))
+        elif state == "connected":
+            self.server.setText(
+                self.tr("● Connected to %1").replace("%1", hosts[0])
+                if len(hosts) == 1
+                else self.tr("● Connected to %1 servers").replace("%1", text.integer(len(hosts)))
+            )
+            self.server.setToolTip(self.tr("Details in System info"))
+        else:
+            self.server.setText(self.tr("● Server unreachable"))
+            self.server.setToolTip(self.tr("Details in System info"))
+        self.server.setProperty("state", "off" if state == "checking" else state)
+        self.server.style().unpolish(self.server)
+        self.server.style().polish(self.server)
 
     def set_theme_name(self, name: str) -> None:
         """Show the theme the button switches to (the saved one, after a restart)."""

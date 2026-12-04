@@ -13,7 +13,7 @@ from tunehive.core.models.environment import EnvironmentInfo
 from tunehive.core.models.hardware import HardwareInfo
 from tunehive.core.models.sources import ModelRef, resolve_model
 from tunehive.studio.chrome import TopBar
-from tunehive.studio.environment_dialog import EnvironmentDialog
+from tunehive.studio.environment_dialog import EnvironmentPanel
 from tunehive.studio.i18n import install_language
 from tunehive.studio.tokens_dialog import TokensDialog, length_histogram, tokens_html
 
@@ -101,7 +101,7 @@ def test_the_environment_window(qtbot: QtBot) -> None:
         qlora=True,
         flash_attention=False,
     )
-    dialog = EnvironmentDialog(load=False)
+    dialog = EnvironmentPanel(load=False)
     qtbot.addWidget(dialog)
     assert not dialog.copy.isEnabled()
     dialog.show_info(info)
