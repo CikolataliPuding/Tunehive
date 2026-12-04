@@ -92,6 +92,7 @@ from tunehive.studio.export import ExportPage
 from tunehive.studio.hub_dialog import HubDialog
 from tunehive.studio.jobs import JobBridge
 from tunehive.studio.knowledge import KnowledgePage
+from tunehive.studio.notify import Notifier
 from tunehive.studio.pages import NewAssistantDialog, OverviewPage, WelcomePage
 from tunehive.studio.publish import PublishPage
 from tunehive.studio.server_dialog import ServerDialog
@@ -250,6 +251,7 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(central)
 
         self.top_bar.set_user(identity)
+        self.notifier = Notifier(self, settings)
         self.sync = SyncClient(_saved_connection(), self)
         self.sync.team_changed.connect(self._on_team)
         self.sync.status_changed.connect(self._on_hub_status)
@@ -1097,6 +1099,7 @@ class MainWindow(QMainWindow):
                 if fetched:
                     self._show_peak_memory(run_id, follow.run_dir)
             self.refresh()
+            self._notify_run_end(run_id, follow.history, job.worker_name or self.tr("a server"))
             if job.state == "finished":
                 self.statusBar().showMessage(
                     self.tr("Run %1 finished on the training server; its result is here.").replace(
@@ -1317,6 +1320,16 @@ class MainWindow(QMainWindow):
                 if fetched:
                     self._show_peak_memory(run_id, follow.run_dir)
             self.refresh()
+            if run.state == "lost" and follow.history.state not in ("finished", "failed"):
+                self.notifier.notify(
+                    self.tr("Run %1 stopped on %2")
+                    .replace("%1", text.short_run(run_id))
+                    .replace("%2", run.host),
+                    self.tr("The training process on the server ended without a result."),
+                    "failure",
+                )
+            else:
+                self._notify_run_end(run_id, follow.history, run.host)
             if fetched:
                 self.statusBar().showMessage(
                     self.tr("Run %1 finished on %2; its result is here.")
@@ -1377,8 +1390,34 @@ class MainWindow(QMainWindow):
         record_path = active.process.config.output_dir
         self.training_step.view.set_live(False)
         self.refresh()
+        self._notify_run_end(run_id, active.history)
 
         self._show_peak_memory(run_id, record_path)
+
+    def _notify_run_end(self, run_id: str, history: RunHistory, server: str | None = None) -> None:
+        """A desktop notification when a run ends (not when the user cancelled it)."""
+        short = text.short_run(run_id)
+        if history.state == "finished":
+            title = (
+                self.tr("Run %1 finished on %2").replace("%1", short).replace("%2", server)
+                if server
+                else self.tr("Run %1 finished").replace("%1", short)
+            )
+            loss = history.final_loss
+            message = (
+                self.tr("Train loss %1. Try it or evaluate it in Studio.").replace(
+                    "%1", text.number(loss)
+                )
+                if loss is not None
+                else self.tr("Try it or evaluate it in Studio.")
+            )
+            self.notifier.notify(title, message, "success")
+        elif history.state == "failed":
+            self.notifier.notify(
+                self.tr("Run %1 failed").replace("%1", short),
+                text.error_message(history.error_code or "training.unexpected_error"),
+                "failure",
+            )
 
     def _show_peak_memory(self, run_id: str, run_dir: Path) -> None:
         """After a run: the peak GPU memory from its run record, if it is still shown."""
@@ -1516,10 +1555,16 @@ class MainWindow(QMainWindow):
             self.evaluation_page.show_status(
                 self.tr("Evaluation failed: %1").replace("%1", message), error=True
             )
+            self.notifier.notify(self.tr("Evaluation failed"), message, "failure")
         elif outcome.status == "cancelled":
             self.evaluation_page.show_status(self.tr("Evaluation was cancelled."))
         else:
             self.evaluation_page.show_status(self.tr("Evaluation finished."))
+            self.notifier.notify(
+                self.tr("Evaluation finished"),
+                self.tr("See which questions improved and which regressed."),
+                "success",
+            )
         self.load_evaluation(active.run_id)
         self.refresh()
 
@@ -1627,10 +1672,14 @@ class MainWindow(QMainWindow):
             self.export_page.show_status(
                 self.tr("Export failed: %1").replace("%1", message), error=True
             )
+            self.notifier.notify(self.tr("Export failed"), message, "failure")
         elif outcome.status == "cancelled":
             self.export_page.show_status(self.tr("Export was cancelled."))
         else:
             self.export_page.show_status(self.tr("Export finished."))
+            self.notifier.notify(
+                self.tr("Export finished"), self.tr("The model files are ready."), "success"
+            )
 
             def read() -> ExportRecord:
                 return ExportRecord.model_validate_json(
@@ -1781,6 +1830,7 @@ class MainWindow(QMainWindow):
         else:
             self.remote_timer.stop()  # runs on servers go on; stop following them
             self.sync.stop()
+            self.notifier.close()
             event.accept()
             return
         if not self.confirm(title, question):
@@ -1789,6 +1839,7 @@ class MainWindow(QMainWindow):
         self.stop_jobs(timeout_seconds=30)
         self.remote_timer.stop()
         self.sync.stop()
+        self.notifier.close()
         event.accept()
 
     def stop_jobs(self, timeout_seconds: float) -> None:
