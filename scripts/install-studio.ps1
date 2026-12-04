@@ -94,6 +94,68 @@ foreach ($link in $targets) {
     $shortcut.Save()
 }
 
+# Studio sets this app ID on its process (tunehive.studio.app.APP_USER_MODEL_ID). The
+# taskbar takes the icon from a Start menu shortcut with the same ID: without it, it
+# shows a blank icon instead of the Tunehive logo.
+$AppUserModelId = "Tunehive.Studio"
+Add-Type -Language CSharp -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+
+public static class TunehiveShortcut
+{
+    [ComImport, Guid("00021401-0000-0000-C000-000000000046")]
+    class CShellLink { }
+
+    [ComImport, InterfaceType(ComInterfaceType.InterfaceIsIUnknown),
+     Guid("0000010b-0000-0000-C000-000000000046")]
+    interface IPersistFile
+    {
+        void GetClassID(out Guid id);
+        [PreserveSig] int IsDirty();
+        void Load([MarshalAs(UnmanagedType.LPWStr)] string file, int mode);
+        void Save([MarshalAs(UnmanagedType.LPWStr)] string file, bool remember);
+        void SaveCompleted([MarshalAs(UnmanagedType.LPWStr)] string file);
+        void GetCurFile([MarshalAs(UnmanagedType.LPWStr)] out string file);
+    }
+
+    [StructLayout(LayoutKind.Sequential, Pack = 4)]
+    struct PropertyKey { public Guid fmtid; public uint pid; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    struct PropVariant { public ushort vt; ushort r1, r2, r3; public IntPtr value; IntPtr pad; }
+
+    [ComImport, InterfaceType(ComInterfaceType.InterfaceIsIUnknown),
+     Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99")]
+    interface IPropertyStore
+    {
+        void GetCount(out uint count);
+        void GetAt(uint index, out PropertyKey key);
+        void GetValue(ref PropertyKey key, out PropVariant value);
+        void SetValue(ref PropertyKey key, ref PropVariant value);
+        void Commit();
+    }
+
+    public static void SetAppId(string path, string appId)
+    {
+        object link = new CShellLink();
+        ((IPersistFile)link).Load(path, 2);  // STGM_READWRITE
+        var key = new PropertyKey {
+            fmtid = new Guid("9F4C2855-9F79-4B39-A8D0-E1D42DE1D5F3"), pid = 5 };
+        var value = new PropVariant { vt = 31, value = Marshal.StringToCoTaskMemUni(appId) };
+        try
+        {
+            var store = (IPropertyStore)link;
+            store.SetValue(ref key, ref value);
+            store.Commit();
+            ((IPersistFile)link).Save(path, true);
+        }
+        finally { Marshal.FreeCoTaskMem(value.value); }
+    }
+}
+'@
+foreach ($link in $targets) { [TunehiveShortcut]::SetAppId($link, $AppUserModelId) }
+
 $version = & $Python -c "import importlib.metadata as m; print(m.version('tunehive'))"
 Write-Host ""
 Write-Host "Tunehive Studio $version is installed." -ForegroundColor Green
