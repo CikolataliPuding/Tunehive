@@ -99,6 +99,7 @@ from tunehive.studio.sync import SyncClient
 from tunehive.studio.tasks import run_in_background, run_with_progress, run_with_updates
 from tunehive.studio.theme import THEME_KEY, ThemeName, apply_theme, current_theme
 from tunehive.studio.tokens_dialog import TokensDialog
+from tunehive.studio.try_dialog import TryDialog
 from tunehive.studio.wizard import DatasetStep, ModelStep, TrainingStep
 
 LAST_PROJECT_KEY = "last_project"
@@ -292,6 +293,7 @@ class MainWindow(QMainWindow):
         self.training_step.view.cancel_requested.connect(self.cancel_run)
         self.training_step.view.evaluate_requested.connect(self.open_evaluation)
         self.training_step.view.reuse_requested.connect(self.reuse_run)
+        self.training_step.view.try_requested.connect(self.try_run)
         self.sidebar.compare_requested.connect(self.compare_runs)
         self.evaluation_page.run_selected.connect(self.load_evaluation)
         self.evaluation_page.evaluate_requested.connect(self.start_evaluation)
@@ -466,6 +468,16 @@ class MainWindow(QMainWindow):
             CompareDialog(runs, self).exec()
 
         run_in_background(load, show, self._on_error)
+
+    def try_run(self, run_id: str) -> None:
+        """Ask a finished run your own questions (generation runs in a subprocess)."""
+        project, assistant_id = self.project, self.assistant_id
+        if project is None or assistant_id is None:
+            return
+        if (busy := self.busy_message()) is not None:
+            self.statusBar().showMessage(busy, 10_000)
+            return
+        TryDialog(project.runs_dir(assistant_id) / run_id, run_id, self).exec()
 
     def reuse_run(self, run_id: str) -> None:
         """Set up a new run with a finished run's dataset, base model and settings."""

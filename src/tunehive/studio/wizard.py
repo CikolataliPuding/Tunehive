@@ -1106,6 +1106,8 @@ class TrainingView(QWidget):
     new_run_requested = Signal()
     evaluate_requested = Signal(str)
     reuse_requested = Signal(str)
+    try_requested = Signal(str)
+    """Ask the finished run's model your own questions."""
     """Start a new run with this run's dataset, model and settings."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
@@ -1129,8 +1131,11 @@ class TrainingView(QWidget):
         )
         self.evaluate = QPushButton(self.tr("Evaluate this run"))
         self.evaluate.setObjectName("Primary")
+        self.try_it = QPushButton(self.tr("Try it"))
+        self.try_it.setToolTip(self.tr("Ask your own questions and compare with the base model."))
         header.addWidget(self.cancel, 0, Qt.AlignmentFlag.AlignTop)
         header.addWidget(self.evaluate, 0, Qt.AlignmentFlag.AlignTop)
+        header.addWidget(self.try_it, 0, Qt.AlignmentFlag.AlignTop)
         header.addWidget(self.reuse, 0, Qt.AlignmentFlag.AlignTop)
         header.addWidget(self.new_run, 0, Qt.AlignmentFlag.AlignTop)
         layout.addLayout(header)
@@ -1183,6 +1188,9 @@ class TrainingView(QWidget):
 
         self.cancel.clicked.connect(self._on_cancel)
         self.new_run.clicked.connect(self.new_run_requested)
+        self.try_it.clicked.connect(
+            lambda: self.try_requested.emit(self.history.run_id) if self.history else None
+        )
         self.reuse.clicked.connect(
             lambda: self.reuse_requested.emit(self.history.run_id) if self.history else None
         )
@@ -1234,6 +1242,7 @@ class TrainingView(QWidget):
             self.cancel.setText(self.tr("Cancel training"))
         self.new_run.setVisible(not running)
         self.reuse.setVisible(not running and self.remote_note is None)
+        self.try_it.setVisible(history.state == "finished" and self.remote_note is None)
         # A remote run can be evaluated once its result is on this computer.
         self.evaluate.setVisible(history.state == "finished" and self.remote_note is None)
         self.subtitle.setText(self.tr("Run %1").replace("%1", text.short_run(history.run_id)))

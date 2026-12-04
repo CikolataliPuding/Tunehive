@@ -207,7 +207,7 @@ def _generate_for_run(
         "chat" if record.dataset.format == "chat" else "instruction"
     )
     return generate(
-        _resolved_from_record(record),
+        resolved_from_record(record),
         record.config.method,
         dataset_format,
         record.config.device,
@@ -337,7 +337,7 @@ def _score(item: EvalItem, answer: str, embedder: Embedder | None) -> VariantRes
     return VariantResult(answer=answer, score=result.score, passed=result.passed)
 
 
-def _resolved_from_record(record: RunRecord) -> ResolvedModel:
+def resolved_from_record(record: RunRecord) -> ResolvedModel:
     """The exact base model the run used (pinned revision), not today's latest."""
     base = record.base_model
     source: Literal["hf", "local"] = "local" if base.source == "local" else "hf"
