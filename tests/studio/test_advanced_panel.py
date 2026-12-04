@@ -88,3 +88,38 @@ def test_an_8_bit_optimizer_lowers_the_memory_estimate(qtbot: QtBot) -> None:
     eight = estimate_training_memory(shape, optimizer="adamw_8bit", **common)  # type: ignore[arg-type]
     assert eight.lora_bytes < adam.lora_bytes
     assert eight.total_bytes < adam.total_bytes
+
+
+def test_simple_mode_picks_settings_from_a_preset(qtbot: QtBot) -> None:
+    draft = RunDraft()
+    setup = TrainingSetup(draft)
+    qtbot.addWidget(setup)
+    setup.set_hardware(HardwareInfo(device="cpu"))
+    assert setup.developer.isChecked()  # developer mode until turned off
+    assert setup.preset_row.isHidden()
+    assert draft.preset is None
+
+    with qtbot.waitSignal(setup.developer_mode_changed) as changed:
+        setup.developer.click()
+    assert changed.args == [False]
+    assert not setup.preset_row.isHidden()
+    assert not setup.form.isRowVisible(setup.epochs)
+    assert setup.advanced_toggle.isHidden()
+    assert draft.preset == "balanced"
+    assert setup.preset_buttons["balanced"].isChecked()
+    assert draft.method == "lora"  # no GPU here
+    assert "2 epochs" in setup.preset_note.text()
+
+    setup.preset_buttons["best"].click()
+    assert draft.preset == "best"
+    assert draft.lora_r == 32
+    assert draft.advanced.early_stopping_patience == 3
+    assert "early" in setup.preset_note.text()
+
+    # Developer mode starts from the preset's values and shows them all.
+    setup.developer.click()
+    assert draft.preset is None
+    assert setup.form.isRowVisible(setup.epochs)
+    assert setup.rank.value() == 32
+    setup.rank.setValue(12)
+    assert draft.lora_r == 12  # edited by hand, not overwritten by a preset
