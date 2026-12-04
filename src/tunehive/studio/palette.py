@@ -11,6 +11,7 @@ from PySide6.QtCore import QEvent, QObject, Qt
 from PySide6.QtGui import QKeyEvent, QKeySequence
 from PySide6.QtWidgets import (
     QDialog,
+    QHBoxLayout,
     QLineEdit,
     QListWidget,
     QListWidgetItem,
@@ -43,11 +44,20 @@ def matches(query: str, command: Command) -> bool:
     return all(word in haystack for word in fold(query).split())
 
 
+def _rank(query: str, command: Command) -> int:
+    """0: the title starts with the query; 1: the title has every word; 2: only with
+    the group's name (so "run" lists the run commands after the ones titled "run")."""
+    title = fold(command.title)
+    if title.startswith(query):
+        return 0
+    return 1 if all(word in title for word in query.split()) else 2
+
+
 def filter_commands(query: str, commands: Sequence[Command]) -> list[Command]:
-    """Matching commands; titles that start with the query come first."""
+    """Matching commands, best matches first."""
     found = [c for c in commands if matches(query, c)]
-    first = fold(query).strip()
-    return sorted(found, key=lambda c: not fold(c.title).startswith(first)) if first else found
+    folded = fold(query).strip()
+    return sorted(found, key=lambda c: _rank(folded, c)) if folded else found
 
 
 class CommandPalette(QDialog):
@@ -79,15 +89,24 @@ class CommandPalette(QDialog):
     def _fill(self, query: str) -> None:
         self.list.clear()
         for command in filter_commands(query, self.commands):
-            caption = f"{command.group}  ·  {command.title}" if command.group else command.title
-            if command.shortcut:
-                native = QKeySequence(command.shortcut).toString(
-                    QKeySequence.SequenceFormat.NativeText
-                )
-                caption = f"{caption}\t{native}"
-            item = QListWidgetItem(caption)
+            item = QListWidgetItem()
             item.setData(Qt.ItemDataRole.UserRole, command)
+            row = QWidget()
+            layout = QHBoxLayout(row)
+            layout.setContentsMargins(8, 4, 8, 4)
+            layout.setSpacing(10)
+            if command.group:
+                layout.addWidget(label(command.group, "Muted"))
+            layout.addWidget(label(command.title))
+            layout.addStretch(1)
+            if command.shortcut:
+                keys = QKeySequence(command.shortcut).toString(
+                    QKeySequence.SequenceFormat.PortableText
+                )
+                layout.addWidget(label(keys, "Secondary"))
+            item.setSizeHint(row.sizeHint())
             self.list.addItem(item)
+            self.list.setItemWidget(item, row)
         if self.list.count():
             self.list.setCurrentRow(0)
 
