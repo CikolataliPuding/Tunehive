@@ -1103,6 +1103,9 @@ class TrainingView(QWidget):
             self.memory_note = memory
         self.refresh()
 
+    def apply_colors(self) -> None:
+        self.refresh()
+
     def _on_cancel(self) -> None:
         self.cancel.setEnabled(False)
         self.cancel.setText(self.tr("Cancelling…"))
