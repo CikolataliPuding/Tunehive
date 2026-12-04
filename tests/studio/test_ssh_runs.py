@@ -16,10 +16,11 @@ from tunehive.core.identity import LocalIdentity
 from tunehive.core.models.catalog import ModelInfo
 from tunehive.core.models.hardware import HardwareInfo
 from tunehive.core.models.sources import ModelRef, ResolvedModel
+from tunehive.core.ssh import agent as agent_module
 from tunehive.core.ssh.agent import CANCEL_MARK, EVENTS_FILE, Agent, spawn_detached
 from tunehive.core.ssh.client import ServerCheck, SshServer, read_ssh_run
 from tunehive.core.ssh.fake import FakeSsh
-from tunehive.core.ssh.protocol import ServerInfo
+from tunehive.core.ssh.protocol import ModelStatus, ServerInfo
 from tunehive.core.training.types import RunIds
 from tunehive.protocol.events import (
     TrainingProgress,
@@ -54,6 +55,8 @@ def fake(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> FakeSsh:
     monkeypatch.setattr(hardware, "detect_hardware", lambda: GPU)
     monkeypatch.setattr(main_window_module, "SshServer", lambda host: SshServer(host, fake))
     monkeypatch.setattr(main_window_module, "list_hosts", lambda: ["gpu-box"])
+    # The server has the base model in its Hugging Face cache.
+    monkeypatch.setattr(agent_module, "_in_hf_cache", lambda _model, _revision: True)
     return fake
 
 
@@ -117,9 +120,41 @@ def test_ssh_hosts_are_offered_and_checked_before_training(
     assert "Installing Tunehive on gpu-box" in setup.server_note.text()
     assert setup.server_setup.isHidden()
 
-    setup.set_ssh_check("gpu-box", server_check())
+    with qtbot.waitSignal(setup.ssh_model_check_requested) as model_check:
+        setup.set_ssh_check("gpu-box", server_check())
+    assert model_check.args == ["gpu-box", MODEL_ID, None]
     assert "Ready: RTX 4090, 24.0 GB" in setup.server_note.text()
     assert setup.server_setup.isHidden()
+    assert "Looking for test-org/tiny-gpt2 on the server" in setup.server_model_note.text()
+    assert not setup.start.isEnabled()
+
+    # The server lacks the base model: it can download it, or this computer sends it.
+    missing = ModelStatus(state="missing", free_disk_bytes=40 * 1024**3)
+    setup.set_server_model("gpu-box", MODEL_ID, missing)
+    assert "does not have test-org/tiny-gpt2" in setup.server_model_note.text()
+    assert "40.0 GB" in setup.server_model_note.text()
+    assert "get the base model onto the server" in setup.missing.text()
+    assert not setup.start.isEnabled()
+    with qtbot.waitSignal(setup.ssh_model_send_requested) as send:
+        setup.server_model_send.click()
+    assert send.args == ["gpu-box", MODEL_ID, None]
+    assert setup.server_model_send.isHidden()
+    setup.set_server_model_sent("gpu-box", MODEL_ID, 1024**3, 2 * 1024**3)
+    assert "Sending test-org/tiny-gpt2" in setup.server_model_note.text()
+    assert setup.server_model_progress.value() == 500
+
+    setup.set_server_model_error(
+        "gpu-box", MODEL_ID, TunehiveError("ssh.model_damaged", host="gpu-box")
+    )
+    assert "damaged" in setup.server_model_note.text()
+    assert not setup.server_model_download.isHidden()
+    with qtbot.waitSignal(setup.ssh_model_download_requested):
+        setup.server_model_download.click()
+    assert "downloading test-org/tiny-gpt2" in setup.server_model_note.text()
+
+    setup.set_server_model("gpu-box", MODEL_ID, ModelStatus(state="ready"))
+    assert "The base model is on the server" in setup.server_model_note.text()
+    assert setup.server_model_download.isHidden()
     assert setup.start.isEnabled()
     hardware = draft.training_hardware(HardwareInfo(device="cpu"))
     assert hardware is not None and hardware.device_name == "RTX 4090"
@@ -245,3 +280,42 @@ def test_a_run_on_my_server_comes_back_to_studio(
     assert (run_dir / "adapter" / "adapter_model.safetensors").is_file()
     assert not view.evaluate.isHidden()
     assert [(r.run_id, r.status) for r in project.list_runs("destek")] == [(run_id, "finished")]
+
+
+def test_the_base_model_is_sent_to_my_server_from_studio(
+    qtbot: QtBot,
+    tmp_path: Path,
+    project: Project,
+    fake: FakeSsh,
+    tiny_model_dir: Path,
+    instructions_jsonl: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from tunehive.core.ssh import models as ssh_models
+    from tunehive.core.ssh.models import LocalModel
+
+    monkeypatch.setattr(agent_module, "_in_hf_cache", lambda _model, _revision: False)
+    files = sorted(
+        p.relative_to(tiny_model_dir).as_posix() for p in tiny_model_dir.rglob("*") if p.is_file()
+    )
+    size = sum((tiny_model_dir / f).stat().st_size for f in files)
+    local = LocalModel(folder=tiny_model_dir, files=files, size_bytes=size)
+    monkeypatch.setattr(ssh_models, "local_model", lambda _model, _revision: local)
+
+    window = open_window(qtbot, tmp_path, project, "studio")
+    ready_draft(window.draft, instructions_jsonl, tiny_model_dir)
+    window.show_step("training")
+    setup = window.training_step.setup
+    qtbot.waitUntil(lambda: setup.target.count() == 2, timeout=10_000)
+    setup.target.setCurrentIndex(1)
+    qtbot.waitUntil(
+        lambda: not setup.server_model_row.isHidden() and not setup.server_model_send.isHidden(),
+        timeout=10_000,
+    )
+    assert not setup.start.isEnabled()
+
+    setup.server_model_send.click()
+    qtbot.waitUntil(setup.start.isEnabled, timeout=20_000)
+    assert "The base model is on the server" in setup.server_model_note.text()
+    on_server = fake.home / "models" / "test-org" / "tiny-gpt2" / "config.json"
+    assert on_server.read_bytes() == (tiny_model_dir / "config.json").read_bytes()

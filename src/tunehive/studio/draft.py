@@ -14,7 +14,7 @@ from tunehive.core.models.vram import MemoryEstimate, estimate_training_memory
 SSH_PREFIX = "ssh:"
 """``RunDraft.target`` of a server reached over SSH: ``ssh:<host>``."""
 
-Missing = Literal["dataset", "model", "remote_model", "server"]
+Missing = Literal["dataset", "model", "remote_model", "server", "server_model"]
 
 
 def ssh_target(host: str) -> str:
@@ -54,6 +54,8 @@ class RunDraft:
     """The training server's hardware, for the memory estimate."""
     target_ready: bool = True
     """False while a server reached over SSH is not checked (or can't train yet)."""
+    target_model_ready: bool = True
+    """False while that server lacks the base model (or it is not checked yet)."""
 
     def adapt_to(self, hardware: HardwareInfo | None) -> None:
         """QLoRA needs CUDA; elsewhere fall back to LoRA."""
@@ -70,6 +72,8 @@ class RunDraft:
             missing.append("remote_model")
         if self.target is not None and not self.target_ready:
             missing.append("server")
+        elif self.target is not None and "model" not in missing and not self.target_model_ready:
+            missing.append("server_model")
         return missing
 
     def training_hardware(self, local: HardwareInfo | None) -> HardwareInfo | None:

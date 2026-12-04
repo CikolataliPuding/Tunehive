@@ -126,6 +126,16 @@ MESSAGES: Mapping[str, str] = {
         "with 'ssh {host}' and check the key."
     ),
     "ssh.timeout": "{host} did not answer in time.",
+    "ssh.model_damaged": "A model file was damaged on the way to the server. Send it again.",
+    "ssh.model_incomplete": "The model did not arrive completely on the server. Send it again.",
+    "ssh.model_download_failed": (
+        "{host} could not download the model. Check that it can reach Hugging Face, or send "
+        "the model from this computer."
+    ),
+    "ssh.model_not_here": (
+        "This computer does not have the model either. Download it here first (choose it in "
+        "the Base model step), or let the server download it."
+    ),
     "ssh.keygen_failed": "Tunehive could not make its SSH key. See the log file for details.",
     "ssh.name_taken": "Your SSH config already has a server named {host}. Pick another name.",
     "ssh.no_terminal": (

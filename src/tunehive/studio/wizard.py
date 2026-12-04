@@ -32,6 +32,7 @@ from tunehive.core.models.catalog import SUGGESTED_MODELS, ModelInfo, inspect_mo
 from tunehive.core.models.hardware import HardwareInfo
 from tunehive.core.models.sources import ModelRef
 from tunehive.core.ssh.client import ServerCheck
+from tunehive.core.ssh.protocol import ModelStatus
 from tunehive.core.training.history import RunHistory
 from tunehive.protocol.jobs import WorkerInfo
 from tunehive.studio import text
@@ -413,6 +414,9 @@ CUT_WARNING_SHARE = 0.1
 """Warn (in color) when at least this share of examples is cut at the max length."""
 
 
+ModelWork = Literal["checking", "downloading", "sending"]
+"""What Studio is doing about the base model on an SSH server."""
+
 SETUP_KEYS = frozenset({"ssh.tunehive_missing", "ssh.version_mismatch"})
 """Server errors that setting Tunehive up on the server fixes."""
 
@@ -424,6 +428,12 @@ class TrainingSetup(QWidget):
     """A server reached over SSH was chosen (or "Check again"): check it."""
     ssh_setup_requested = Signal(str)
     """Install this Tunehive on the server."""
+    ssh_model_check_requested = Signal(str, str, object)
+    """(host, model id, revision or None): is the base model on the server?"""
+    ssh_model_download_requested = Signal(str, str, object)
+    """The server downloads the base model from Hugging Face."""
+    ssh_model_send_requested = Signal(str, str, object)
+    """This computer sends its copy of the base model to the server."""
 
     def __init__(self, draft: RunDraft, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -465,6 +475,28 @@ class TrainingSetup(QWidget):
         server_layout.addWidget(self.server_check)
         server_layout.addWidget(self.server_setup)
         form.addRow("", self.server_row)
+        self.server_model_row = QWidget()
+        model_layout = QVBoxLayout(self.server_model_row)
+        model_layout.setContentsMargins(0, 0, 0, 0)
+        model_buttons = QHBoxLayout()
+        self.server_model_note = label("", "Secondary", word_wrap=True)
+        self.server_model_download = QPushButton(self.tr("Download it on the server"))
+        self.server_model_send = QPushButton(self.tr("Send from this computer"))
+        model_buttons.addWidget(self.server_model_note, 1)
+        model_buttons.addWidget(self.server_model_download)
+        model_buttons.addWidget(self.server_model_send)
+        self.server_model_progress = QProgressBar()
+        self.server_model_progress.setTextVisible(False)
+        self.server_model_progress.setMaximumHeight(6)
+        model_layout.addLayout(model_buttons)
+        model_layout.addWidget(self.server_model_progress)
+        form.addRow("", self.server_model_row)
+        self.server_models: dict[tuple[str, str], ModelStatus] = {}
+        self.server_model_busy: dict[
+            tuple[str, str], Literal["checking", "downloading", "sending"]
+        ] = {}
+        self.server_model_errors: dict[tuple[str, str], TunehiveError] = {}
+        self.server_model_sent: dict[tuple[str, str], tuple[int, int]] = {}
         self.workers: list[WorkerInfo] = []
         self.ssh_hosts: list[str] = []
         self.ssh_checks: dict[str, ServerCheck] = {}
@@ -521,6 +553,8 @@ class TrainingSetup(QWidget):
         self.target.currentIndexChanged.connect(self._on_target)
         self.server_check.clicked.connect(self._check_server)
         self.server_setup.clicked.connect(self._setup_server)
+        self.server_model_download.clicked.connect(lambda: self._get_server_model("downloading"))
+        self.server_model_send.clicked.connect(lambda: self._get_server_model("sending"))
         self.set_workers([])
         self.refresh()
 
@@ -599,6 +633,116 @@ class TrainingSetup(QWidget):
         ):
             self.draft.method = "lora"  # QLoRA needs CUDA on the server too
         self._show_server(host)
+        self.refresh()
+
+    # --- the base model on the chosen SSH server -------------------------------------
+
+    def _server_model(self) -> tuple[str, str, str | None] | None:
+        """(host, model id, revision) when a checked SSH server and a Hugging Face model
+        are chosen."""
+        host = ssh_host(self.draft.target)
+        draft = self.draft
+        if (
+            host is None
+            or host not in self.ssh_checks
+            or draft.model is None
+            or draft.model_ref is None
+            or draft.model_ref.source != "hf"
+        ):
+            return None
+        resolved = draft.model.resolved
+        return host, resolved.model_id, resolved.revision
+
+    def _show_server_model(self) -> None:
+        chosen = self._server_model()
+        self.server_model_row.setVisible(chosen is not None)
+        if chosen is None:
+            self.draft.target_model_ready = True
+            return
+        host, model_id, revision = chosen
+        key = (host, model_id)
+        status = self.server_models.get(key)
+        busy = self.server_model_busy.get(key)
+        error = self.server_model_errors.get(key)
+        if status is None and busy is None and error is None:
+            busy = self.server_model_busy[key] = "checking"
+            self.ssh_model_check_requested.emit(host, model_id, revision)
+        ready = busy is None and status is not None and status.state != "missing"
+        self.draft.target_model_ready = ready
+        offer = busy is None and not ready
+        progress = self.server_model_sent.get(key)
+        if busy == "checking":
+            note = self.tr("Looking for %1 on the server…").replace("%1", model_id)
+        elif busy == "downloading":
+            note = self.tr(
+                "The server is downloading %1 from Hugging Face. Large models take a while…"
+            ).replace("%1", model_id)
+        elif busy == "sending":
+            note = self.tr("Sending %1 to the server…").replace("%1", model_id)
+            if progress is not None and progress[1]:
+                note += " " + text.gigabytes(progress[0]) + " / " + text.gigabytes(progress[1])
+        elif error is not None:
+            note = text.error_message(error.key, error.params)
+        elif status is not None and status.state == "ready":
+            note = self.tr("The base model is on the server.")
+            if revision and status.revision and status.revision != revision:
+                note = self.tr(
+                    "The server has another revision of the base model. Send it again to "
+                    "train on exactly the chosen one."
+                )
+                offer = True
+        elif status is not None and status.state == "cached":
+            note = self.tr("The base model is in the server's Hugging Face cache.")
+        else:
+            note = self.tr("The server does not have %1 yet.").replace("%1", model_id)
+            if status is not None and status.free_disk_bytes is not None:
+                note += " " + self.tr("Free disk space there: %1.").replace(
+                    "%1", text.gigabytes(status.free_disk_bytes)
+                )
+        self.server_model_note.setText(note)
+        self.server_model_download.setVisible(offer)
+        self.server_model_send.setVisible(offer)
+        self.server_model_progress.setVisible(busy in ("downloading", "sending"))
+        if busy == "sending" and progress is not None and progress[1]:
+            self.server_model_progress.setRange(0, 1000)
+            self.server_model_progress.setValue(int(1000 * progress[0] / progress[1]))
+        else:
+            self.server_model_progress.setRange(0, 0)  # busy, no amount known
+
+    def set_server_model(self, host: str, model_id: str, status: ModelStatus) -> None:
+        key = (host, model_id)
+        self.server_model_busy.pop(key, None)
+        self.server_model_errors.pop(key, None)
+        self.server_model_sent.pop(key, None)
+        self.server_models[key] = status
+        self.refresh()
+
+    def set_server_model_error(self, host: str, model_id: str, error: TunehiveError) -> None:
+        key = (host, model_id)
+        self.server_model_busy.pop(key, None)
+        self.server_model_sent.pop(key, None)
+        self.server_models.pop(key, None)
+        self.server_model_errors[key] = error
+        self.refresh()
+
+    def set_server_model_sent(self, host: str, model_id: str, done: int, total: int) -> None:
+        self.server_model_sent[(host, model_id)] = (done, total)
+        self._show_server_model()
+
+    def _get_server_model(self, how: ModelWork) -> None:
+        chosen = self._server_model()
+        if chosen is None:
+            return
+        host, model_id, revision = chosen
+        key = (host, model_id)
+        self.server_model_errors.pop(key, None)
+        self.server_model_busy[key] = how
+        signal = (
+            self.ssh_model_download_requested
+            if how == "downloading"
+            else self.ssh_model_send_requested
+        )
+        signal.emit(host, model_id, revision)
         self.refresh()
 
     def _show_server(self, host: str | None) -> None:
@@ -721,6 +865,7 @@ class TrainingSetup(QWidget):
             self.tr("Choose a model to see the estimate.") if draft.model is None else None,
         )
 
+        self._show_server_model()
         missing = draft.missing()
         messages = {
             "dataset": self.tr("choose a dataset"),
@@ -730,6 +875,7 @@ class TrainingSetup(QWidget):
                 "choose a model from Hugging Face (a server can't see this computer's folders)"
             ),
             "server": self.tr("wait until the server is checked and ready"),
+            "server_model": self.tr("get the base model onto the server"),
         }
         needed: list[str] = list(missing)
         if not self.has_assistant:
