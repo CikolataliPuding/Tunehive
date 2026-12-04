@@ -62,13 +62,14 @@ from tunehive.core.sync.registry import submit_version
 from tunehive.core.sync.remote import fetch_result, needs_follow, pull_events, submit_run
 from tunehive.core.training.config import TrainingConfig
 from tunehive.core.training.history import RunHistory
-from tunehive.core.training.process import TrainingProcess
+from tunehive.core.training.process import CONFIG_FILE, TrainingProcess
 from tunehive.protocol.events import Event, KnowledgeIndexed, KnowledgeIndexedPayload
 from tunehive.protocol.hub_api import Team, TeamMember
 from tunehive.protocol.jobs import JobInfo, WorkerInfo
 from tunehive.protocol.registry import RegistryAssistant
 from tunehive.studio import text
 from tunehive.studio.chrome import Sidebar, TeamPanel, TopBar
+from tunehive.studio.compare_dialog import CompareDialog
 from tunehive.studio.data import (
     DOCUMENTS_ONLY,
     AssistantSnapshot,
@@ -290,6 +291,8 @@ class MainWindow(QMainWindow):
         )
         self.training_step.view.cancel_requested.connect(self.cancel_run)
         self.training_step.view.evaluate_requested.connect(self.open_evaluation)
+        self.training_step.view.reuse_requested.connect(self.reuse_run)
+        self.sidebar.compare_requested.connect(self.compare_runs)
         self.evaluation_page.run_selected.connect(self.load_evaluation)
         self.evaluation_page.evaluate_requested.connect(self.start_evaluation)
         self.evaluation_page.evaluate_documents_requested.connect(self.start_documents_evaluation)
@@ -448,6 +451,57 @@ class MainWindow(QMainWindow):
             self.refresh_ssh_hosts()
         page = self.overview if step == "overview" else self.step_pages[step]
         self.pages.setCurrentWidget(page)
+
+    def compare_runs(self) -> None:
+        """Open the comparison of the assistant's finished runs (newest first)."""
+        project, assistant_id = self.project, self.assistant_id
+        if project is None or assistant_id is None:
+            return
+
+        def load() -> list[RunDetails]:
+            finished = [r for r in project.list_runs(assistant_id) if r.status == "finished"]
+            return [load_run(project, assistant_id, r.run_id) for r in finished]
+
+        def show(runs: list[RunDetails]) -> None:
+            CompareDialog(runs, self).exec()
+
+        run_in_background(load, show, self._on_error)
+
+    def reuse_run(self, run_id: str) -> None:
+        """Set up a new run with a finished run's dataset, base model and settings."""
+        project, assistant_id = self.project, self.assistant_id
+        if project is None or assistant_id is None:
+            return
+        config_path = project.runs_dir(assistant_id) / run_id / CONFIG_FILE
+        try:
+            config = TrainingConfig.model_validate_json(config_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            self.statusBar().showMessage(
+                self.tr("The settings of this run could not be read."), 10_000
+            )
+            return
+        draft = self.draft
+        draft.method = config.method
+        draft.num_epochs = config.num_epochs
+        draft.batch_size = config.batch_size
+        draft.max_length = config.max_length
+        draft.learning_rate = config.learning_rate
+        draft.lora_r = config.lora.r
+        draft.gradient_checkpointing = config.gradient_checkpointing
+        draft.advanced = config.advanced
+        draft.device = config.device
+        self.training_step.setup.set_developer_mode(True)  # the exact values, not a preset
+        if config.dataset_path.is_file():
+            self.dataset_step.load(config.dataset_path)
+        self.model_step.check(config.model)
+        self.training_step.show_setup()
+        self.show_step("training")
+        self.statusBar().showMessage(
+            self.tr(
+                "The settings of run %1 are loaded. Change what you want to try, then start."
+            ).replace("%1", text.short_run(run_id)),
+            15_000,
+        )
 
     def new_run(self) -> None:
         """Start setting up a run: from the dataset if none is chosen yet."""

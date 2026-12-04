@@ -179,6 +179,7 @@ STEPS: tuple[str, ...] = (
 class Sidebar(QWidget):
     step_selected = Signal(str)
     run_opened = Signal(str)
+    compare_requested = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -214,7 +215,16 @@ class Sidebar(QWidget):
             layout.addWidget(button)
 
         layout.addSpacing(16)
-        layout.addWidget(label(self.tr("RECENT RUNS"), "SectionLabel"))
+        recent_header = QHBoxLayout()
+        recent_header.addWidget(label(self.tr("RECENT RUNS"), "SectionLabel"))
+        recent_header.addStretch(1)
+        self.compare = QPushButton(self.tr("Compare"))
+        self.compare.setObjectName("LinkButton")
+        self.compare.setToolTip(self.tr("Compare the settings and loss curves of runs"))
+        self.compare.hide()
+        self.compare.clicked.connect(self.compare_requested)
+        recent_header.addWidget(self.compare)
+        layout.addLayout(recent_header)
         self._recent = QVBoxLayout()
         self._recent.setSpacing(2)
         layout.addLayout(self._recent)
@@ -233,6 +243,7 @@ class Sidebar(QWidget):
             item = self._recent.takeAt(0)
             if item is not None and (widget := item.widget()) is not None:
                 widget.deleteLater()
+        self.compare.setVisible(sum(1 for run in runs if run.status == "finished") >= 2)
         if not runs:
             self._recent.addWidget(label(self.tr("No runs yet"), "RecentRun"))
             return
