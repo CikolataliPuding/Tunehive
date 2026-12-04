@@ -1,5 +1,6 @@
 """Desktop notifications when a long job ends, and Studio's own taskbar entry."""
 
+import sys
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -49,5 +50,5 @@ def test_notifications_can_be_turned_off_and_stay_off(qtbot: QtBot, settings: QS
 def test_the_taskbar_entry_is_studios_own(monkeypatch: pytest.MonkeyPatch) -> None:
     # Off Windows nothing happens; on Windows the call must not raise.
     studio_app.use_own_taskbar_entry()
-    monkeypatch.setattr(studio_app.sys, "platform", "linux")
+    monkeypatch.setattr(sys, "platform", "linux")
     studio_app.use_own_taskbar_entry()

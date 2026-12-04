@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QSettings, Qt
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QLabel
 from pytestqt.qtbot import QtBot
 
@@ -55,9 +56,9 @@ def test_the_palette_runs_the_chosen_command(qtbot: QtBot) -> None:
     ]
     palette = CommandPalette(commands)
     qtbot.addWidget(palette)
-    qtbot.keyClicks(palette.search, "comp")
+    palette.search.setText("comp")
     assert palette.visible_titles() == ["Compare runs"]
-    qtbot.keyClick(palette.search, Qt.Key.Key_Return)
+    QTest.keyClick(palette.search, Qt.Key.Key_Return)
     assert palette.chosen is not None
     palette.chosen.action()
     assert ran == ["compare"]
