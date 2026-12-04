@@ -230,12 +230,18 @@ def pull_events(client: HubClient, run_dir: Path, log: EventLog) -> tuple[JobInf
     new: list[Event] = []
     while True:
         page = client.job_events(remote.job_id, after)
-        for received in page.events:
-            after = received.seq
-            if not is_run_event(received.event, run_dir.name, run_dir.parent.parent.name):
-                continue  # only this run's training events go into the user's own log
-            if log.append(received.event):
-                new.append(received.event)
+        accepted = [
+            received.event
+            for received in page.events
+            # Only this run's training events go into the user's own log.
+            if is_run_event(received.event, run_dir.name, run_dir.parent.parent.name)
+        ]
+        if page.events:
+            after = page.events[-1].seq
+        # One transaction per page; marked synced: they came from the Hub, so they are
+        # not sent back to it.
+        added = log.append_many(accepted, synced=True)
+        new += [event for event, is_new in zip(accepted, added, strict=True) if is_new]
         if page.next_after is None:
             break
     if after != remote.events_after or job.worker_name != remote.worker_name:

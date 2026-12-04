@@ -48,8 +48,7 @@ def load_project(project: Project, activity_limit: int = 12) -> ProjectSnapshot:
     activity: list[Event] = []
     if project.event_log_path.exists():
         with project.event_log() as log:
-            events = [e for e in log.events() if e.type not in _QUIET_TYPES]
-        activity = list(reversed(events[-activity_limit:]))
+            activity = log.latest(activity_limit, frozenset(_QUIET_TYPES))
     return ProjectSnapshot(assistants=assistants, activity=activity)
 
 

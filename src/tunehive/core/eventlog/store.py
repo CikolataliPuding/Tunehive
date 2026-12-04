@@ -34,23 +34,36 @@ class EventLog:
         self._conn = sqlite3.connect(path, check_same_thread=False)
         with self._lock, self._conn:
             self._conn.execute("PRAGMA journal_mode=WAL")
+            # With WAL, NORMAL is still crash-safe for the database; it only skips a disk
+            # sync per commit (about 1 ms per event otherwise).
+            self._conn.execute("PRAGMA synchronous=NORMAL")
             self._conn.executescript(_SCHEMA)
 
-    def append(self, event: Event) -> bool:
-        """Store an event. Returns False if an event with the same ID already exists."""
+    def append(self, event: Event, synced: bool = False) -> bool:
+        """Store an event. Returns False if an event with the same ID already exists.
+
+        ``synced``: the event came from the Hub, so it is not sent back there."""
+        return self.append_many([event], synced)[0]
+
+    def append_many(self, events: list[Event], synced: bool = False) -> list[bool]:
+        """Store events in one transaction; for each, whether it was new."""
+        added: list[bool] = []
         with self._lock, self._conn:
-            cursor = self._conn.execute(
-                "INSERT OR IGNORE INTO events (event_id, type, run_id, timestamp, body) "
-                "VALUES (?, ?, ?, ?, ?)",
-                (
-                    str(event.event_id),
-                    event.type,
-                    event.run_id,
-                    event.timestamp.isoformat(),
-                    dump_event(event),
-                ),
-            )
-            return cursor.rowcount == 1
+            for event in events:
+                cursor = self._conn.execute(
+                    "INSERT OR IGNORE INTO events (event_id, type, run_id, timestamp, body, "
+                    "synced) VALUES (?, ?, ?, ?, ?, ?)",
+                    (
+                        str(event.event_id),
+                        event.type,
+                        event.run_id,
+                        event.timestamp.isoformat(),
+                        dump_event(event),
+                        int(synced),
+                    ),
+                )
+                added.append(cursor.rowcount == 1)
+        return added
 
     def record(self, event: Event) -> None:
         """``append`` as an event sink: stores the event, ignores duplicates."""
@@ -66,6 +79,32 @@ class EventLog:
         with self._lock:
             rows = self._conn.execute(query + " ORDER BY seq", params).fetchall()
         return [parse_event(body) for (body,) in rows]
+
+    def latest(self, limit: int, exclude_types: frozenset[str] = frozenset()) -> list[Event]:
+        """The newest ``limit`` events, newest first, without ``exclude_types``: the
+        activity list reads a dozen rows, not the whole log."""
+        query = "SELECT body FROM events"
+        params: list[str | int] = []
+        if exclude_types:
+            query += " WHERE type NOT IN (" + ", ".join("?" * len(exclude_types)) + ")"
+            params += sorted(exclude_types)
+        with self._lock:
+            rows = self._conn.execute(
+                query + " ORDER BY seq DESC LIMIT ?", (*params, limit)
+            ).fetchall()
+        return [parse_event(body) for (body,) in rows]
+
+    def run_outline(self, run_id: str) -> list[Event]:
+        """A run's events without its progress, plus its newest progress event, in order:
+        enough to summarize a run without reading thousands of progress events."""
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT seq, body FROM events WHERE run_id = ? AND type != 'training.progress' "
+                "UNION ALL SELECT * FROM (SELECT seq, body FROM events WHERE run_id = ? "
+                "AND type = 'training.progress' ORDER BY seq DESC LIMIT 1) ORDER BY seq",
+                (run_id, run_id),
+            ).fetchall()
+        return [parse_event(body) for _seq, body in rows]
 
     def unsynced(self, limit: int = 500) -> list[tuple[int, Event]]:
         with self._lock:

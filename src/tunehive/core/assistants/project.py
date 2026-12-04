@@ -255,7 +255,8 @@ class Project:
             record = RunRecord.model_validate_json(
                 (run_dir / RUN_RECORD_FILE).read_text(encoding="utf-8")
             )
-        events = log.events(run_id=run_dir.name)
+        # A finished run's record has everything: its events are not read at all.
+        events = [] if record is not None else log.run_outline(run_dir.name)
 
         status: RunStatus = "unknown"
         for event in events:

@@ -91,9 +91,15 @@ def build_tiny_model(target: Path) -> Path:
 def isolated_home(
     tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
 ) -> Path:
-    """Keep identity files out of the real home folder."""
+    """Keep identity files and SSH settings out of the real home folder: a test must not
+    see (or log in to) the developer's own SSH servers."""
     home = tmp_path_factory.mktemp("tunehive-home")
     monkeypatch.setenv("TUNEHIVE_HOME", str(home))
+    from tunehive.core.ssh import facts, hosts, setup
+
+    ssh = home / ".ssh"
+    for module in (hosts, setup, facts):
+        monkeypatch.setattr(module, "ssh_dir", lambda: ssh)
     return home
 
 
