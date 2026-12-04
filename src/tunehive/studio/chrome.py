@@ -158,22 +158,20 @@ class TopBar(QWidget):
         self.avatar.setText(initials(identity.display_name))
         self.avatar.setToolTip(identity.display_name)
 
+    def select_assistant(self, assistant_id: str) -> None:
+        """Pick an assistant as if chosen in the list (``assistant_selected`` fires)."""
+        index = self.selector.findData(assistant_id)
+        if index >= 0:
+            self.selector.setCurrentIndex(index)
+
     def _on_index_changed(self, index: int) -> None:
         assistant_id = self.selector.itemData(index)
         if assistant_id:
             self.assistant_selected.emit(str(assistant_id))
 
 
-STEPS: tuple[str, ...] = (
-    "overview",
-    "dataset",
-    "knowledge",
-    "model",
-    "training",
-    "evaluation",
-    "export",
-    "publish",
-)
+STEPS: tuple[str, ...] = ("overview", "prepare", "results")
+"""Home, then the two workflow screens (see ``screens.py``)."""
 
 
 class Sidebar(QWidget):
@@ -192,14 +190,9 @@ class Sidebar(QWidget):
 
         layout.addWidget(label(self.tr("WORKFLOW"), "SectionLabel"))
         titles = {
-            "overview": self.tr("Overview"),
-            "dataset": self.tr("1  Dataset"),
-            "knowledge": self.tr("2  Documents"),
-            "model": self.tr("3  Model"),
-            "training": self.tr("4  Training"),
-            "evaluation": self.tr("5  Evaluation"),
-            "export": self.tr("6  Export"),
-            "publish": self.tr("7  Publish"),
+            "overview": self.tr("Home"),
+            "prepare": self.tr("1  Prepare"),
+            "results": self.tr("2  Results"),
         }
         self.buttons: dict[str, QPushButton] = {}
         self._group = QButtonGroup(self)
@@ -213,6 +206,11 @@ class Sidebar(QWidget):
             self._group.addButton(button)
             self.buttons[key] = button
             layout.addWidget(button)
+        self.buttons["overview"].setToolTip(self.tr("The latest run, versions and all runs"))
+        self.buttons["prepare"].setToolTip(
+            self.tr("Dataset, documents, base model and training settings")
+        )
+        self.buttons["results"].setToolTip(self.tr("Training, evaluation, export and publishing"))
 
         layout.addSpacing(16)
         recent_header = QHBoxLayout()

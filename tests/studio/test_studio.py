@@ -169,7 +169,7 @@ def test_turkish_ui_text_and_numbers(turkish: None, qtbot: QtBot) -> None:
     assert text.number(1.18) == "1,18"
     sidebar = Sidebar()
     qtbot.addWidget(sidebar)
-    assert sidebar.buttons["training"].text() == "4  Eğitim"
+    assert sidebar.buttons["prepare"].text() == "1  Hazırla"
 
 
 def test_english_numbers(english: None) -> None:
@@ -279,8 +279,12 @@ def test_window_opens_project_and_remembers_it(
     assert any("Created assistant Kompresör bakım asistanı" in w.text() for w in activity)
 
     window.show_step("training")
-    assert window.pages.currentWidget() is window.step_pages["training"]
-    assert window.sidebar.buttons["training"].isChecked()
+    assert window.current_step() == "settings"  # no run yet: the training settings
+    assert window.pages.currentWidget() is window.prepare
+    assert window.sidebar.buttons["prepare"].isChecked()
+    window.show_step("results")
+    assert window.current_step() == "training"
+    assert window.sidebar.buttons["results"].isChecked()
 
     again = MainWindow(IDENTITY, settings, detect_hardware=False)
     qtbot.addWidget(again)

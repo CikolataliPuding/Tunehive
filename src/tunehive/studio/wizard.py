@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from pydantic import ValidationError
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtWidgets import (
     QButtonGroup,
     QCheckBox,
@@ -20,7 +20,6 @@ from PySide6.QtWidgets import (
     QProgressBar,
     QPushButton,
     QSpinBox,
-    QStackedWidget,
     QTableWidgetItem,
     QVBoxLayout,
     QWidget,
@@ -1119,7 +1118,10 @@ class TrainingView(QWidget):
         """Where a remote run stands (queued, running on a server, downloading)."""
         layout = page_layout(self)
 
-        header, self.subtitle = page_header(self.tr("Training"), "")
+        header, self.subtitle = page_header(
+            self.tr("Training"),
+            self.tr("No run is open. Start one on the Prepare screen, or open a recent run."),
+        )
         self.cancel = QPushButton(self.tr("Cancel training"))
         self.cancel.setObjectName("Danger")
         self.new_run = QPushButton(self.tr("New run"))
@@ -1138,6 +1140,8 @@ class TrainingView(QWidget):
         header.addWidget(self.try_it, 0, Qt.AlignmentFlag.AlignTop)
         header.addWidget(self.reuse, 0, Qt.AlignmentFlag.AlignTop)
         header.addWidget(self.new_run, 0, Qt.AlignmentFlag.AlignTop)
+        for run_only in (self.cancel, self.evaluate, self.try_it, self.reuse):
+            run_only.hide()  # until a run is shown
         layout.addLayout(header)
 
         self.banner = label("", "Secondary", word_wrap=True)
@@ -1350,23 +1354,23 @@ class TrainingView(QWidget):
         fit_height(self.params)
 
 
-class TrainingStep(QStackedWidget):
-    """The training step: settings before a run starts, the live view afterwards."""
+class TrainingStep(QObject):
+    """The training step: its settings (on the Prepare screen) and the run view (on the
+    Results screen). ``showing_setup`` says which one "the training step" means now:
+    the settings before a run starts, the run afterwards."""
 
-    def __init__(self, draft: RunDraft, parent: QWidget | None = None) -> None:
+    def __init__(self, draft: RunDraft, parent: QObject | None = None) -> None:
         super().__init__(parent)
         self.setup = TrainingSetup(draft)
         self.view = TrainingView()
-        self.addWidget(self.setup)
-        self.addWidget(self.view)
-        self.view.new_run_requested.connect(self.show_setup)
+        self.showing_setup = True
 
     def show_setup(self) -> None:
         self.setup.refresh()
-        self.setCurrentWidget(self.setup)
+        self.showing_setup = True
 
     def show_view(self) -> None:
-        self.setCurrentWidget(self.view)
+        self.showing_setup = False
 
 
 def recipe_json(draft: RunDraft) -> str:
