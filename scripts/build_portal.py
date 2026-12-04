@@ -13,7 +13,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE = ROOT / "web" / "portal"
-LOGO = ROOT / "src" / "tunehive" / "assets" / "logo.svg"
+LOGO_NAME = "logo.svg"
+LOGO = ROOT / "src" / "tunehive" / "assets" / LOGO_NAME
 OUT = ROOT / "dist" / "portal"
 """Always here: the script never deletes a folder it was pointed at."""
 
@@ -37,10 +38,10 @@ def build(out: Path = OUT) -> list[str]:
     out.mkdir(parents=True)
     for name in FILES:
         shutil.copyfile(SOURCE / name, out / name)
-    shutil.copyfile(LOGO, out / "logo.svg")
+    shutil.copyfile(LOGO, out / LOGO_NAME)
     lines = ["/*", *(f"  {key}: {value}" for key, value in HEADERS.items())]
     (out / "_headers").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    return [*FILES, "logo.svg", "_headers"]
+    return [*FILES, LOGO_NAME, "_headers"]
 
 
 def main() -> int:

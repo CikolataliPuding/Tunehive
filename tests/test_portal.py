@@ -17,7 +17,8 @@ def build_module() -> ModuleType:
     spec = importlib.util.spec_from_file_location(
         "build_portal", ROOT / "scripts" / "build_portal.py"
     )
-    assert spec is not None and spec.loader is not None
+    assert spec is not None
+    assert spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -37,9 +38,11 @@ def test_the_page_loads_nothing_from_elsewhere() -> None:
     sources = re.findall(r'(?:src|href)="([^"]+)"', html)
     external = [s for s in sources if s.startswith(("http:", "https:", "//"))]
     assert external == ["https://github.com/CikolataliPuding/Tunehive"]  # a plain link
-    assert "<script" in html and 'src="portal.js"' in html
+    assert "<script" in html
+    assert 'src="portal.js"' in html
     script = (PORTAL / "portal.js").read_text(encoding="utf-8")
-    assert "fetch(" not in script and "XMLHttpRequest" not in script
+    assert "fetch(" not in script
+    assert "XMLHttpRequest" not in script
 
 
 def test_every_text_has_both_languages() -> None:

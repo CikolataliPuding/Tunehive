@@ -9,7 +9,8 @@ export function panelUrl(typed) {
   let text = String(typed ?? "").trim();
   if (!text || /\s/.test(text)) return null;
   const hasScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(text);
-  if (!hasScheme) text = "http://" + text;
+  // Hubs on a home network speak plain http; https addresses are kept as typed.
+  if (!hasScheme) text = "http://" + text; // NOSONAR: a local Hub is http by design
   let url;
   try {
     url = new URL(text);
