@@ -7,6 +7,7 @@ from typing import Any, Literal
 from pydantic import ValidationError
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
+    QButtonGroup,
     QCheckBox,
     QComboBox,
     QDialog,
@@ -32,9 +33,12 @@ from tunehive.core.models.catalog import SUGGESTED_MODELS, ModelInfo, inspect_mo
 from tunehive.core.models.hardware import HardwareInfo
 from tunehive.core.models.sources import ModelRef
 from tunehive.core.ssh.client import ServerCheck
+from tunehive.core.ssh.protocol import ModelStatus
 from tunehive.core.training.history import RunHistory
+from tunehive.core.training.presets import PRESETS
 from tunehive.protocol.jobs import WorkerInfo
 from tunehive.studio import text
+from tunehive.studio.advanced import AdvancedPanel
 from tunehive.studio.charts import LossChart, MemoryPanel
 from tunehive.studio.draft import RunDraft, ssh_host, ssh_target
 from tunehive.studio.pages import fit_height, make_table, page_header, page_layout
@@ -413,6 +417,9 @@ CUT_WARNING_SHARE = 0.1
 """Warn (in color) when at least this share of examples is cut at the max length."""
 
 
+ModelWork = Literal["checking", "downloading", "sending"]
+"""What Studio is doing about the base model on an SSH server."""
+
 SETUP_KEYS = frozenset({"ssh.tunehive_missing", "ssh.version_mismatch"})
 """Server errors that setting Tunehive up on the server fixes."""
 
@@ -424,6 +431,15 @@ class TrainingSetup(QWidget):
     """A server reached over SSH was chosen (or "Check again"): check it."""
     ssh_setup_requested = Signal(str)
     """Install this Tunehive on the server."""
+    ssh_model_check_requested = Signal(str, str, object)
+    """(host, model id, revision or None): is the base model on the server?"""
+    ssh_model_download_requested = Signal(str, str, object)
+    """The server downloads the base model from Hugging Face."""
+    ssh_model_send_requested = Signal(str, str, object)
+    """This computer sends its copy of the base model to the server."""
+    tokens_requested = Signal()
+    developer_mode_changed = Signal(bool)
+    """Show the dataset's tokens with the chosen model's tokenizer."""
 
     def __init__(self, draft: RunDraft, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -447,8 +463,38 @@ class TrainingSetup(QWidget):
         layout.addLayout(cards)
 
         settings = Card()
-        settings.body.addWidget(label(self.tr("Settings"), "CardTitle"))
+        title_row = QHBoxLayout()
+        title_row.addWidget(label(self.tr("Settings"), "CardTitle"))
+        title_row.addStretch(1)
+        self.developer = QCheckBox(self.tr("Developer mode"))
+        self.developer.setToolTip(
+            self.tr("Show and edit every training setting instead of choosing a preset.")
+        )
+        title_row.addWidget(self.developer)
+        settings.body.addLayout(title_row)
+        self.preset_row = QWidget()
+        preset_layout = QVBoxLayout(self.preset_row)
+        preset_layout.setContentsMargins(0, 0, 0, 4)
+        preset_buttons = QHBoxLayout()
+        self.preset_group = QButtonGroup(self)
+        self.preset_buttons: dict[str, QPushButton] = {}
+        for name, title in (
+            ("fast", self.tr("Fast")),
+            ("balanced", self.tr("Balanced")),
+            ("best", self.tr("Best quality")),
+        ):
+            button = QPushButton(title)
+            button.setCheckable(True)
+            button.setObjectName("PresetButton")
+            self.preset_group.addButton(button)
+            self.preset_buttons[name] = button
+            preset_buttons.addWidget(button)
+        preset_layout.addLayout(preset_buttons)
+        self.preset_note = label("", "Secondary", word_wrap=True)
+        preset_layout.addWidget(self.preset_note)
+        settings.body.addWidget(self.preset_row)
         form = QFormLayout()
+        self.form = form
         form.setHorizontalSpacing(24)
         form.setVerticalSpacing(10)
         self.target = QComboBox()
@@ -465,6 +511,28 @@ class TrainingSetup(QWidget):
         server_layout.addWidget(self.server_check)
         server_layout.addWidget(self.server_setup)
         form.addRow("", self.server_row)
+        self.server_model_row = QWidget()
+        model_layout = QVBoxLayout(self.server_model_row)
+        model_layout.setContentsMargins(0, 0, 0, 0)
+        model_buttons = QHBoxLayout()
+        self.server_model_note = label("", "Secondary", word_wrap=True)
+        self.server_model_download = QPushButton(self.tr("Download it on the server"))
+        self.server_model_send = QPushButton(self.tr("Send from this computer"))
+        model_buttons.addWidget(self.server_model_note, 1)
+        model_buttons.addWidget(self.server_model_download)
+        model_buttons.addWidget(self.server_model_send)
+        self.server_model_progress = QProgressBar()
+        self.server_model_progress.setTextVisible(False)
+        self.server_model_progress.setMaximumHeight(6)
+        model_layout.addLayout(model_buttons)
+        model_layout.addWidget(self.server_model_progress)
+        form.addRow("", self.server_model_row)
+        self.server_models: dict[tuple[str, str], ModelStatus] = {}
+        self.server_model_busy: dict[
+            tuple[str, str], Literal["checking", "downloading", "sending"]
+        ] = {}
+        self.server_model_errors: dict[tuple[str, str], TunehiveError] = {}
+        self.server_model_sent: dict[tuple[str, str], tuple[int, int]] = {}
         self.workers: list[WorkerInfo] = []
         self.ssh_hosts: list[str] = []
         self.ssh_checks: dict[str, ServerCheck] = {}
@@ -497,9 +565,20 @@ class TrainingSetup(QWidget):
         form.addRow(self.tr("LoRA rank"), self.rank)
         form.addRow(self.tr("Gradient checkpointing"), self.checkpointing)
         settings.body.addLayout(form)
+        self.advanced_toggle = QPushButton()
+        self.advanced_toggle.setObjectName("LinkButton")
+        self.advanced_toggle.setCheckable(True)
+        self.advanced = AdvancedPanel()
+        self.advanced.hide()
+        settings.body.addWidget(self.advanced_toggle, 0, Qt.AlignmentFlag.AlignLeft)
+        settings.body.addWidget(self.advanced)
         self.length_note = label("", "Secondary", word_wrap=True)
         self.length_note.hide()
         settings.body.addWidget(self.length_note)
+        self.tokens_button = QPushButton(self.tr("Look at the tokens"))
+        self.tokens_button.setObjectName("LinkButton")
+        self.tokens_button.hide()
+        settings.body.addWidget(self.tokens_button, 0, Qt.AlignmentFlag.AlignLeft)
         layout.addWidget(settings)
 
         footer = QHBoxLayout()
@@ -518,11 +597,94 @@ class TrainingSetup(QWidget):
             box.valueChanged.connect(self._read_form)
         self.method.currentIndexChanged.connect(self._read_form)
         self.checkpointing.toggled.connect(self._read_form)
+        self.advanced.changed.connect(self._read_form)
+        self.developer.toggled.connect(self._on_developer)
+        for name, button in self.preset_buttons.items():
+            button.clicked.connect(lambda _=False, n=name: self._choose_preset(n))
+        self.advanced_toggle.toggled.connect(self._show_advanced)
+        self.tokens_button.clicked.connect(self.tokens_requested)
         self.target.currentIndexChanged.connect(self._on_target)
         self.server_check.clicked.connect(self._check_server)
         self.server_setup.clicked.connect(self._setup_server)
+        self.server_model_download.clicked.connect(lambda: self._get_server_model("downloading"))
+        self.server_model_send.clicked.connect(lambda: self._get_server_model("sending"))
         self.set_workers([])
+        self.set_developer_mode(True)
+
+    # --- simple mode (presets) and developer mode -----------------------------------------
+
+    def set_developer_mode(self, on: bool) -> None:
+        """Developer mode shows every setting; simple mode picks them from a preset."""
+        self.developer.blockSignals(True)
+        self.developer.setChecked(on)
+        self.developer.blockSignals(False)
+        self._apply_mode(on)
+
+    def _on_developer(self, on: bool) -> None:
+        self._apply_mode(on)
+        self.developer_mode_changed.emit(on)
+
+    def _apply_mode(self, on: bool) -> None:
+        if on:
+            self.draft.preset = None  # keep the preset's values as a starting point
+        elif self.draft.preset is None:
+            self.draft.preset = "balanced"
+        for widget in (
+            self.method,
+            self.epochs,
+            self.batch,
+            self.max_length,
+            self.learning_rate,
+            self.rank,
+            self.checkpointing,
+        ):
+            self.form.setRowVisible(widget, on)
+        self.advanced_toggle.setVisible(on)
+        self.advanced.setVisible(on and self.advanced_toggle.isChecked())
+        self.preset_row.setVisible(not on)
         self.refresh()
+
+    def _choose_preset(self, name: str) -> None:
+        if name in PRESETS:
+            self.draft.preset = name
+            self.refresh()
+
+    def _show_preset(self) -> None:
+        draft = self.draft
+        if draft.preset is None:
+            return
+        for name, button in self.preset_buttons.items():
+            button.setChecked(name == draft.preset)
+        descriptions = {
+            "fast": self.tr("A quick first try: one pass over the data, a small adapter."),
+            "balanced": self.tr("A good default: two passes, a medium adapter."),
+            "best": self.tr(
+                "More passes and a larger adapter; stops early when the validation loss stops "
+                "improving. Takes longest."
+            ),
+        }
+        method = "QLoRA" if draft.method == "qlora" else "LoRA"
+        summary = (
+            self.tr("%1 · %2 epochs · batch %3 · max length %4 · LoRA rank %5")
+            .replace("%1", method)
+            .replace("%2", text.number(draft.num_epochs, 0))
+            .replace("%3", text.integer(draft.batch_size))
+            .replace("%4", text.integer(draft.max_length))
+            .replace("%5", text.integer(draft.lora_r))
+        )
+        self.preset_note.setText(descriptions[draft.preset] + " " + summary)
+
+    def _show_advanced(self, shown: bool) -> None:
+        self.advanced.setVisible(shown)
+        self._label_advanced()
+
+    def _label_advanced(self) -> None:
+        arrow = "▾" if self.advanced_toggle.isChecked() else "▸"
+        title = self.tr("Advanced settings")
+        count = self.advanced.changed_count()
+        if count:
+            title += " " + self.tr("(%1 changed)").replace("%1", text.integer(count))
+        self.advanced_toggle.setText(f"{arrow} {title}")
 
     def set_hardware(self, hardware: HardwareInfo | None) -> None:
         self.hardware = hardware
@@ -599,6 +761,116 @@ class TrainingSetup(QWidget):
         ):
             self.draft.method = "lora"  # QLoRA needs CUDA on the server too
         self._show_server(host)
+        self.refresh()
+
+    # --- the base model on the chosen SSH server -------------------------------------
+
+    def _server_model(self) -> tuple[str, str, str | None] | None:
+        """(host, model id, revision) when a checked SSH server and a Hugging Face model
+        are chosen."""
+        host = ssh_host(self.draft.target)
+        draft = self.draft
+        if (
+            host is None
+            or host not in self.ssh_checks
+            or draft.model is None
+            or draft.model_ref is None
+            or draft.model_ref.source != "hf"
+        ):
+            return None
+        resolved = draft.model.resolved
+        return host, resolved.model_id, resolved.revision
+
+    def _show_server_model(self) -> None:
+        chosen = self._server_model()
+        self.server_model_row.setVisible(chosen is not None)
+        if chosen is None:
+            self.draft.target_model_ready = True
+            return
+        host, model_id, revision = chosen
+        key = (host, model_id)
+        status = self.server_models.get(key)
+        busy = self.server_model_busy.get(key)
+        error = self.server_model_errors.get(key)
+        if status is None and busy is None and error is None:
+            busy = self.server_model_busy[key] = "checking"
+            self.ssh_model_check_requested.emit(host, model_id, revision)
+        ready = busy is None and status is not None and status.state != "missing"
+        self.draft.target_model_ready = ready
+        offer = busy is None and not ready
+        progress = self.server_model_sent.get(key)
+        if busy == "checking":
+            note = self.tr("Looking for %1 on the server…").replace("%1", model_id)
+        elif busy == "downloading":
+            note = self.tr(
+                "The server is downloading %1 from Hugging Face. Large models take a while…"
+            ).replace("%1", model_id)
+        elif busy == "sending":
+            note = self.tr("Sending %1 to the server…").replace("%1", model_id)
+            if progress is not None and progress[1]:
+                note += " " + text.gigabytes(progress[0]) + " / " + text.gigabytes(progress[1])
+        elif error is not None:
+            note = text.error_message(error.key, error.params)
+        elif status is not None and status.state == "ready":
+            note = self.tr("The base model is on the server.")
+            if revision and status.revision and status.revision != revision:
+                note = self.tr(
+                    "The server has another revision of the base model. Send it again to "
+                    "train on exactly the chosen one."
+                )
+                offer = True
+        elif status is not None and status.state == "cached":
+            note = self.tr("The base model is in the server's Hugging Face cache.")
+        else:
+            note = self.tr("The server does not have %1 yet.").replace("%1", model_id)
+            if status is not None and status.free_disk_bytes is not None:
+                note += " " + self.tr("Free disk space there: %1.").replace(
+                    "%1", text.gigabytes(status.free_disk_bytes)
+                )
+        self.server_model_note.setText(note)
+        self.server_model_download.setVisible(offer)
+        self.server_model_send.setVisible(offer)
+        self.server_model_progress.setVisible(busy in ("downloading", "sending"))
+        if busy == "sending" and progress is not None and progress[1]:
+            self.server_model_progress.setRange(0, 1000)
+            self.server_model_progress.setValue(int(1000 * progress[0] / progress[1]))
+        else:
+            self.server_model_progress.setRange(0, 0)  # busy, no amount known
+
+    def set_server_model(self, host: str, model_id: str, status: ModelStatus) -> None:
+        key = (host, model_id)
+        self.server_model_busy.pop(key, None)
+        self.server_model_errors.pop(key, None)
+        self.server_model_sent.pop(key, None)
+        self.server_models[key] = status
+        self.refresh()
+
+    def set_server_model_error(self, host: str, model_id: str, error: TunehiveError) -> None:
+        key = (host, model_id)
+        self.server_model_busy.pop(key, None)
+        self.server_model_sent.pop(key, None)
+        self.server_models.pop(key, None)
+        self.server_model_errors[key] = error
+        self.refresh()
+
+    def set_server_model_sent(self, host: str, model_id: str, done: int, total: int) -> None:
+        self.server_model_sent[(host, model_id)] = (done, total)
+        self._show_server_model()
+
+    def _get_server_model(self, how: ModelWork) -> None:
+        chosen = self._server_model()
+        if chosen is None:
+            return
+        host, model_id, revision = chosen
+        key = (host, model_id)
+        self.server_model_errors.pop(key, None)
+        self.server_model_busy[key] = how
+        signal = (
+            self.ssh_model_download_requested
+            if how == "downloading"
+            else self.ssh_model_send_requested
+        )
+        signal.emit(host, model_id, revision)
         self.refresh()
 
     def _show_server(self, host: str | None) -> None:
@@ -694,6 +966,7 @@ class TrainingSetup(QWidget):
         for widget in widgets:
             widget.blockSignals(True)
         draft = self.draft
+        draft.apply_preset(draft.training_hardware(self.hardware))
         self.method.setCurrentIndex(max(0, self.method.findData(draft.method)))
         self.epochs.setValue(draft.num_epochs)
         self.batch.setValue(draft.batch_size)
@@ -703,6 +976,9 @@ class TrainingSetup(QWidget):
         self.checkpointing.setChecked(draft.gradient_checkpointing)
         for widget in widgets:
             widget.blockSignals(False)
+        self.advanced.set_settings(draft.advanced)
+        self._label_advanced()
+        self._show_preset()
 
         preview = draft.preview
         if preview is not None:
@@ -721,6 +997,7 @@ class TrainingSetup(QWidget):
             self.tr("Choose a model to see the estimate.") if draft.model is None else None,
         )
 
+        self._show_server_model()
         missing = draft.missing()
         messages = {
             "dataset": self.tr("choose a dataset"),
@@ -730,6 +1007,7 @@ class TrainingSetup(QWidget):
                 "choose a model from Hugging Face (a server can't see this computer's folders)"
             ),
             "server": self.tr("wait until the server is checked and ready"),
+            "server_model": self.tr("get the base model onto the server"),
         }
         needed: list[str] = list(missing)
         if not self.has_assistant:
@@ -754,6 +1032,8 @@ class TrainingSetup(QWidget):
         draft.learning_rate = self.learning_rate.value()
         draft.lora_r = self.rank.value()
         draft.gradient_checkpointing = self.checkpointing.isChecked()
+        draft.advanced = self.advanced.settings()
+        self._label_advanced()
         self.memory.set_estimate(draft.estimate(draft.training_hardware(self.hardware)), None)
         if draft.model is not None:
             self.model.set(draft.model.resolved.model_id, draft.method.upper())
@@ -798,7 +1078,9 @@ class TrainingSetup(QWidget):
                 )
         else:
             self.length_note.hide()
+            self.tokens_button.hide()
             return
+        self.tokens_button.show()
         self.length_note.setText(message)
         name = "WarningText" if warn else "Secondary"
         if self.length_note.objectName() != name:
@@ -823,6 +1105,10 @@ class TrainingView(QWidget):
     cancel_requested = Signal()
     new_run_requested = Signal()
     evaluate_requested = Signal(str)
+    reuse_requested = Signal(str)
+    try_requested = Signal(str)
+    """Ask the finished run's model your own questions."""
+    """Start a new run with this run's dataset, model and settings."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -837,10 +1123,20 @@ class TrainingView(QWidget):
         self.cancel = QPushButton(self.tr("Cancel training"))
         self.cancel.setObjectName("Danger")
         self.new_run = QPushButton(self.tr("New run"))
+        self.reuse = QPushButton(self.tr("Run again with these settings"))
+        self.reuse.setToolTip(
+            self.tr(
+                "A new run with the same dataset, base model and settings, to change one thing."
+            )
+        )
         self.evaluate = QPushButton(self.tr("Evaluate this run"))
         self.evaluate.setObjectName("Primary")
+        self.try_it = QPushButton(self.tr("Try it"))
+        self.try_it.setToolTip(self.tr("Ask your own questions and compare with the base model."))
         header.addWidget(self.cancel, 0, Qt.AlignmentFlag.AlignTop)
         header.addWidget(self.evaluate, 0, Qt.AlignmentFlag.AlignTop)
+        header.addWidget(self.try_it, 0, Qt.AlignmentFlag.AlignTop)
+        header.addWidget(self.reuse, 0, Qt.AlignmentFlag.AlignTop)
         header.addWidget(self.new_run, 0, Qt.AlignmentFlag.AlignTop)
         layout.addLayout(header)
 
@@ -892,6 +1188,12 @@ class TrainingView(QWidget):
 
         self.cancel.clicked.connect(self._on_cancel)
         self.new_run.clicked.connect(self.new_run_requested)
+        self.try_it.clicked.connect(
+            lambda: self.try_requested.emit(self.history.run_id) if self.history else None
+        )
+        self.reuse.clicked.connect(
+            lambda: self.reuse_requested.emit(self.history.run_id) if self.history else None
+        )
         self.evaluate.clicked.connect(self._on_evaluate)
 
     def _on_evaluate(self) -> None:
@@ -922,6 +1224,9 @@ class TrainingView(QWidget):
             self.memory_note = memory
         self.refresh()
 
+    def apply_colors(self) -> None:
+        self.refresh()
+
     def _on_cancel(self) -> None:
         self.cancel.setEnabled(False)
         self.cancel.setText(self.tr("Cancelling…"))
@@ -936,6 +1241,8 @@ class TrainingView(QWidget):
         if running and self.cancel.isEnabled():
             self.cancel.setText(self.tr("Cancel training"))
         self.new_run.setVisible(not running)
+        self.reuse.setVisible(not running and self.remote_note is None)
+        self.try_it.setVisible(history.state == "finished" and self.remote_note is None)
         # A remote run can be evaluated once its result is on this computer.
         self.evaluate.setVisible(history.state == "finished" and self.remote_note is None)
         self.subtitle.setText(self.tr("Run %1").replace("%1", text.short_run(history.run_id)))

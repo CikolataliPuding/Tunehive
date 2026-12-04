@@ -122,6 +122,15 @@ CORE_MESSAGES = (
     QT_TRANSLATE_NOOP("StudioText", "No training server is connected to the team server."),
     QT_TRANSLATE_NOOP(
         "StudioText",
+        "8-bit optimizers need an NVIDIA GPU. Choose the default optimizer for this computer.",
+    ),
+    QT_TRANSLATE_NOOP("StudioText", "FlashAttention 2 needs an NVIDIA GPU."),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "FlashAttention 2 is not installed here. Choose the automatic attention setting, or install the flash-attn package.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
         "That server name can't be used. Use a Host from your SSH config or user@server.",
     ),
     QT_TRANSLATE_NOOP(
@@ -142,6 +151,20 @@ CORE_MESSAGES = (
         "The host key of {host} is not known yet or has changed. Connect once in a terminal with 'ssh {host}' and check the key.",
     ),
     QT_TRANSLATE_NOOP("StudioText", "{host} did not answer in time."),
+    QT_TRANSLATE_NOOP(
+        "StudioText", "A model file was damaged on the way to the server. Send it again."
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText", "The model did not arrive completely on the server. Send it again."
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "{host} could not download the model. Check that it can reach Hugging Face, or send the model from this computer.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "This computer does not have the model either. Download it here first (choose it in the Base model step), or let the server download it.",
+    ),
     QT_TRANSLATE_NOOP(
         "StudioText", "Tunehive could not make its SSH key. See the log file for details."
     ),

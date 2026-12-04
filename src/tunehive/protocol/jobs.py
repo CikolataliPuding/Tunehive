@@ -87,6 +87,40 @@ class RemoteModel(_Model):
     revision: Annotated[str, Field(max_length=100)] | None = None
 
 
+Optimizer = Literal["default", "adamw_torch", "adamw_8bit", "paged_adamw_8bit", "adafactor"]
+Scheduler = Literal["linear", "cosine", "constant", "constant_with_warmup"]
+Attention = Literal["auto", "sdpa", "eager", "flash_attention_2"]
+EIGHT_BIT_OPTIMIZERS = frozenset({"adamw_8bit", "paged_adamw_8bit"})
+
+
+class AdvancedTraining(_Model):
+    """Expert knobs on top of the basics. The defaults are what Tunehive always did, so a
+    recipe without this section trains exactly as before."""
+
+    lr_scheduler: Scheduler = "linear"
+    warmup_ratio: float = Field(default=0.0, ge=0, le=0.5)
+    """Share of the steps over which the learning rate rises from 0."""
+    weight_decay: float = Field(default=0.0, ge=0, le=1)
+    max_grad_norm: float = Field(default=1.0, gt=0, le=100)
+    """Gradient clipping."""
+    optimizer: Optimizer = "default"
+    """``default``: the training library's own choice. 8-bit optimizers need CUDA."""
+    completion_only_loss: bool = True
+    """Learn from the answers only, not from the questions."""
+    packing: bool = False
+    """Pack several short examples into one sequence: faster on short data."""
+    neftune_noise_alpha: float | None = Field(default=None, gt=0, le=20)
+    """NEFTune: noise on the embeddings while training; 5 is a common value."""
+    attention: Attention = "auto"
+    """``flash_attention_2`` needs the flash-attn package and a recent NVIDIA GPU."""
+    use_rslora: bool = False
+    """Rank-stabilized LoRA: scales by alpha/sqrt(r), steadier at high ranks."""
+    use_dora: bool = False
+    """DoRA: weight-decomposed LoRA; often a little better, somewhat slower."""
+    early_stopping_patience: int | None = Field(default=None, ge=1, le=20)
+    """Stop when the validation loss has not improved for this many validation passes."""
+
+
 class RemoteTraining(_Model):
     """The settings of a training run, as a worker needs them. No paths."""
 
@@ -114,6 +148,9 @@ class RemoteTraining(_Model):
     max_length: Annotated[int, Field(ge=8, le=131072)] = 512
     seed: int = 42
     gradient_checkpointing: bool = True
+    advanced: AdvancedTraining | None = None
+    """Expert settings; left out when all are at their defaults, so older workers still
+    take the job."""
 
 
 class JobRequest(_Model):

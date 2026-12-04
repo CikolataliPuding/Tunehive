@@ -72,8 +72,8 @@ def measure_lengths(
             full_ids = tokenizer.apply_chat_template(
                 list(example["prompt"]) + list(example["completion"]), tokenize=True
             )
-            prompt_counts.append(len(prompt_ids))
-            total_counts.append(len(full_ids))
+            prompt_counts.append(len(token_ids(prompt_ids)))
+            total_counts.append(len(token_ids(full_ids)))
     return LengthStats(totals=sorted(total_counts), prompts=sorted(prompt_counts))
 
 
@@ -98,6 +98,14 @@ def measure_dataset_lengths(
     except OSError as exc:
         raise TunehiveError("model.not_found") from exc
     return measure_lengths(prepared.examples, prepared.format, tokenizer)
+
+
+def token_ids(value: Any) -> list[Any]:
+    """``apply_chat_template(tokenize=True)`` gives a list of ids, or (transformers 5) an
+    encoding with ``input_ids``; counting the encoding itself would count its keys."""
+    if isinstance(value, dict) or hasattr(value, "input_ids"):
+        value = value["input_ids"]
+    return list(value)
 
 
 def _count(tokenizer: Any, texts: list[str]) -> list[int]:

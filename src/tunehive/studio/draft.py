@@ -1,6 +1,6 @@
 """The run being set up in the wizard. No Qt here, so it is easy to test."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
@@ -10,11 +10,13 @@ from tunehive.core.models.catalog import ModelInfo
 from tunehive.core.models.hardware import HardwareInfo
 from tunehive.core.models.sources import ModelRef
 from tunehive.core.models.vram import MemoryEstimate, estimate_training_memory
+from tunehive.core.training.config import AdvancedSettings
+from tunehive.core.training.presets import Preset, choose_preset
 
 SSH_PREFIX = "ssh:"
 """``RunDraft.target`` of a server reached over SSH: ``ssh:<host>``."""
 
-Missing = Literal["dataset", "model", "remote_model", "server"]
+Missing = Literal["dataset", "model", "remote_model", "server", "server_model"]
 
 
 def ssh_target(host: str) -> str:
@@ -41,6 +43,9 @@ class RunDraft:
     learning_rate: float = 2e-4
     lora_r: int = 16
     gradient_checkpointing: bool = True
+    advanced: AdvancedSettings = field(default_factory=AdvancedSettings)
+    preset: Preset | None = None
+    """The simple mode's choice; None in developer mode (the values are set by hand)."""
     device: Literal["auto", "cuda", "mps", "cpu"] = "auto"
     lengths: LengthStats | None = None
     """Token counts of the examples with the chosen model's tokenizer."""
@@ -54,6 +59,8 @@ class RunDraft:
     """The training server's hardware, for the memory estimate."""
     target_ready: bool = True
     """False while a server reached over SSH is not checked (or can't train yet)."""
+    target_model_ready: bool = True
+    """False while that server lacks the base model (or it is not checked yet)."""
 
     def adapt_to(self, hardware: HardwareInfo | None) -> None:
         """QLoRA needs CUDA; elsewhere fall back to LoRA."""
@@ -70,6 +77,8 @@ class RunDraft:
             missing.append("remote_model")
         if self.target is not None and not self.target_ready:
             missing.append("server")
+        elif self.target is not None and "model" not in missing and not self.target_model_ready:
+            missing.append("server_model")
         return missing
 
     def training_hardware(self, local: HardwareInfo | None) -> HardwareInfo | None:
@@ -83,6 +92,35 @@ class RunDraft:
         resolved = self.model.resolved
         return str(self.dataset_path.resolve()), f"{resolved.load_from}@{resolved.revision}"
 
+    def apply_preset(self, hardware: HardwareInfo | None) -> None:
+        """Turn the chosen preset into settings for this dataset and hardware."""
+        if self.preset is None:
+            return
+        rows = self.preview.num_rows if self.preview is not None else 0
+
+        def estimate(method: str, lora_r: int, batch: int, length: int) -> MemoryEstimate | None:
+            if self.model is None or hardware is None:
+                return None
+            return estimate_training_memory(
+                self.model.shape,
+                method="qlora" if method == "qlora" else "lora",
+                lora_r=lora_r,
+                batch_size=batch,
+                max_length=length,
+                gradient_checkpointing=True,
+                hardware=hardware,
+            )
+
+        chosen = choose_preset(self.preset, hardware, self.lengths, rows, estimate)
+        self.method = chosen.method
+        self.num_epochs = chosen.num_epochs
+        self.batch_size = chosen.batch_size
+        self.max_length = chosen.max_length
+        self.learning_rate = chosen.learning_rate
+        self.lora_r = chosen.lora_r
+        self.gradient_checkpointing = chosen.gradient_checkpointing
+        self.advanced = chosen.advanced
+
     def estimate(self, hardware: HardwareInfo | None) -> MemoryEstimate | None:
         if self.model is None or hardware is None:
             return None
@@ -94,6 +132,7 @@ class RunDraft:
             max_length=self.max_length,
             gradient_checkpointing=self.gradient_checkpointing,
             hardware=hardware,
+            optimizer=self.advanced.optimizer,
         )
 
     def recipe(self) -> dict[str, Any]:
@@ -112,4 +151,5 @@ class RunDraft:
             "learning_rate": self.learning_rate,
             "gradient_checkpointing": self.gradient_checkpointing,
             "lora": {"r": self.lora_r, "alpha": 2 * self.lora_r},
+            "advanced": self.advanced.model_dump(),
         }

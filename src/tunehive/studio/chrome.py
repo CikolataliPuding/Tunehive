@@ -36,6 +36,7 @@ class TopBar(QWidget):
     new_assistant_requested = Signal()
     hub_requested = Signal()
     server_requested = Signal()
+    environment_requested = Signal()
     theme_toggle_requested = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
@@ -56,7 +57,10 @@ class TopBar(QWidget):
         self.selector.setToolTip(self.tr("Assistant"))
         self.new_button = QPushButton(self.tr("+ New assistant"))
         self.new_button.setObjectName("TopBarButton")
-        self.hardware = label(self.tr("Detecting hardware…"), "TopBarMuted")
+        self.hardware = QPushButton(self.tr("Detecting hardware…"))
+        self.hardware.setObjectName("HubButton")
+        self.hardware.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.hardware.setToolTip(self.tr("Libraries, CUDA and what can run here"))
         self.hub = QPushButton()
         self.hub.setObjectName("HubButton")
         self.hub.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -91,6 +95,7 @@ class TopBar(QWidget):
         self.set_hub_state("off")
         self.hub.clicked.connect(self.hub_requested)
         self.server.clicked.connect(self.server_requested)
+        self.hardware.clicked.connect(self.environment_requested)
         self.theme.clicked.connect(self.theme_toggle_requested)
         self.selector.currentIndexChanged.connect(self._on_index_changed)
         self.new_button.clicked.connect(self.new_assistant_requested)
@@ -174,6 +179,7 @@ STEPS: tuple[str, ...] = (
 class Sidebar(QWidget):
     step_selected = Signal(str)
     run_opened = Signal(str)
+    compare_requested = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -209,7 +215,16 @@ class Sidebar(QWidget):
             layout.addWidget(button)
 
         layout.addSpacing(16)
-        layout.addWidget(label(self.tr("RECENT RUNS"), "SectionLabel"))
+        recent_header = QHBoxLayout()
+        recent_header.addWidget(label(self.tr("RECENT RUNS"), "SectionLabel"))
+        recent_header.addStretch(1)
+        self.compare = QPushButton(self.tr("Compare"))
+        self.compare.setObjectName("LinkButton")
+        self.compare.setToolTip(self.tr("Compare the settings and loss curves of runs"))
+        self.compare.hide()
+        self.compare.clicked.connect(self.compare_requested)
+        recent_header.addWidget(self.compare)
+        layout.addLayout(recent_header)
         self._recent = QVBoxLayout()
         self._recent.setSpacing(2)
         layout.addLayout(self._recent)
@@ -228,6 +243,7 @@ class Sidebar(QWidget):
             item = self._recent.takeAt(0)
             if item is not None and (widget := item.widget()) is not None:
                 widget.deleteLater()
+        self.compare.setVisible(sum(1 for run in runs if run.status == "finished") >= 2)
         if not runs:
             self._recent.addWidget(label(self.tr("No runs yet"), "RecentRun"))
             return
@@ -281,12 +297,17 @@ class TeamPanel(Card):
         scroll.setWidget(feed)
         self.body.addWidget(scroll, 1)
         self.me: str | None = None
+        self._shown: tuple[Sequence[TeamMember] | None, str, str] = (None, "off", "")
         self.set_team(None, "off")
+
+    def apply_colors(self) -> None:
+        self.set_team(*self._shown)
 
     def set_team(
         self, members: Sequence[TeamMember] | None, state: str, error_key: str = ""
     ) -> None:
         """Show the team from the Hub; ``members`` is None while not connected."""
+        self._shown = (members, state, error_key)
         badges = {
             "connected": (self.tr("Online"), COLORS["success"], COLORS["success_soft"]),
             "error": (self.tr("Offline"), COLORS["danger"], COLORS["danger_soft"]),

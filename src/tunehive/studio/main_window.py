@@ -54,19 +54,22 @@ from tunehive.core.ssh.client import (
     start_ssh_run,
 )
 from tunehive.core.ssh.hosts import list_hosts
+from tunehive.core.ssh.models import download_on_server, model_status, send_model
+from tunehive.core.ssh.protocol import ModelStatus
 from tunehive.core.sync.client import HubClient
 from tunehive.core.sync.connection import HubConnection, load_connection
 from tunehive.core.sync.registry import submit_version
 from tunehive.core.sync.remote import fetch_result, needs_follow, pull_events, submit_run
 from tunehive.core.training.config import TrainingConfig
 from tunehive.core.training.history import RunHistory
-from tunehive.core.training.process import TrainingProcess
+from tunehive.core.training.process import CONFIG_FILE, TrainingProcess
 from tunehive.protocol.events import Event, KnowledgeIndexed, KnowledgeIndexedPayload
 from tunehive.protocol.hub_api import Team, TeamMember
 from tunehive.protocol.jobs import JobInfo, WorkerInfo
 from tunehive.protocol.registry import RegistryAssistant
 from tunehive.studio import text
 from tunehive.studio.chrome import Sidebar, TeamPanel, TopBar
+from tunehive.studio.compare_dialog import CompareDialog
 from tunehive.studio.data import (
     DOCUMENTS_ONLY,
     AssistantSnapshot,
@@ -83,6 +86,7 @@ from tunehive.studio.data import (
 )
 from tunehive.studio.draft import RunDraft, ssh_host
 from tunehive.studio.editor import DataEditorPage
+from tunehive.studio.environment_dialog import EnvironmentDialog
 from tunehive.studio.evaluation import EvaluationPage
 from tunehive.studio.export import ExportPage
 from tunehive.studio.hub_dialog import HubDialog
@@ -93,11 +97,16 @@ from tunehive.studio.publish import PublishPage
 from tunehive.studio.server_dialog import ServerDialog
 from tunehive.studio.sync import SyncClient
 from tunehive.studio.tasks import run_in_background, run_with_progress, run_with_updates
-from tunehive.studio.theme import THEME_KEY, ThemeName, current_theme
+from tunehive.studio.theme import THEME_KEY, ThemeName, apply_theme, current_theme
+from tunehive.studio.tokens_dialog import TokensDialog
+from tunehive.studio.try_dialog import TryDialog
 from tunehive.studio.wizard import DatasetStep, ModelStep, TrainingStep
 
 LAST_PROJECT_KEY = "last_project"
 REMOTE_POLL_MS = 3000
+DEVELOPER_MODE_KEY = "training/developer_mode"
+"""Developer mode is on until the user turns it off (the first user trains models)."""
+
 SSH_RETRY_KEYS = frozenset({"ssh.unreachable", "ssh.timeout", "ssh.unknown_host"})
 """Connection problems that following a run on an SSH server rides out."""
 
@@ -246,6 +255,7 @@ class MainWindow(QMainWindow):
         self.sync.status_changed.connect(self._on_hub_status)
         self.top_bar.hub_requested.connect(self.ask_hub)
         self.top_bar.server_requested.connect(self.ask_server)
+        self.top_bar.environment_requested.connect(self.show_environment)
         self.top_bar.theme_toggle_requested.connect(self.toggle_theme)
         self._on_hub_status(self.sync.state, self.sync.error_key)
         self.top_bar.assistant_selected.connect(self.select_assistant)
@@ -270,8 +280,21 @@ class MainWindow(QMainWindow):
         self.training_step.setup.go_to.connect(self.show_step)
         self.training_step.setup.ssh_check_requested.connect(self.check_ssh_server)
         self.training_step.setup.ssh_setup_requested.connect(self.setup_ssh_server)
+        setup_ = self.training_step.setup
+        setup_.ssh_model_check_requested.connect(self.check_server_model)
+        setup_.ssh_model_download_requested.connect(self.download_server_model)
+        setup_.ssh_model_send_requested.connect(self.send_server_model)
+        setup_.tokens_requested.connect(self.show_tokens)
+        saved_mode = self.settings.value(DEVELOPER_MODE_KEY, "true")
+        setup_.set_developer_mode(str(saved_mode).lower() != "false")
+        setup_.developer_mode_changed.connect(
+            lambda on: self.settings.setValue(DEVELOPER_MODE_KEY, "true" if on else "false")
+        )
         self.training_step.view.cancel_requested.connect(self.cancel_run)
         self.training_step.view.evaluate_requested.connect(self.open_evaluation)
+        self.training_step.view.reuse_requested.connect(self.reuse_run)
+        self.training_step.view.try_requested.connect(self.try_run)
+        self.sidebar.compare_requested.connect(self.compare_runs)
         self.evaluation_page.run_selected.connect(self.load_evaluation)
         self.evaluation_page.evaluate_requested.connect(self.start_evaluation)
         self.evaluation_page.evaluate_documents_requested.connect(self.start_documents_evaluation)
@@ -430,6 +453,67 @@ class MainWindow(QMainWindow):
             self.refresh_ssh_hosts()
         page = self.overview if step == "overview" else self.step_pages[step]
         self.pages.setCurrentWidget(page)
+
+    def compare_runs(self) -> None:
+        """Open the comparison of the assistant's finished runs (newest first)."""
+        project, assistant_id = self.project, self.assistant_id
+        if project is None or assistant_id is None:
+            return
+
+        def load() -> list[RunDetails]:
+            finished = [r for r in project.list_runs(assistant_id) if r.status == "finished"]
+            return [load_run(project, assistant_id, r.run_id) for r in finished]
+
+        def show(runs: list[RunDetails]) -> None:
+            CompareDialog(runs, self).exec()
+
+        run_in_background(load, show, self._on_error)
+
+    def try_run(self, run_id: str) -> None:
+        """Ask a finished run your own questions (generation runs in a subprocess)."""
+        project, assistant_id = self.project, self.assistant_id
+        if project is None or assistant_id is None:
+            return
+        if (busy := self.busy_message()) is not None:
+            self.statusBar().showMessage(busy, 10_000)
+            return
+        TryDialog(project.runs_dir(assistant_id) / run_id, run_id, self).exec()
+
+    def reuse_run(self, run_id: str) -> None:
+        """Set up a new run with a finished run's dataset, base model and settings."""
+        project, assistant_id = self.project, self.assistant_id
+        if project is None or assistant_id is None:
+            return
+        config_path = project.runs_dir(assistant_id) / run_id / CONFIG_FILE
+        try:
+            config = TrainingConfig.model_validate_json(config_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            self.statusBar().showMessage(
+                self.tr("The settings of this run could not be read."), 10_000
+            )
+            return
+        draft = self.draft
+        draft.method = config.method
+        draft.num_epochs = config.num_epochs
+        draft.batch_size = config.batch_size
+        draft.max_length = config.max_length
+        draft.learning_rate = config.learning_rate
+        draft.lora_r = config.lora.r
+        draft.gradient_checkpointing = config.gradient_checkpointing
+        draft.advanced = config.advanced
+        draft.device = config.device
+        self.training_step.setup.set_developer_mode(True)  # the exact values, not a preset
+        if config.dataset_path.is_file():
+            self.dataset_step.load(config.dataset_path)
+        self.model_step.check(config.model)
+        self.training_step.show_setup()
+        self.show_step("training")
+        self.statusBar().showMessage(
+            self.tr(
+                "The settings of run %1 are loaded. Change what you want to try, then start."
+            ).replace("%1", text.short_run(run_id)),
+            15_000,
+        )
 
     def new_run(self) -> None:
         """Start setting up a run: from the dataset if none is chosen yet."""
@@ -1094,6 +1178,56 @@ class MainWindow(QMainWindow):
 
         run_in_background(install, lambda result: setup.set_ssh_check(host, result), failed)
 
+    def check_server_model(self, host: str, model_id: str, revision: str | None) -> None:
+        setup = self.training_step.setup
+
+        def check() -> ModelStatus:
+            return model_status(SshServer(host), model_id, revision)
+
+        def failed(exc: Exception) -> None:
+            setup.set_server_model_error(host, model_id, _as_tunehive_error(exc))
+
+        run_in_background(
+            check, lambda status: setup.set_server_model(host, model_id, status), failed
+        )
+
+    def download_server_model(self, host: str, model_id: str, revision: str | None) -> None:
+        """The user asked the server to download the model from Hugging Face."""
+        setup = self.training_step.setup
+
+        def download() -> ModelStatus:
+            return download_on_server(SshServer(host), model_id, revision)
+
+        def failed(exc: Exception) -> None:
+            setup.set_server_model_error(host, model_id, _as_tunehive_error(exc))
+
+        run_in_background(
+            download, lambda status: setup.set_server_model(host, model_id, status), failed
+        )
+
+    def send_server_model(self, host: str, model_id: str, revision: str | None) -> None:
+        """Send this computer's copy of the model, file by file, hash-checked."""
+        setup = self.training_step.setup
+
+        def send(report: Callable[[Any], None]) -> ModelStatus | None:
+            return send_model(
+                SshServer(host), model_id, revision, lambda done, total: report((done, total))
+            )
+
+        def sent(status: ModelStatus | None) -> None:
+            if status is not None:
+                setup.set_server_model(host, model_id, status)
+
+        def failed(exc: Exception) -> None:
+            setup.set_server_model_error(host, model_id, _as_tunehive_error(exc))
+
+        run_with_updates(
+            send,
+            lambda value: setup.set_server_model_sent(host, model_id, *value),
+            sent,
+            failed,
+        )
+
     def start_ssh_run(self, config: TrainingConfig, host: str) -> None:
         setup = self.training_step.setup
         setup.start.setEnabled(False)
@@ -1525,18 +1659,20 @@ class MainWindow(QMainWindow):
     # --- theme ----------------------------------------------------------------------------
 
     def toggle_theme(self) -> None:
-        """Save the other theme; Studio uses it from the next start."""
-        saved = self.settings.value(THEME_KEY)
-        current = saved if saved in ("dark", "light") else current_theme()
-        new: ThemeName = "light" if current == "dark" else "dark"
+        """Switch to the other theme now, and keep it for the next start."""
+        new: ThemeName = "light" if current_theme() == "dark" else "dark"
         self.settings.setValue(THEME_KEY, new)
+        app = QApplication.instance()
+        if isinstance(app, QApplication):
+            apply_theme(app, new)
+        # Most colors come from the stylesheet; widgets that paint their own colors
+        # (charts, badges, banners) repaint them with the new palette.
+        for widget in self.findChildren(QWidget):
+            repaint = getattr(widget, "apply_colors", None)
+            if callable(repaint):
+                repaint()
+        self.training_step.setup.refresh()
         self.top_bar.set_theme_name(new)
-        message = (
-            self.tr("The light theme is used from the next start of Studio.")
-            if new == "light"
-            else self.tr("The dark theme is used from the next start of Studio.")
-        )
-        self.statusBar().showMessage(message, 10_000)
 
     # --- team server ----------------------------------------------------------------------
 
@@ -1544,6 +1680,23 @@ class MainWindow(QMainWindow):
         dialog = HubDialog(self.sync.connection, self)
         if dialog.exec() and dialog.changed:
             self.sync.set_connection(dialog.connection)
+
+    def show_environment(self) -> None:
+        EnvironmentDialog(self).exec()
+
+    def show_tokens(self) -> None:
+        """The chosen dataset's tokens, with the chosen model's tokenizer."""
+        draft = self.draft
+        if draft.dataset_path is None or draft.model is None or draft.preview is None:
+            return
+        TokensDialog(
+            draft.dataset_path,
+            draft.model.resolved,
+            draft.preview.format,
+            draft.lengths,
+            draft.max_length,
+            self,
+        ).exec()
 
     def ask_server(self) -> None:
         """Add a server reached over SSH; it then shows under "Train on"."""
