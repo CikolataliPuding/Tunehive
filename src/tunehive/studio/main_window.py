@@ -3,12 +3,13 @@
 import shutil
 import time
 from collections.abc import Callable
+from functools import partial
 from pathlib import Path
 from typing import Any, TextIO, cast
 
 from pydantic import ValidationError
 from PySide6.QtCore import QEventLoop, QSettings, QTimer
-from PySide6.QtGui import QCloseEvent
+from PySide6.QtGui import QCloseEvent, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QHBoxLayout,
@@ -18,6 +19,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout,
     QWidget,
 )
+from shiboken6 import isValid
 
 from tunehive.core.assistants.project import Assistant, Project
 from tunehive.core.assistants.versions import (
@@ -92,8 +94,11 @@ from tunehive.studio.export import ExportPage
 from tunehive.studio.hub_dialog import HubDialog
 from tunehive.studio.jobs import JobBridge
 from tunehive.studio.knowledge import KnowledgePage
+from tunehive.studio.notify import Notifier
 from tunehive.studio.pages import NewAssistantDialog, OverviewPage, WelcomePage
+from tunehive.studio.palette import Command, run_palette
 from tunehive.studio.publish import PublishPage
+from tunehive.studio.screens import Screen
 from tunehive.studio.server_dialog import ServerDialog
 from tunehive.studio.sync import SyncClient
 from tunehive.studio.tasks import run_in_background, run_with_progress, run_with_updates
@@ -116,6 +121,22 @@ def _as_tunehive_error(exc: Exception) -> TunehiveError:
 
 
 LAST_EVAL_SET_KEY = "last_eval_set"
+SHORTCUTS: dict[str, str] = {
+    "palette": "Ctrl+K",
+    "home": "Ctrl+1",
+    "prepare": "Ctrl+2",
+    "results": "Ctrl+3",
+    "new_run": "Ctrl+N",
+    "latest": "Ctrl+L",
+    "try": "Ctrl+T",
+    "evaluate": "Ctrl+E",
+    "reuse": "Ctrl+Shift+R",
+    "compare": "Ctrl+Shift+C",
+    "theme": "Ctrl+Shift+L",
+    "refresh": "F5",
+    "open_project": "Ctrl+O",
+}
+"""Keyboard shortcuts; the command palette (Ctrl+K) lists them next to each command."""
 TRAIN_LOG = "train.log"
 
 
@@ -207,26 +228,34 @@ class MainWindow(QMainWindow):
         self.overview = OverviewPage()
         self.dataset_step = DatasetStep(self.draft)
         self.model_step = ModelStep(self.draft)
-        self.training_step = TrainingStep(self.draft)
+        self.training_step = TrainingStep(self.draft, self)
         self.evaluation_page = EvaluationPage()
         self.export_page = ExportPage()
         self.publish_page = PublishPage()
         self.knowledge_page = KnowledgePage()
         self.editor_page = DataEditorPage()
-        self.step_pages: dict[str, QWidget] = {
-            "dataset": self.dataset_step,
-            "knowledge": self.knowledge_page,
-            "model": self.model_step,
-            "training": self.training_step,
-            "evaluation": self.evaluation_page,
-            "export": self.export_page,
-            "publish": self.publish_page,
-        }
+        self.prepare = Screen(
+            [
+                ("dataset", self.tr("Dataset"), self.dataset_step),
+                ("knowledge", self.tr("Documents"), self.knowledge_page),
+                ("model", self.tr("Base model"), self.model_step),
+                ("settings", self.tr("Settings"), self.training_step.setup),
+            ]
+        )
+        self.results = Screen(
+            [
+                ("training", self.tr("Training"), self.training_step.view),
+                ("evaluation", self.tr("Evaluation"), self.evaluation_page),
+                ("export", self.tr("Export"), self.export_page),
+                ("publish", self.tr("Publish"), self.publish_page),
+            ]
+        )
+        self.step_pages: dict[str, QWidget] = {**self.prepare.pages, **self.results.pages}
         self.pages.addWidget(self.welcome)
         self.pages.addWidget(self.editor_page)
         self.pages.addWidget(self.overview)
-        for page in self.step_pages.values():
-            self.pages.addWidget(page)
+        self.pages.addWidget(self.prepare)
+        self.pages.addWidget(self.results)
 
         body = QHBoxLayout()
         body.setContentsMargins(0, 0, 0, 0)
@@ -250,6 +279,7 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(central)
 
         self.top_bar.set_user(identity)
+        self.notifier = Notifier(self, settings)
         self.sync = SyncClient(_saved_connection(), self)
         self.sync.team_changed.connect(self._on_team)
         self.sync.status_changed.connect(self._on_hub_status)
@@ -261,7 +291,16 @@ class MainWindow(QMainWindow):
         self.top_bar.assistant_selected.connect(self.select_assistant)
         self.top_bar.new_assistant_requested.connect(self.ask_new_assistant)
         self.sidebar.step_selected.connect(self.show_step)
+        self.prepare.tab_selected.connect(self.show_tab)
+        self.results.tab_selected.connect(self.show_tab)
+        self.training_step.view.new_run_requested.connect(self.new_run)
+        self.dataset_step.changed.connect(self._mark_prepared)
+        self.model_step.changed.connect(self._mark_prepared)
         self.overview.new_run_requested.connect(self.new_run)
+        self.overview.latest_run.open_requested.connect(self.open_run)
+        self.overview.latest_run.try_requested.connect(self.try_run)
+        self.overview.latest_run.evaluate_requested.connect(self.open_evaluation)
+        self.overview.latest_run.reuse_requested.connect(self.reuse_run)
         self.overview.run_opened.connect(self.open_run)
         self.overview.version_opened.connect(self.open_evaluation)
         self.sidebar.run_opened.connect(self.open_run)
@@ -321,6 +360,7 @@ class MainWindow(QMainWindow):
         self.remote_timer.timeout.connect(self.poll_remote_runs)
         self.remote_timer.start()
         self._show_no_project()
+        self._install_shortcuts()
         if detect_hardware:  # imports torch: slow, so tests can skip it
             run_in_background(load_hardware, self._on_hardware, lambda _: self._on_hardware(None))
 
@@ -416,6 +456,7 @@ class MainWindow(QMainWindow):
             return  # the user picked another assistant meanwhile
         self.snapshot = snapshot
         self.overview.set_snapshot(snapshot)
+        self._show_latest_run(snapshot)
         self.sidebar.set_recent_runs(snapshot.runs)
         # The page wants versions oldest first; the snapshot lists them newest first.
         oldest_first = list(reversed(snapshot.versions))
@@ -426,6 +467,39 @@ class MainWindow(QMainWindow):
             )
         if self.pages.currentWidget() is self.welcome:
             self.show_step("overview")
+
+    def _show_latest_run(self, snapshot: AssistantSnapshot) -> None:
+        """The newest run on the home page: live if it trains here or on a server."""
+        if not snapshot.runs:
+            return
+        latest = snapshot.runs[0]
+        if self.active is not None and self.active.history.run_id == latest.run_id:
+            self.overview.show_latest(latest, self.active.history, live=True)
+            return
+        follow = self.remote_runs.get(latest.run_id)
+        if follow is not None:
+            self.overview.show_latest(latest, follow.history, live=True)
+            return
+        project, assistant_id = self.project, snapshot.assistant.assistant_id
+        if project is None:
+            return
+        self.overview.show_latest(latest, None, live=False)
+
+        def show(details: RunDetails) -> None:
+            card = self.overview.latest_run
+            if not isValid(card):
+                return  # the window closed meanwhile
+            if card.summary is not None and card.summary.run_id == latest.run_id:
+                self.overview.show_latest(latest, details.history, live=False)
+
+        run_in_background(
+            lambda: load_run(project, assistant_id, latest.run_id), show, lambda _exc: None
+        )
+
+    def _refresh_latest_run(self, run_id: str) -> None:
+        card = self.overview.latest_run
+        if card.summary is not None and card.summary.run_id == run_id:
+            card.refresh()
 
     def _on_hardware(self, info: HardwareInfo | None) -> None:
         self.hardware = info
@@ -442,17 +516,70 @@ class MainWindow(QMainWindow):
     # --- navigation -----------------------------------------------------------------------
 
     def show_step(self, step: str) -> None:
-        self.sidebar.select(step)
+        """Show a sidebar entry ("overview", "prepare", "results") or a step by its key.
+
+        "training" means the training step as it stands: its settings before a run is
+        started, the run afterwards."""
+        if step == "overview":
+            self.sidebar.select("overview")
+            self.pages.setCurrentWidget(self.overview)
+            return
+        if step == "prepare":
+            step = self.prepare.current_tab()
+        elif step == "results":
+            step = self.results.current_tab()
+        elif step == "training" and self.training_step.showing_setup:
+            step = "settings"
+        self.show_tab(step)
+
+    def show_tab(self, step: str) -> None:
+        """Show one tab of the Prepare or Results screen."""
         if step == "publish":
             self.load_registry()
         if step == "knowledge":
             self.load_knowledge()
-        if step == "training" and self.training_step.currentWidget() is self.training_step.setup:
-            self.training_step.setup.refresh()
+        if step == "settings":
+            self.training_step.show_setup()
             self.refresh_workers()
             self.refresh_ssh_hosts()
-        page = self.overview if step == "overview" else self.step_pages[step]
-        self.pages.setCurrentWidget(page)
+        if step == "training":
+            latest = self.latest_run_id()
+            if self.training_step.view.history is None and latest is not None:
+                self.open_run(latest)  # nothing open yet: the newest run
+                return
+            self.training_step.show_view()
+        screen = self.prepare if step in self.prepare.pages else self.results
+        screen.show_tab(step)
+        self.sidebar.select("prepare" if screen is self.prepare else "results")
+        self.pages.setCurrentWidget(screen)
+        self._mark_prepared()
+
+    def current_step(self) -> str:
+        """The key of the page shown: "overview", a step, or another page's object name."""
+        current = self.pages.currentWidget()
+        if current is self.overview:
+            return "overview"
+        if isinstance(current, Screen):
+            return current.current_tab()
+        return current.objectName() if current is not None else ""
+
+    def _mark_prepared(self) -> None:
+        """Check marks on the Prepare tabs that are done."""
+        self.prepare.set_done("dataset", self.draft.preview is not None)
+        self.prepare.set_done("model", self.draft.model is not None)
+
+    def latest_run_id(self) -> str | None:
+        """The run in progress here, else the assistant's newest run."""
+        if self.active is not None:
+            return self.active.history.run_id
+        snapshot = self.snapshot
+        return snapshot.runs[0].run_id if snapshot is not None and snapshot.runs else None
+
+    def latest_finished_run_id(self) -> str | None:
+        snapshot = self.snapshot
+        if snapshot is None:
+            return None
+        return next((r.run_id for r in snapshot.runs if r.status == "finished"), None)
 
     def compare_runs(self) -> None:
         """Open the comparison of the assistant's finished runs (newest first)."""
@@ -1097,6 +1224,7 @@ class MainWindow(QMainWindow):
                 if fetched:
                     self._show_peak_memory(run_id, follow.run_dir)
             self.refresh()
+            self._notify_run_end(run_id, follow.history, job.worker_name or self.tr("a server"))
             if job.state == "finished":
                 self.statusBar().showMessage(
                     self.tr("Run %1 finished on the training server; its result is here.").replace(
@@ -1108,6 +1236,7 @@ class MainWindow(QMainWindow):
         if showing:
             view.remote_note = self._remote_note(follow)
             view.refresh()
+        self._refresh_latest_run(run_id)
         if follow.history.state != state_before:
             self.refresh()  # the run list shows the new state
 
@@ -1317,6 +1446,16 @@ class MainWindow(QMainWindow):
                 if fetched:
                     self._show_peak_memory(run_id, follow.run_dir)
             self.refresh()
+            if run.state == "lost" and follow.history.state not in ("finished", "failed"):
+                self.notifier.notify(
+                    self.tr("Run %1 stopped on %2")
+                    .replace("%1", text.short_run(run_id))
+                    .replace("%2", run.host),
+                    self.tr("The training process on the server ended without a result."),
+                    "failure",
+                )
+            else:
+                self._notify_run_end(run_id, follow.history, run.host)
             if fetched:
                 self.statusBar().showMessage(
                     self.tr("Run %1 finished on %2; its result is here.")
@@ -1326,6 +1465,7 @@ class MainWindow(QMainWindow):
                 )
             return
         self._refresh_remote_note(run_id, follow)
+        self._refresh_latest_run(run_id)
         if follow.history.state != state_before:
             self.refresh()  # the run list shows the new state
 
@@ -1367,6 +1507,7 @@ class MainWindow(QMainWindow):
         active.log.record(event)
         if active.history.add(event):
             self.training_step.view.refresh()
+            self._refresh_latest_run(active.history.run_id)
 
     def _on_run_finished(self, active: ActiveRun) -> None:
         if self.active is not active:
@@ -1377,8 +1518,34 @@ class MainWindow(QMainWindow):
         record_path = active.process.config.output_dir
         self.training_step.view.set_live(False)
         self.refresh()
+        self._notify_run_end(run_id, active.history)
 
         self._show_peak_memory(run_id, record_path)
+
+    def _notify_run_end(self, run_id: str, history: RunHistory, server: str | None = None) -> None:
+        """A desktop notification when a run ends (not when the user cancelled it)."""
+        short = text.short_run(run_id)
+        if history.state == "finished":
+            title = (
+                self.tr("Run %1 finished on %2").replace("%1", short).replace("%2", server)
+                if server
+                else self.tr("Run %1 finished").replace("%1", short)
+            )
+            loss = history.final_loss
+            message = (
+                self.tr("Train loss %1. Try it or evaluate it in Studio.").replace(
+                    "%1", text.number(loss)
+                )
+                if loss is not None
+                else self.tr("Try it or evaluate it in Studio.")
+            )
+            self.notifier.notify(title, message, "success")
+        elif history.state == "failed":
+            self.notifier.notify(
+                self.tr("Run %1 failed").replace("%1", short),
+                text.error_message(history.error_code or "training.unexpected_error"),
+                "failure",
+            )
 
     def _show_peak_memory(self, run_id: str, run_dir: Path) -> None:
         """After a run: the peak GPU memory from its run record, if it is still shown."""
@@ -1516,10 +1683,16 @@ class MainWindow(QMainWindow):
             self.evaluation_page.show_status(
                 self.tr("Evaluation failed: %1").replace("%1", message), error=True
             )
+            self.notifier.notify(self.tr("Evaluation failed"), message, "failure")
         elif outcome.status == "cancelled":
             self.evaluation_page.show_status(self.tr("Evaluation was cancelled."))
         else:
             self.evaluation_page.show_status(self.tr("Evaluation finished."))
+            self.notifier.notify(
+                self.tr("Evaluation finished"),
+                self.tr("See which questions improved and which regressed."),
+                "success",
+            )
         self.load_evaluation(active.run_id)
         self.refresh()
 
@@ -1627,10 +1800,14 @@ class MainWindow(QMainWindow):
             self.export_page.show_status(
                 self.tr("Export failed: %1").replace("%1", message), error=True
             )
+            self.notifier.notify(self.tr("Export failed"), message, "failure")
         elif outcome.status == "cancelled":
             self.export_page.show_status(self.tr("Export was cancelled."))
         else:
             self.export_page.show_status(self.tr("Export finished."))
+            self.notifier.notify(
+                self.tr("Export finished"), self.tr("The model files are ready."), "success"
+            )
 
             def read() -> ExportRecord:
                 return ExportRecord.model_validate_json(
@@ -1655,6 +1832,184 @@ class MainWindow(QMainWindow):
         if self.exporting is not None:
             return self.tr("An export is running. Wait for it to finish first.")
         return None
+
+    # --- shortcuts and the command palette ------------------------------------------------
+
+    def _install_shortcuts(self) -> None:
+        actions: dict[str, Callable[[], None]] = {
+            "palette": self.show_palette,
+            "home": self._in_project(lambda: self.show_step("overview")),
+            "prepare": self._in_project(lambda: self.show_step("prepare")),
+            "results": self._in_project(lambda: self.show_step("results")),
+            "new_run": self._in_project(self.new_run),
+            "latest": self._in_project(self.open_latest_run),
+            "try": self._in_project(self.try_latest_run),
+            "evaluate": self._in_project(self.evaluate_latest_run),
+            "reuse": self._in_project(self.reuse_latest_run),
+            "compare": self._in_project(self.compare_runs),
+            "theme": self.toggle_theme,
+            "refresh": self.refresh,
+            "open_project": self.welcome.ask_open,
+        }
+        self.shortcuts: dict[str, QShortcut] = {}
+        for name, action in actions.items():
+            shortcut = QShortcut(QKeySequence(SHORTCUTS[name]), self)
+            shortcut.activated.connect(action)
+            self.shortcuts[name] = shortcut
+
+    def _in_project(self, action: Callable[[], None]) -> Callable[[], None]:
+        """Only with a project open (the sidebar is disabled without one)."""
+        return lambda: action() if self.project is not None else None
+
+    def _no_run(self, finished: bool) -> None:
+        self.statusBar().showMessage(
+            self.tr("This assistant has no finished run yet.")
+            if finished
+            else self.tr("This assistant has no runs yet."),
+            8000,
+        )
+
+    def open_latest_run(self) -> None:
+        run_id = self.latest_run_id()
+        if run_id is None:
+            self._no_run(False)
+        else:
+            self.open_run(run_id)
+
+    def try_latest_run(self) -> None:
+        run_id = self.latest_finished_run_id()
+        if run_id is None:
+            self._no_run(True)
+        else:
+            self.try_run(run_id)
+
+    def evaluate_latest_run(self) -> None:
+        run_id = self.latest_finished_run_id()
+        if run_id is None:
+            self._no_run(True)
+        else:
+            self.open_evaluation(run_id)
+
+    def reuse_latest_run(self) -> None:
+        run_id = self.latest_run_id()
+        if run_id is None:
+            self._no_run(False)
+        else:
+            self.reuse_run(run_id)
+
+    def show_palette(self) -> None:
+        run_palette(self.commands(), self)
+
+    def commands(self) -> list[Command]:
+        """What the command palette offers now."""
+        if self.project is None:
+            open_project = self.tr("Open project…")
+            theme = self.tr("Switch light / dark theme")
+            return [
+                Command(open_project, self.welcome.ask_open, SHORTCUTS["open_project"]),
+                Command(self.tr("Create project…"), self.welcome.ask_create),
+                Command(theme, self.toggle_theme, SHORTCUTS["theme"]),
+            ]
+        go = self.tr("Go to")
+        run = self.tr("Run")
+        tools = self.tr("Tools")
+        steps = [
+            ("dataset", self.tr("Dataset")),
+            ("knowledge", self.tr("Documents")),
+            ("model", self.tr("Base model")),
+            ("settings", self.tr("Training settings")),
+            ("training", self.tr("Training")),
+            ("evaluation", self.tr("Evaluation")),
+            ("export", self.tr("Export")),
+            ("publish", self.tr("Publish")),
+        ]
+        commands = [
+            Command(self.tr("New run"), self.new_run, SHORTCUTS["new_run"], run),
+            Command(self.tr("Open the latest run"), self.open_latest_run, SHORTCUTS["latest"], run),
+            Command(
+                self.tr("Try the latest finished run"), self.try_latest_run, SHORTCUTS["try"], run
+            ),
+            Command(
+                self.tr("Evaluate the latest finished run"),
+                self.evaluate_latest_run,
+                SHORTCUTS["evaluate"],
+                run,
+            ),
+            Command(
+                self.tr("Run again with the latest run's settings"),
+                self.reuse_latest_run,
+                SHORTCUTS["reuse"],
+                run,
+            ),
+            Command(self.tr("Compare runs"), self.compare_runs, SHORTCUTS["compare"], run),
+            Command(self.tr("Home"), lambda: self.show_step("overview"), SHORTCUTS["home"], go),
+            Command(
+                self.tr("Prepare"), lambda: self.show_step("prepare"), SHORTCUTS["prepare"], go
+            ),
+            Command(
+                self.tr("Results"), lambda: self.show_step("results"), SHORTCUTS["results"], go
+            ),
+        ]
+        commands += [Command(title, partial(self.show_tab, key), "", go) for key, title in steps]
+        if self.active is not None:
+            commands.insert(0, Command(self.tr("Cancel training"), self.cancel_run, "", run))
+        if self.snapshot is not None:
+            for summary in self.snapshot.runs[:8]:
+                commands.append(
+                    Command(
+                        self.tr("Open run %1 (%2)")
+                        .replace("%1", text.short_run(summary.run_id))
+                        .replace("%2", text.run_status(summary.status)),
+                        partial(self.open_run, summary.run_id),
+                        "",
+                        run,
+                    )
+                )
+        assistant = self.tr("Assistant")
+        for other in self.assistants:
+            if other.assistant_id != self.assistant_id:
+                commands.append(
+                    Command(
+                        self.tr("Switch to %1").replace("%1", other.name),
+                        partial(self.top_bar.select_assistant, other.assistant_id),
+                        "",
+                        assistant,
+                    )
+                )
+        commands.append(Command(self.tr("New assistant…"), self.ask_new_assistant, "", assistant))
+        developer = self.training_step.setup.developer.isChecked()
+        notifications = self.notifier.enabled
+        commands += [
+            Command(self.tr("Connect a server…"), self.ask_server, "", tools),
+            Command(self.tr("Team server (Hub)…"), self.ask_hub, "", tools),
+            Command(self.tr("Environment and libraries"), self.show_environment, "", tools),
+            Command(
+                self.tr("Switch light / dark theme"), self.toggle_theme, SHORTCUTS["theme"], tools
+            ),
+            Command(
+                self.tr("Turn off developer mode")
+                if developer
+                else self.tr("Turn on developer mode"),
+                lambda: self.training_step.setup.developer.setChecked(not developer),
+                "",
+                tools,
+            ),
+            Command(
+                self.tr("Turn off desktop notifications")
+                if notifications
+                else self.tr("Turn on desktop notifications"),
+                lambda: self.notifier.set_enabled(not notifications),
+                "",
+                tools,
+            ),
+            Command(self.tr("Reload the project"), self.refresh, SHORTCUTS["refresh"], tools),
+            Command(
+                self.tr("Open project…"), self.welcome.ask_open, SHORTCUTS["open_project"], tools
+            ),
+        ]
+        if self.draft.preview is not None and self.draft.model is not None:
+            commands.append(Command(self.tr("Look at the tokens"), self.show_tokens, "", tools))
+        return commands
 
     # --- theme ----------------------------------------------------------------------------
 
@@ -1781,6 +2136,7 @@ class MainWindow(QMainWindow):
         else:
             self.remote_timer.stop()  # runs on servers go on; stop following them
             self.sync.stop()
+            self.notifier.close()
             event.accept()
             return
         if not self.confirm(title, question):
@@ -1789,6 +2145,7 @@ class MainWindow(QMainWindow):
         self.stop_jobs(timeout_seconds=30)
         self.remote_timer.stop()
         self.sync.stop()
+        self.notifier.close()
         event.accept()
 
     def stop_jobs(self, timeout_seconds: float) -> None:

@@ -3,7 +3,7 @@
 from collections.abc import Callable
 from pathlib import Path
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, Signal, SignalInstance
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QDialog,
@@ -22,8 +22,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from tunehive.core.assistants.project import Assistant
+from tunehive.core.assistants.project import Assistant, RunSummary
+from tunehive.core.training.history import RunHistory
 from tunehive.studio import text
+from tunehive.studio.charts import LossChart
 from tunehive.studio.data import DOCUMENTS_ONLY, AssistantSnapshot
 from tunehive.studio.widgets import Badge, Card, EmptyState, InfoCard, label
 
@@ -153,19 +155,19 @@ class WelcomePage(QWidget):
         layout.addLayout(row)
         layout.addStretch(2)
 
-        self.open_button.clicked.connect(self._ask_open)
-        self.create_button.clicked.connect(self._ask_create)
+        self.open_button.clicked.connect(self.ask_open)
+        self.create_button.clicked.connect(self.ask_create)
 
     def show_error(self, message: str) -> None:
         self.error.setText(message)
         self.error.setVisible(bool(message))
 
-    def _ask_open(self) -> None:
+    def ask_open(self) -> None:
         folder = QFileDialog.getExistingDirectory(self, self.tr("Open project folder"))
         if folder:
             self.open_requested.emit(Path(folder))
 
-    def _ask_create(self) -> None:
+    def ask_create(self) -> None:
         folder = QFileDialog.getExistingDirectory(self, self.tr("Choose a folder for the project"))
         if not folder:
             return
@@ -174,6 +176,104 @@ class WelcomePage(QWidget):
         )
         if ok and name.strip():
             self.create_requested.emit(Path(folder), name.strip())
+
+
+class LatestRunCard(Card):
+    """The newest run on the home page: where it stands, its loss curve, and what to do
+    next with it. Live while it trains here or on a server."""
+
+    open_requested = Signal(str)
+    try_requested = Signal(str)
+    evaluate_requested = Signal(str)
+    reuse_requested = Signal(str)
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.summary: RunSummary | None = None
+        self.history: RunHistory | None = None
+        self.live = False
+        header = QHBoxLayout()
+        header.setSpacing(8)
+        header.addWidget(label(self.tr("Latest run"), "CardTitle"))
+        self._badge_holder = QHBoxLayout()
+        header.addLayout(self._badge_holder)
+        header.addStretch(1)
+        self.try_it = QPushButton(self.tr("Try it"))
+        self.evaluate = QPushButton(self.tr("Evaluate"))
+        self.reuse = QPushButton(self.tr("Run again"))
+        self.reuse.setToolTip(self.tr("A new run with this run's dataset, model and settings"))
+        self.open = QPushButton(self.tr("Open"))
+        self.open.setObjectName("Primary")
+        for button in (self.try_it, self.evaluate, self.reuse, self.open):
+            header.addWidget(button)
+        self.body.addLayout(header)
+        self.detail = label("", "Secondary", word_wrap=True)
+        self.progress = label("", "Secondary")
+        self.body.addWidget(self.detail)
+        self.body.addWidget(self.progress)
+        self.chart = LossChart()
+        self.chart.plot.setMinimumHeight(170)
+        self.body.addWidget(self.chart)
+
+        def emit(signal: SignalInstance) -> Callable[[], None]:
+            return lambda: signal.emit(self.summary.run_id) if self.summary else None
+
+        self.open.clicked.connect(emit(self.open_requested))
+        self.try_it.clicked.connect(emit(self.try_requested))
+        self.evaluate.clicked.connect(emit(self.evaluate_requested))
+        self.reuse.clicked.connect(emit(self.reuse_requested))
+
+    def set_run(self, summary: RunSummary, history: RunHistory | None, live: bool) -> None:
+        self.summary = summary
+        self.history = history
+        self.live = live
+        self.refresh()
+
+    def refresh(self) -> None:
+        summary, history = self.summary, self.history
+        if summary is None:
+            return
+        state = history.state if history is not None and self.live else summary.status
+        status = "running" if state == "preparing" else state
+        while self._badge_holder.count():
+            item = self._badge_holder.takeAt(0)
+            if item is not None and (widget := item.widget()) is not None:
+                widget.deleteLater()
+        self._badge_holder.addWidget(Badge(text.run_status(status), status))
+        parts = [text.short_run(summary.run_id), summary.base_model, summary.method.upper()]
+        if summary.started_at is not None:
+            parts.append(
+                self.tr("started %1").replace("%1", text.relative_time(summary.started_at))
+            )
+        loss = history.final_loss if history is not None else None
+        loss = loss if loss is not None else summary.final_loss
+        if loss is not None:
+            parts.append(self.tr("loss %1").replace("%1", text.number(loss)))
+        self.detail.setText(" · ".join(parts))
+        running = self.live and state in ("preparing", "running")
+        finished = state == "finished"
+        self.try_it.setVisible(finished)
+        self.evaluate.setVisible(finished)
+        self.reuse.setVisible(not running)
+        progress = history.progress if history is not None else None
+        if running and history is not None:
+            shown = self.tr("%1% · step %2 / %3").replace(
+                "%1", text.integer(round(history.fraction * 100))
+            )
+            shown = shown.replace("%2", text.integer(progress.step if progress else 0))
+            shown = shown.replace(
+                "%3", text.integer(history.total_steps) if history.total_steps else "—"
+            )
+            if progress is not None and progress.eta_seconds is not None:
+                shown += " · " + self.tr("about %1 left").replace(
+                    "%1", text.duration(progress.eta_seconds)
+                )
+            self.progress.setText(shown)
+        self.progress.setVisible(running)
+        has_curve = history is not None and bool(history.train_loss)
+        if history is not None:
+            self.chart.set_data(history.train_loss, history.validation_loss, history.total_steps)
+        self.chart.setVisible(has_curve)
 
 
 class OverviewPage(QWidget):
@@ -199,6 +299,10 @@ class OverviewPage(QWidget):
         self.new_run.clicked.connect(self.new_run_requested)
         header.addWidget(self.new_run, 0, Qt.AlignmentFlag.AlignTop)
         layout.addLayout(header)
+
+        self.latest_run = LatestRunCard()
+        self.latest_run.hide()
+        layout.addWidget(self.latest_run)
 
         cards = QHBoxLayout()
         cards.setSpacing(12)
@@ -268,6 +372,10 @@ class OverviewPage(QWidget):
         layout.addWidget(self.runs_card)
         layout.addStretch(1)
 
+    def show_latest(self, summary: RunSummary, history: RunHistory | None, live: bool) -> None:
+        self.latest_run.set_run(summary, history, live)
+        self.latest_run.show()
+
     def set_snapshot(self, snapshot: AssistantSnapshot) -> None:
         assistant = snapshot.assistant
         self.title.setText(assistant.name)
@@ -324,6 +432,10 @@ class OverviewPage(QWidget):
         fit_height(self.versions)
         self.versions.setVisible(bool(snapshot.versions))
         self.versions_empty.setVisible(not snapshot.versions)
+
+        if not snapshot.runs:
+            self.latest_run.summary = None
+            self.latest_run.hide()
 
         self._run_ids = [run.run_id for run in snapshot.runs]
         self.runs.setRowCount(len(snapshot.runs))

@@ -234,7 +234,7 @@ def test_run_started_from_studio_finishes_and_is_listed(qtbot: QtBot, window: Ma
     window.draft.num_epochs = 1  # 12 rows, batch 4: 3 steps
     window.start_run()
     assert window.active is not None
-    assert window.pages.currentWidget() is window.training_step
+    assert window.current_step() == "training"
     history = window.active.history
     qtbot.waitUntil(lambda: window.active is None, timeout=300_000)
 
@@ -242,6 +242,13 @@ def test_run_started_from_studio_finishes_and_is_listed(qtbot: QtBot, window: Ma
     assert history.total_steps == 3
     qtbot.waitUntil(lambda: window.overview.runs.rowCount() == 1, timeout=10_000)
     assert window.training_step.view.banner.text().endswith("Training finished.")
+    # The run ended while Studio was not the active window: a desktop notification.
+    assert any("finished" in n.title for n in window.notifier.sent)
+    # The home page shows it as the latest run, with what to do next.
+    card = window.overview.latest_run
+    qtbot.waitUntil(lambda: card.summary is not None, timeout=10_000)
+    assert card.summary is not None and card.summary.run_id == history.run_id
+    assert not card.try_it.isHidden() and not card.evaluate.isHidden()
 
     # Reopening it from the overview rebuilds the same history from the event log.
     window.open_run(history.run_id)

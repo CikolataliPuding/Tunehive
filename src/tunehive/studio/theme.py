@@ -211,6 +211,19 @@ QPushButton#StepButton:checked {{
     border: 1px solid {c["border"]};
 }}
 QPushButton#StepButton:disabled {{ color: {c["text_muted"]}; }}
+QWidget#TabRow {{ background: {c["canvas"]}; border-bottom: 1px solid {c["border"]}; }}
+QPushButton#TabButton {{
+    padding: 10px 14px 8px 14px; border: none; border-bottom: 2px solid transparent;
+    background: transparent; color: {c["text_secondary"]};
+}}
+QPushButton#TabButton:hover {{ color: {c["text"]}; }}
+QPushButton#TabButton:checked {{
+    color: {c["text"]}; font-weight: 600; border-bottom: 2px solid {c["accent"]};
+}}
+QDialog#Palette {{ background: {c["card"]}; border: 1px solid {c["border_strong"]}; }}
+QDialog#Palette QListWidget::item:selected {{
+    background: {c["hover"]}; border-left: 3px solid {c["accent"]};
+}}
 QLabel#RecentRun {{ color: {c["text_secondary"]}; padding: 2px 10px; }}
 QPushButton#RecentRun {{
     text-align: left; padding: 3px 10px; border: none; border-radius: 6px;
