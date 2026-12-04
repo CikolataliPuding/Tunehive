@@ -12,7 +12,7 @@ from typing import Annotated, Literal
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
-from tunehive.protocol.events import DisplayName, Id, MessageKey, ModelId, Name
+from tunehive.protocol.events import DisplayName, Event, Id, MessageKey, ModelId, Name
 
 JobState = Literal["queued", "running", "finished", "failed", "cancelled"]
 TERMINAL_STATES: frozenset[str] = frozenset({"finished", "failed", "cancelled"})
@@ -210,3 +210,28 @@ class JobUpdate(_Model):
 class DatasetStatus(_Model):
     sha256: Sha256
     present: bool
+
+
+RUN_EVENT_TYPES = frozenset(
+    {
+        "dataset.loaded",
+        "evaluation.done",  # validation passes during training
+        "training.started",
+        "training.progress",
+        "training.finished",
+        "training.failed",
+        "training.cancelled",
+    }
+)
+"""What a training server may report about a run it trains: nothing else goes into the
+user's own event log (and from there to the Hub as the user)."""
+
+
+def is_run_event(event: Event, run_id: str, assistant_id: str) -> bool:
+    """An event a training server may report for this run of this assistant."""
+    return (
+        event.type in RUN_EVENT_TYPES
+        and event.run_id == run_id
+        and event.assistant_id == assistant_id
+        and event.version_id is None
+    )

@@ -22,7 +22,7 @@ from tunehive.protocol.hub_api import TeamMember
 from tunehive.studio import text
 from tunehive.studio.logo import logo_pixmap
 from tunehive.studio.theme import COLORS, current_theme
-from tunehive.studio.widgets import Card, label
+from tunehive.studio.widgets import Card, dot, label
 
 
 def initials(name: str) -> str:
@@ -375,7 +375,7 @@ class TeamPanel(Card):
         name = member.display_name
         if member.user_id == self.me:
             name = self.tr("%1 (you)").replace("%1", name)
-        rows.addWidget(label(f'<span style="color:{color}">●</span> {name}', word_wrap=True))
+        rows.addWidget(label(dot(color, name), word_wrap=True, rich=True))  # name escaped
         run = member.current_run
         if run is not None:
             parts = [

@@ -42,7 +42,7 @@ from tunehive.studio.pages import (
 )
 from tunehive.studio.tasks import run_in_background
 from tunehive.studio.theme import COLORS
-from tunehive.studio.widgets import Card, EmptyState, InfoCard, label
+from tunehive.studio.widgets import Card, EmptyState, InfoCard, colored, dot, label, set_rich
 
 _CELL_LIMIT = 120
 _CHANGE_ORDER = {"regressed": 0, "improved": 1, "unchanged": 2}
@@ -464,7 +464,7 @@ class EvaluationPage(QWidget):
 
     def show_status(self, message: str, error: bool = False) -> None:
         color = COLORS["danger"] if error else COLORS["text_secondary"]
-        self.status.setText(f'<span style="color:{color}">{message}</span>')
+        set_rich(self.status, colored(color, message))
 
     # --- results --------------------------------------------------------------------------
 
@@ -570,7 +570,7 @@ class EvaluationPage(QWidget):
             )
         )
         for color, message in messages:
-            banner = label(f'<span style="color:{color}">●</span> {message}', "Secondary", True)
+            banner = label(dot(color, message), "Secondary", True, rich=True)
             self.banner_layout.addWidget(banner)
 
     def _show_summary(self, report: EvalReport) -> None:
@@ -674,7 +674,7 @@ class EvaluationPage(QWidget):
                 passed = bool(result.passed)
                 color = COLORS["success"] if passed else COLORS["danger"]
                 verdict = self.tr("Passed") if passed else self.tr("Failed")
-                card.result.setText(f'<span style="color:{color}">{verdict}</span>')
+                set_rich(card.result, colored(color, verdict))
             card.answer.setText(result.answer.strip() or self.tr("(empty answer)"))
 
     def _show_version_footer(self, details: EvaluationDetails, report: EvalReport) -> None:

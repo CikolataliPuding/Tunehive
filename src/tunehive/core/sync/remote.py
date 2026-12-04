@@ -40,6 +40,7 @@ from tunehive.protocol.jobs import (
     JobRequest,
     RemoteModel,
     RemoteTraining,
+    is_run_event,
 )
 
 REMOTE_FILE = "remote.json"
@@ -230,9 +231,11 @@ def pull_events(client: HubClient, run_dir: Path, log: EventLog) -> tuple[JobInf
     while True:
         page = client.job_events(remote.job_id, after)
         for received in page.events:
+            after = received.seq
+            if not is_run_event(received.event, run_dir.name, run_dir.parent.parent.name):
+                continue  # only this run's training events go into the user's own log
             if log.append(received.event):
                 new.append(received.event)
-            after = received.seq
         if page.next_after is None:
             break
     if after != remote.events_after or job.worker_name != remote.worker_name:
@@ -311,16 +314,32 @@ def pack_result(run_dir: Path, target: Path) -> str:
     return file_sha256(target)
 
 
+_RESULT_PART = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$")
+"""One part of a result entry's path: no separators, no ":" (a Windows drive or a
+stream), no "..". The training side writes only such names."""
+MAX_RESULT_ENTRIES = 500
+MAX_RESULT_TOTAL = 16 * 1024**3
+
+
 def _safe_extract(archive: Path, target: Path) -> None:
-    """Unpack only expected, relative entries: no absolute paths, no ``..``, no links."""
+    """Unpack only expected entries with plain names, inside ``target``: no absolute
+    paths, no drives, no ``..``, no links, bounded in number and size."""
     target.mkdir(parents=True)
+    root = target.resolve()
     try:
         with zipfile.ZipFile(archive) as zipped:
-            for info in zipped.infolist():
+            entries = [i for i in zipped.infolist() if not i.is_dir()]
+            if len(entries) > MAX_RESULT_ENTRIES or (
+                sum(i.file_size for i in entries) > MAX_RESULT_TOTAL
+            ):
+                raise TunehiveError("job.result_invalid")
+            for info in entries:
                 name = PurePosixPath(info.filename)
-                if info.is_dir():
-                    continue
-                if name.is_absolute() or ".." in name.parts or "\\" in info.filename:
+                if (
+                    name.is_absolute()
+                    or "\\" in info.filename
+                    or not all(_RESULT_PART.fullmatch(part) for part in name.parts)
+                ):
                     raise TunehiveError("job.result_invalid")
                 if not (name.parts[0] == ADAPTER_DIR or info.filename in RESULT_FILES):
                     raise TunehiveError("job.result_invalid")
@@ -330,6 +349,8 @@ def _safe_extract(archive: Path, target: Path) -> None:
                 ):
                     raise TunehiveError("job.result_invalid")
                 destination = target.joinpath(*name.parts)
+                if not destination.resolve().is_relative_to(root):
+                    raise TunehiveError("job.result_invalid")
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 with zipped.open(info) as source, destination.open("wb") as out:
                     shutil.copyfileobj(source, out)

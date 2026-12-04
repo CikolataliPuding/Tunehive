@@ -1,17 +1,41 @@
 """Small building blocks shared by Studio's pages."""
 
+import html
+
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFrame, QLabel, QVBoxLayout, QWidget
 
 from tunehive.studio.theme import STATUS_COLORS
 
 
-def label(text: str = "", object_name: str = "", word_wrap: bool = False) -> QLabel:
+def label(
+    text: str = "", object_name: str = "", word_wrap: bool = False, rich: bool = False
+) -> QLabel:
+    """A label that shows its text as typed. QLabel's default reads anything that looks
+    like HTML as HTML, so names, answers or server messages with "<" could change what
+    is shown (or load images); ``rich`` is only for markup Studio builds itself."""
     widget = QLabel(text)
+    widget.setTextFormat(Qt.TextFormat.RichText if rich else Qt.TextFormat.PlainText)
     if object_name:
         widget.setObjectName(object_name)
     widget.setWordWrap(word_wrap)
     return widget
+
+
+def colored(color: str, message: str) -> str:
+    """``message`` in a color, as markup for a rich label; the message is escaped."""
+    return f'<span style="color:{color}">{html.escape(message)}</span>'
+
+
+def dot(color: str, message: str) -> str:
+    """A colored dot before ``message``, as markup for a rich label; escaped."""
+    return f'<span style="color:{color}">●</span> {html.escape(message)}'
+
+
+def set_rich(widget: QLabel, markup: str) -> None:
+    """Show markup built with :func:`colored` or :func:`dot`."""
+    widget.setTextFormat(Qt.TextFormat.RichText)
+    widget.setText(markup)
 
 
 class Card(QFrame):

@@ -7,6 +7,7 @@ the job's owner arrives with the heartbeat and creates the run's cancel file.
 """
 
 import logging
+import re
 import shutil
 import subprocess
 import sys
@@ -59,6 +60,10 @@ def training_config(
     return server_training_config(ids, claimed.training, job_dir, dataset, models_dir)
 
 
+_JOB_FOLDER = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_-]{0,127}$")
+"""A job ID as a folder name: letters, digits, "_" and "-" only."""
+
+
 class JobRunner:
     """Runs one claimed job to the end and reports it to the Hub."""
 
@@ -76,6 +81,10 @@ class JobRunner:
         self.claimed = claimed
         self.models_dir = models_dir
         self.job_id = claimed.job.job_id
+        if not _JOB_FOLDER.fullmatch(self.job_id):
+            # The ID names a folder that is removed afterwards: only plain names, never
+            # a path or a Windows drive ("C:") from the Hub.
+            raise TunehiveError("job.invalid_job")
         self.job_dir = work_dir / JOBS_DIR / self.job_id
         self.python = python
         self.keep_files = keep_files

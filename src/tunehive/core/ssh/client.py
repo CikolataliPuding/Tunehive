@@ -60,6 +60,7 @@ from tunehive.protocol.events import (
     TrainingProgress,
     parse_event,
 )
+from tunehive.protocol.jobs import is_run_event
 
 logger = logging.getLogger("tunehive.ssh")
 
@@ -189,6 +190,10 @@ class SshServer:
         return ServerCheck(info=info, same_build=info.build == build_fingerprint())
 
 
+_PARAM_NAME = re.compile(r"^[a-z_]{1,32}$")
+MAX_PARAM = 120
+
+
 def _refusal(text: str, host: str) -> TunehiveError:
     for line in text.splitlines():
         if line.startswith(ERROR_PREFIX):
@@ -197,7 +202,14 @@ def _refusal(text: str, host: str) -> TunehiveError:
             except ValidationError:
                 break
             if refusal.key in MESSAGES:
-                return TunehiveError(refusal.key, **{"host": host, **refusal.params})
+                # The server's own words only fill the message's other blanks: the host is
+                # ours, and every value is short plain text.
+                params = {
+                    name: str(value)[:MAX_PARAM]
+                    for name, value in refusal.params.items()
+                    if name != "host" and _PARAM_NAME.fullmatch(name)
+                }
+                return TunehiveError(refusal.key, host=host, **params)
             break
     return TunehiveError("ssh.server_error", host=host)
 
@@ -276,6 +288,7 @@ def poll_ssh_run(server: SshServer, run_dir: Path, log: EventLog, wait: float = 
     """
     run = _require(run_dir)
     run_id = run_dir.name
+    assistant_id = run_dir.parent.parent.name  # <project>/assistants/<id>/runs/<run>
     poll = SshPoll(run)
     if not needs_ssh_follow(run_dir):
         return poll
@@ -294,7 +307,10 @@ def poll_ssh_run(server: SshServer, run_dir: Path, log: EventLog, wait: float = 
                 except ValidationError:
                     logger.warning("ignored an invalid event from %s (run %s)", server.host, run_id)
                     continue
-                if event.run_id != run_id:
+                if not is_run_event(event, run_id, assistant_id):
+                    logger.warning(
+                        "ignored a %s event from %s (run %s)", event.type, server.host, run_id
+                    )
                     continue
                 if event.type in _TERMINAL_TYPES:
                     terminal_seen = True
