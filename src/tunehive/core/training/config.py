@@ -10,6 +10,9 @@ from pydantic import BaseModel, ConfigDict, Field
 from tunehive.core.datasets.splits import SplitSettings
 from tunehive.core.models.sources import ModelRef
 from tunehive.protocol.events import Id
+from tunehive.protocol.jobs import (
+    AdvancedTraining,
+)
 
 
 def _new_run_id() -> str:
@@ -23,6 +26,10 @@ class LoraSettings(BaseModel):
     alpha: int = Field(default=32, ge=1)
     dropout: float = Field(default=0.05, ge=0, lt=1)
     target_modules: list[str] | Literal["all-linear"] = "all-linear"
+
+
+# The expert settings travel to training servers too, so they live in the protocol.
+AdvancedSettings = AdvancedTraining
 
 
 class ValidationSettings(BaseModel):
@@ -54,6 +61,7 @@ class TrainingConfig(BaseModel):
     method: Literal["lora", "qlora"] = "lora"
     device: Literal["auto", "cuda", "mps", "cpu"] = "auto"
     lora: LoraSettings = Field(default_factory=LoraSettings)
+    advanced: AdvancedSettings = Field(default_factory=AdvancedSettings)
 
     learning_rate: float = Field(default=2e-4, gt=0)
     num_epochs: float = Field(default=1.0, gt=0)
@@ -94,4 +102,9 @@ class TrainingConfig(BaseModel):
         }
         if self.max_steps is not None:
             values["max_steps"] = self.max_steps
+        advanced = self.advanced
+        for name, default in AdvancedSettings().model_dump().items():
+            value = getattr(advanced, name)
+            if value != default and value is not None:
+                values[name] = value  # only what differs, so old runs read the same
         return values

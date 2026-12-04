@@ -23,6 +23,9 @@ GIB = 1024**3
 # Bytes per trainable (LoRA) parameter: fp32 weight + fp32 grad + two fp32 Adam states.
 _BYTES_PER_TRAINABLE_PARAM = 16
 # 4-bit NF4 weights with double quantization: ~0.5 byte per parameter plus block scales.
+_OPTIMIZER_BYTES = {"adamw_8bit": 10, "paged_adamw_8bit": 10, "adafactor": 9}
+"""Bytes per trainable parameter (weights, gradients, optimizer state) for optimizers
+that keep less state than AdamW's two fp32 moments."""
 _BYTES_PER_4BIT_PARAM = 0.53
 # Per-token logits memory: bf16 logits, their fp32 copy for the loss, and its gradient.
 # Calibrated on Qwen2.5-0.5B-Instruct, QLoRA, r=16, max_length=512, checkpointing on,
@@ -88,6 +91,7 @@ def estimate_training_memory(
     max_length: int,
     gradient_checkpointing: bool,
     hardware: HardwareInfo,
+    optimizer: str = "default",
 ) -> MemoryEstimate:
     h, layers, i = shape.hidden_size, shape.num_layers, shape.intermediate_size
     head_dim = h // max(1, shape.num_attention_heads)
@@ -103,7 +107,7 @@ def estimate_training_memory(
 
     # LoRA on all linear layers: q, k, v, o, gate, up, down. Each adds r * (in + out).
     per_layer = lora_r * ((h + h) + 2 * (h + kv) + (h + h) + 2 * (h + i) + (i + h))
-    lora = per_layer * layers * _BYTES_PER_TRAINABLE_PARAM
+    lora = per_layer * layers * _OPTIMIZER_BYTES.get(optimizer, _BYTES_PER_TRAINABLE_PARAM)
 
     tokens = batch_size * max_length
     one_layer = tokens * (16 * h + 2 * i) * 2  # rough bf16 activations of one layer

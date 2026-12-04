@@ -35,6 +35,7 @@ from tunehive.core.training.types import ADAPTER_DIR
 from tunehive.protocol.events import Event
 from tunehive.protocol.jobs import (
     TERMINAL_STATES,
+    AdvancedTraining,
     JobInfo,
     JobRequest,
     RemoteModel,
@@ -104,6 +105,7 @@ def remote_training(config: TrainingConfig, dataset_sha256: str) -> RemoteTraini
             "max_length": config.max_length,
             "seed": config.seed,
             "gradient_checkpointing": config.gradient_checkpointing,
+            "advanced": None if config.advanced == AdvancedTraining() else config.advanced,
         }
     )
 
@@ -148,6 +150,7 @@ def server_training_config(
         max_length=t.max_length,
         seed=t.seed,
         gradient_checkpointing=t.gradient_checkpointing,
+        advanced=t.advanced or AdvancedTraining(),
     )
 
 

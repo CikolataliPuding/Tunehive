@@ -179,6 +179,11 @@ QPushButton#TopBarButton {{
     border: 1px solid {c["topbar_border"]}; border-radius: 6px; padding: 4px 10px;
 }}
 QPushButton#TopBarButton:hover {{ background: {c["topbar_hover"]}; }}
+QPushButton#LinkButton {{
+    background: transparent; border: none; color: {c["accent"]}; padding: 4px 0;
+    font-weight: 600;
+}}
+QPushButton#LinkButton:hover {{ text-decoration: underline; }}
 QLabel#Avatar {{
     background: {c["avatar"]}; color: {c["on_avatar"]}; border-radius: 14px;
     font-weight: 600; font-size: 9pt;

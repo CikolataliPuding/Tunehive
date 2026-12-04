@@ -36,7 +36,7 @@ from tunehive.core.training.callback import (
     ProgressThrottle,
     RunContext,
 )
-from tunehive.core.training.config import TrainingConfig
+from tunehive.core.training.config import AdvancedSettings, TrainingConfig
 from tunehive.core.training.record import (
     BaseModelRecord,
     DatasetRecord,
@@ -56,6 +56,7 @@ from tunehive.protocol.events import (
     TrainingStarted,
     TrainingStartedPayload,
 )
+from tunehive.protocol.jobs import EIGHT_BIT_OPTIMIZERS, Attention
 
 if TYPE_CHECKING:
     from transformers import PreTrainedModel, PreTrainedTokenizerBase
@@ -118,7 +119,10 @@ def run_training(
     reset_peak_memory()
     validation_metrics: dict[str, float] = {}
     try:
-        model, tokenizer = load_base_model(resolved, config.method, device, hardware)
+        check_advanced(config.advanced, device)
+        model, tokenizer = load_base_model(
+            resolved, config.method, device, hardware, config.advanced.attention
+        )
         if dataset.format == "chat" and not getattr(tokenizer, "chat_template", None):
             raise TunehiveError("dataset.chat_needs_template")
         callback = EventCallback(
@@ -128,6 +132,7 @@ def run_training(
             ProgressThrottle(config.progress_interval_seconds, clock),
             cancel_requested,
             clock,
+            early_stopping_patience=config.advanced.early_stopping_patience,
         )
         trainer = _build_trainer(
             model,
@@ -286,6 +291,7 @@ def load_base_model(
     method: Literal["lora", "qlora"],
     device: Device,
     hardware: HardwareInfo,
+    attention: Attention = "auto",
 ) -> "tuple[PreTrainedModel, PreTrainedTokenizerBase]":
     """Load the base model as training uses it (4-bit for QLoRA) and its tokenizer."""
     import torch
@@ -300,6 +306,8 @@ def load_base_model(
         tokenizer.pad_token = tokenizer.eos_token
 
     kwargs: dict[str, Any] = {"revision": revision, "use_safetensors": True}
+    if attention != "auto":
+        kwargs["attn_implementation"] = attention
     if method == "qlora":
         compute_dtype = torch.bfloat16 if hardware.bf16_supported else torch.float16
         kwargs["quantization_config"] = BitsAndBytesConfig(  # type: ignore[no-untyped-call]
@@ -323,6 +331,19 @@ def load_base_model(
         raise TunehiveError("model.not_found") from exc
     model.config.use_cache = False
     return model, tokenizer
+
+
+def check_advanced(advanced: AdvancedSettings, device: Device) -> None:
+    """Refuse expert settings this computer can't run, before loading anything."""
+    import importlib.util
+
+    if advanced.optimizer in EIGHT_BIT_OPTIMIZERS and device != "cuda":
+        raise TunehiveError("training.optimizer_needs_cuda")
+    if advanced.attention == "flash_attention_2":
+        if device != "cuda":
+            raise TunehiveError("training.flash_attention_needs_cuda")
+        if importlib.util.find_spec("flash_attn") is None:
+            raise TunehiveError("training.flash_attention_missing")
 
 
 def _checkpointing_args(config_class: Any, enabled: bool) -> dict[str, Any]:
@@ -353,6 +374,12 @@ def _build_trainer(
     from trl.trainer.sft_trainer import SFTTrainer
 
     use_bf16 = device == "cuda" and hardware.bf16_supported
+    advanced = config.advanced
+    extra: dict[str, Any] = {}
+    if advanced.optimizer != "default":
+        extra["optim"] = advanced.optimizer
+    if advanced.neftune_noise_alpha is not None:
+        extra["neftune_noise_alpha"] = advanced.neftune_noise_alpha
     args = SFTConfig(
         output_dir=str(config.output_dir / "trainer"),
         max_steps=total_steps,
@@ -364,8 +391,13 @@ def _build_trainer(
         learning_rate=config.learning_rate,
         seed=config.seed,
         max_length=config.max_length,
-        packing=False,
-        completion_only_loss=True,
+        packing=advanced.packing,
+        completion_only_loss=advanced.completion_only_loss,
+        lr_scheduler_type=advanced.lr_scheduler,
+        warmup_steps=advanced.warmup_ratio,  # a float below 1 is a share of the steps
+        weight_decay=advanced.weight_decay,
+        max_grad_norm=advanced.max_grad_norm,
+        **extra,
         **_checkpointing_args(SFTConfig, config.gradient_checkpointing),
         logging_steps=1,
         save_strategy="no",
@@ -383,6 +415,8 @@ def _build_trainer(
         target_modules=config.lora.target_modules,
         bias="none",
         task_type="CAUSAL_LM",
+        use_rslora=advanced.use_rslora,
+        use_dora=advanced.use_dora,
     )
     return SFTTrainer(
         model=model,

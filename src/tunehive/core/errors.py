@@ -107,6 +107,14 @@ MESSAGES: Mapping[str, str] = {
     "job.result_invalid": "The training result from the server is damaged or incomplete.",
     "job.result_missing": "The server has no result for this run yet.",
     "job.no_worker": "No training server is connected to the team server.",
+    "training.optimizer_needs_cuda": (
+        "8-bit optimizers need an NVIDIA GPU. Choose the default optimizer for this computer."
+    ),
+    "training.flash_attention_needs_cuda": "FlashAttention 2 needs an NVIDIA GPU.",
+    "training.flash_attention_missing": (
+        "FlashAttention 2 is not installed here. Choose the automatic attention setting, or "
+        "install the flash-attn package."
+    ),
     "ssh.invalid_host": (
         "That server name can't be used. Use a Host from your SSH config or user@server."
     ),
