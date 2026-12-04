@@ -116,6 +116,9 @@ CORE_MESSAGES = (
     ),
     QT_TRANSLATE_NOOP("StudioText", "The dataset file changed or was damaged during the upload."),
     QT_TRANSLATE_NOOP(
+        "StudioText", "The team server sent a job this training server can't accept."
+    ),
+    QT_TRANSLATE_NOOP(
         "StudioText", "The training result from the server is damaged or incomplete."
     ),
     QT_TRANSLATE_NOOP("StudioText", "The server has no result for this run yet."),

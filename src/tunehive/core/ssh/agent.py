@@ -577,6 +577,9 @@ def main(
         model_store=None if root is not None else default_model_store(),
     )
     try:
+        revision = getattr(args, "revision", None)
+        if revision is not None and not MODEL_REVISION_PATTERN.fullmatch(revision):
+            raise TunehiveError("ssh.invalid_request")  # every model command, not just download
         match args.command:
             case "probe":
                 out.write((agent.probe().model_dump_json() + "\n").encode("utf-8"))

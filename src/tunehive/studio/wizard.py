@@ -43,7 +43,7 @@ from tunehive.studio.draft import RunDraft, ssh_host, ssh_target
 from tunehive.studio.pages import fit_height, make_table, page_header, page_layout
 from tunehive.studio.tasks import run_in_background
 from tunehive.studio.theme import COLORS
-from tunehive.studio.widgets import Card, InfoCard, label
+from tunehive.studio.widgets import Card, InfoCard, dot, label, set_rich
 
 _CELL_LIMIT = 160
 
@@ -1325,7 +1325,7 @@ class TrainingView(QWidget):
         self.chart.set_data(history.train_loss, history.validation_loss, total)
 
     def _banner(self, color: str, message: str) -> None:
-        self.banner.setText(f'<span style="color:{color}">●</span> {message}')
+        set_rich(self.banner, dot(color, message))
         self.banner.show()
 
     def _fill_params(self, values: dict[str, bool | int | float | str]) -> None:

@@ -24,7 +24,7 @@ from tunehive.core.export.export import ExportDtype, ExportFormat, ExportRecord
 from tunehive.studio import text
 from tunehive.studio.pages import page_header, page_layout, section_layout
 from tunehive.studio.theme import COLORS
-from tunehive.studio.widgets import Card, EmptyState, InfoCard, label
+from tunehive.studio.widgets import Card, EmptyState, InfoCard, colored, label, set_rich
 
 EXPORTS_DIR = "exports"
 
@@ -364,7 +364,7 @@ class ExportPage(QWidget):
 
     def show_status(self, message: str, error: bool = False) -> None:
         color = COLORS["danger"] if error else COLORS["text_secondary"]
-        self.status.setText(f'<span style="color:{color}">{message}</span>')
+        set_rich(self.status, colored(color, message))
 
     def show_result(self, folder: Path, record: ExportRecord) -> None:
         self._exported = folder

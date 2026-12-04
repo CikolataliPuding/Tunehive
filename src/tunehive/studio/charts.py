@@ -11,7 +11,7 @@ from PySide6.QtWidgets import QHBoxLayout, QProgressBar, QWidget
 from tunehive.core.models.vram import MemoryEstimate
 from tunehive.studio import text
 from tunehive.studio.theme import COLORS
-from tunehive.studio.widgets import Card, label
+from tunehive.studio.widgets import Card, colored, dot, label, set_rich
 
 pg.setConfigOptions(antialias=True)  # colors are set per chart, from the active theme
 
@@ -57,8 +57,8 @@ class LossChart(Card):
 
     def apply_colors(self) -> None:
         """Paint with the active theme (also after switching it while Studio runs)."""
-        self.train_legend.setText(self._legend(COLORS["accent"], self.tr("Train")))
-        self.validation_legend.setText(self._legend(COLORS["info"], self.tr("Validation")))
+        set_rich(self.train_legend, self._legend(COLORS["accent"], self.tr("Train")))
+        set_rich(self.validation_legend, self._legend(COLORS["info"], self.tr("Validation")))
         self.plot.setBackground(COLORS["card"])
         for axis in ("left", "bottom"):
             item = self.plot.getAxis(axis)
@@ -82,7 +82,7 @@ class LossChart(Card):
 
     @staticmethod
     def _legend(color: str, name: str) -> str:
-        return f'<span style="color:{color}">●</span> {name}'
+        return dot(color, name)
 
 
 class MemoryPanel(Card):
@@ -134,4 +134,4 @@ class MemoryPanel(Card):
         }
         color, message = verdicts.get(estimate.verdict, (COLORS["text_secondary"], ""))
         self.bar.setStyleSheet(f"QProgressBar::chunk {{ background: {color}; }}")
-        self.verdict.setText(f'<span style="color:{color}">{message}</span>')
+        set_rich(self.verdict, colored(color, message))

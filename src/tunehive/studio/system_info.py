@@ -25,7 +25,7 @@ from tunehive.studio import text
 from tunehive.studio.environment_dialog import EnvironmentPanel
 from tunehive.studio.tasks import run_in_background
 from tunehive.studio.theme import COLORS
-from tunehive.studio.widgets import label
+from tunehive.studio.widgets import dot, label
 
 THIS_COMPUTER = "computer"
 HUB = "hub"
@@ -70,7 +70,7 @@ class FactsGrid(QWidget):
 
 
 def _status_line(color: str, message: str) -> str:
-    return f'<span style="color:{color}">●</span> {message}'
+    return dot(color, message)
 
 
 class ServerTab(QWidget):
@@ -92,7 +92,7 @@ class ServerTab(QWidget):
         self.facts: ServerFacts | None = None
         layout = QVBoxLayout(self)
         layout.setSpacing(8)
-        self.status = label("", "", word_wrap=True)
+        self.status = label("", "", word_wrap=True, rich=True)  # escaped dot lines
         layout.addWidget(self.status)
         self.grid = FactsGrid()
         layout.addWidget(self.grid)
@@ -226,7 +226,7 @@ class HubTab(QWidget):
         super().__init__(parent)
         layout = QVBoxLayout(self)
         layout.setSpacing(8)
-        self.status = label("", "", word_wrap=True)
+        self.status = label("", "", word_wrap=True, rich=True)  # escaped dot lines
         layout.addWidget(self.status)
         self.grid = FactsGrid()
         layout.addWidget(self.grid)

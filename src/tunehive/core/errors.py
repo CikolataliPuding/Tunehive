@@ -104,6 +104,7 @@ MESSAGES: Mapping[str, str] = {
         "automatic validation split."
     ),
     "job.dataset_mismatch": "The dataset file changed or was damaged during the upload.",
+    "job.invalid_job": "The team server sent a job this training server can't accept.",
     "job.result_invalid": "The training result from the server is damaged or incomplete.",
     "job.result_missing": "The server has no result for this run yet.",
     "job.no_worker": "No training server is connected to the team server.",

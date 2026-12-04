@@ -34,6 +34,7 @@ from tunehive.protocol.hub_api import (
     UpdateMe,
 )
 from tunehive.protocol.jobs import (
+    MAX_UPLOAD_BYTES,
     SHA256_HEADER,
     SUFFIX_HEADER,
     ClaimedJob,
@@ -61,6 +62,8 @@ T = TypeVar("T", bound=BaseModel)
 DEFAULT_TIMEOUT = 10.0
 TRANSFER_TIMEOUT = httpx2.Timeout(10.0, read=600.0, write=600.0)
 """Uploads and downloads of datasets and results can take minutes."""
+MAX_DOWNLOAD_BYTES = 4 * MAX_UPLOAD_BYTES
+"""A dataset or result from the Hub; results can be larger than one upload."""
 CHUNK = 1024 * 1024
 _STATUS_KEYS = {
     401: "hub.unauthorized",
@@ -192,7 +195,11 @@ class _HubHttp:
                     response.read()
                     raise TunehiveError(_error_key(response))
                 announced = response.headers.get(SHA256_HEADER)
+                size = 0
                 for block in response.iter_bytes(CHUNK):
+                    size += len(block)
+                    if size > MAX_DOWNLOAD_BYTES:  # a Hub can't fill this disk
+                        raise TunehiveError("job.result_invalid")
                     digest.update(block)
                     out.write(block)
             expected = expected_sha256 or announced
