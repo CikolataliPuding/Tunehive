@@ -36,6 +36,7 @@ class TopBar(QWidget):
     new_assistant_requested = Signal()
     hub_requested = Signal()
     server_requested = Signal()
+    environment_requested = Signal()
     theme_toggle_requested = Signal()
 
     def __init__(self, parent: QWidget | None = None) -> None:
@@ -56,7 +57,10 @@ class TopBar(QWidget):
         self.selector.setToolTip(self.tr("Assistant"))
         self.new_button = QPushButton(self.tr("+ New assistant"))
         self.new_button.setObjectName("TopBarButton")
-        self.hardware = label(self.tr("Detecting hardware…"), "TopBarMuted")
+        self.hardware = QPushButton(self.tr("Detecting hardware…"))
+        self.hardware.setObjectName("HubButton")
+        self.hardware.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.hardware.setToolTip(self.tr("Libraries, CUDA and what can run here"))
         self.hub = QPushButton()
         self.hub.setObjectName("HubButton")
         self.hub.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -91,6 +95,7 @@ class TopBar(QWidget):
         self.set_hub_state("off")
         self.hub.clicked.connect(self.hub_requested)
         self.server.clicked.connect(self.server_requested)
+        self.hardware.clicked.connect(self.environment_requested)
         self.theme.clicked.connect(self.theme_toggle_requested)
         self.selector.currentIndexChanged.connect(self._on_index_changed)
         self.new_button.clicked.connect(self.new_assistant_requested)

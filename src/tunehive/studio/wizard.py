@@ -435,6 +435,8 @@ class TrainingSetup(QWidget):
     """The server downloads the base model from Hugging Face."""
     ssh_model_send_requested = Signal(str, str, object)
     """This computer sends its copy of the base model to the server."""
+    tokens_requested = Signal()
+    """Show the dataset's tokens with the chosen model's tokenizer."""
 
     def __init__(self, draft: RunDraft, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -540,6 +542,10 @@ class TrainingSetup(QWidget):
         self.length_note = label("", "Secondary", word_wrap=True)
         self.length_note.hide()
         settings.body.addWidget(self.length_note)
+        self.tokens_button = QPushButton(self.tr("Look at the tokens"))
+        self.tokens_button.setObjectName("LinkButton")
+        self.tokens_button.hide()
+        settings.body.addWidget(self.tokens_button, 0, Qt.AlignmentFlag.AlignLeft)
         layout.addWidget(settings)
 
         footer = QHBoxLayout()
@@ -560,6 +566,7 @@ class TrainingSetup(QWidget):
         self.checkpointing.toggled.connect(self._read_form)
         self.advanced.changed.connect(self._read_form)
         self.advanced_toggle.toggled.connect(self._show_advanced)
+        self.tokens_button.clicked.connect(self.tokens_requested)
         self.target.currentIndexChanged.connect(self._on_target)
         self.server_check.clicked.connect(self._check_server)
         self.server_setup.clicked.connect(self._setup_server)
@@ -970,7 +977,9 @@ class TrainingSetup(QWidget):
                 )
         else:
             self.length_note.hide()
+            self.tokens_button.hide()
             return
+        self.tokens_button.show()
         self.length_note.setText(message)
         name = "WarningText" if warn else "Secondary"
         if self.length_note.objectName() != name:
