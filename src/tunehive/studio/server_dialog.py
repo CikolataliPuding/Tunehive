@@ -34,6 +34,25 @@ from tunehive.studio.tasks import run_in_background
 from tunehive.studio.widgets import label
 
 
+def split_address(typed: str) -> tuple[str, str, int | None]:
+    """``user@host:port`` as typed for ssh: (user, host, port), parts optional.
+
+    A bare IPv6 address keeps its colons; a port needs the ``[addr]:port`` form there."""
+    typed = typed.strip()
+    user, _, host = typed.rpartition("@")
+    port: int | None = None
+    if host.startswith("["):
+        inside, _, rest = host[1:].partition("]")
+        host = inside
+        if rest.startswith(":") and rest[1:].isdigit():
+            port = int(rest[1:])
+    elif host.count(":") == 1:
+        name, _, number = host.partition(":")
+        if number.isdigit():
+            host, port = name, int(number)
+    return user.strip(), host.strip(), port if port is not None and 0 < port < 65536 else None
+
+
 class ServerDialog(QDialog):
     """After ``exec()`` returns Accepted, ``host`` is the server's name in the SSH config."""
 
@@ -102,18 +121,26 @@ class ServerDialog(QDialog):
 
     def _suggest_name(self, address: str) -> None:
         if not self.name.isModified():
-            self.name.setText("server-" + address.strip().replace(":", "-") if address else "")
+            host = split_address(address)[1]
+            self.name.setText("server-" + host.replace(":", "-") if host else "")
 
     def start(self) -> None:
+        user, host, port = split_address(self.address.text())
+        if user:  # "egemen@192.168.1.200" typed as the address, as in ssh
+            self.user.setText(user)
+        if port is not None:
+            self.port.setValue(port)
+        self.address.setText(host)
         try:
             server = ServerAddress(
                 name=self.name.text(),
-                address=self.address.text(),
+                address=host,
                 user=self.user.text(),
                 port=self.port.value(),
             )
-        except ValidationError:
-            self._show(text.error_message("ssh.invalid_server"), error=True)
+        except ValidationError as exc:
+            fields = {str(error["loc"][0]) for error in exc.errors() if error["loc"]}
+            self._show(self._invalid(fields), error=True)
             return
         self.server = server
         self._busy(self.tr("Preparing the key…"))
@@ -163,6 +190,22 @@ class ServerDialog(QDialog):
         name = self.server.name
         self._busy(self.tr("Checking…"))
         run_in_background(lambda: check_login(name), lambda _none: self._connected(), self._failed)
+
+    def _invalid(self, fields: set[str]) -> str:
+        """Which box to fix, in plain words."""
+        if "address" in fields:
+            return self.tr("Enter the server's address, for example 192.168.1.200 or lab-pc.local.")
+        if "user" in fields:
+            return self.tr(
+                "Enter your user name on the server (the name you log in with there), "
+                "for example egemen. Letters, digits, dots, dashes and underscores only."
+            )
+        if "name" in fields:
+            return self.tr(
+                "The name in Studio can use letters, digits, dots, dashes and underscores, "
+                "without spaces, for example lab-laptop."
+            )
+        return text.error_message("ssh.invalid_server")
 
     def _connected(self) -> None:
         assert self.server is not None

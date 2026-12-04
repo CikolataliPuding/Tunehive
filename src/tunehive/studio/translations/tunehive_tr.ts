@@ -198,17 +198,17 @@
 <context>
     <name>CommandPalette</name>
     <message>
-        <location filename="../palette.py" line="58"/>
+        <location filename="../palette.py" line="68"/>
         <source>Commands</source>
         <translation>Komutlar</translation>
     </message>
     <message>
-        <location filename="../palette.py" line="66"/>
+        <location filename="../palette.py" line="76"/>
         <source>Type a command, e.g. new run, try, compare…</source>
         <translation>Bir komut yazın: yeni eğitim, dene, karşılaştır…</translation>
     </message>
     <message>
-        <location filename="../palette.py" line="72"/>
+        <location filename="../palette.py" line="82"/>
         <source>Enter runs the command · Esc closes · Ctrl+K opens this</source>
         <translation>Enter komutu çalıştırır · Esc kapatır · Ctrl+K bunu açar</translation>
     </message>
@@ -2738,69 +2738,84 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
 <context>
     <name>ServerDialog</name>
     <message>
-        <location filename="../server_dialog.py" line="44"/>
+        <location filename="../server_dialog.py" line="63"/>
         <source>Connect a server</source>
         <translation>Sunucu bağla</translation>
     </message>
     <message>
-        <location filename="../server_dialog.py" line="51"/>
+        <location filename="../server_dialog.py" line="70"/>
         <source>Train on your own computer or server over SSH, for example a GPU machine or an old laptop with Linux. Studio makes its own key and adds the server to your SSH settings. A window opens where you type the server&apos;s password once: Tunehive never sees it.</source>
         <translation>SSH ile kendi bilgisayarınızda veya sunucunuzda eğitin; örneğin GPU&apos;lu bir makinede ya da Linux kurulu eski bir dizüstünde. Studio kendi anahtarını oluşturur ve sunucuyu SSH ayarlarınıza ekler. Açılan pencerede sunucunun şifresini bir kez yazarsınız: Tunehive şifreyi hiç görmez.</translation>
     </message>
     <message>
-        <location filename="../server_dialog.py" line="65"/>
+        <location filename="../server_dialog.py" line="84"/>
         <source>User name on the server</source>
         <translation>Sunucudaki kullanıcı adı</translation>
     </message>
     <message>
-        <location filename="../server_dialog.py" line="72"/>
+        <location filename="../server_dialog.py" line="91"/>
         <source>Address</source>
         <translation>Adres</translation>
     </message>
     <message>
-        <location filename="../server_dialog.py" line="73"/>
+        <location filename="../server_dialog.py" line="92"/>
         <source>User</source>
         <translation>Kullanıcı</translation>
     </message>
     <message>
-        <location filename="../server_dialog.py" line="74"/>
+        <location filename="../server_dialog.py" line="93"/>
         <source>Port</source>
         <translation>Port</translation>
     </message>
     <message>
-        <location filename="../server_dialog.py" line="75"/>
+        <location filename="../server_dialog.py" line="94"/>
         <source>Name in Studio</source>
         <translation>Studio&apos;daki adı</translation>
     </message>
     <message>
-        <location filename="../server_dialog.py" line="87"/>
+        <location filename="../server_dialog.py" line="106"/>
         <source>Cancel</source>
         <translation>İptal</translation>
     </message>
     <message>
-        <location filename="../server_dialog.py" line="88"/>
+        <location filename="../server_dialog.py" line="107"/>
         <source>Check again</source>
         <translation>Tekrar kontrol et</translation>
     </message>
     <message>
-        <location filename="../server_dialog.py" line="90"/>
+        <location filename="../server_dialog.py" line="109"/>
         <source>Connect</source>
         <translation>Bağlan</translation>
     </message>
     <message>
-        <location filename="../server_dialog.py" line="119"/>
+        <location filename="../server_dialog.py" line="146"/>
         <source>Preparing the key…</source>
         <translation>Anahtar hazırlanıyor…</translation>
     </message>
     <message>
-        <location filename="../server_dialog.py" line="144"/>
+        <location filename="../server_dialog.py" line="171"/>
         <source>Type the password of %1 on %2 in the window that opened. When it says the key is installed, the window closes and Studio checks the connection.</source>
         <translation>Açılan pencerede %2 üzerindeki %1 kullanıcısının şifresini yazın. Anahtar kurulduğunda pencere kapanır ve Studio bağlantıyı kontrol eder.</translation>
     </message>
     <message>
-        <location filename="../server_dialog.py" line="164"/>
+        <location filename="../server_dialog.py" line="191"/>
         <source>Checking…</source>
         <translation>Kontrol ediliyor…</translation>
+    </message>
+    <message>
+        <location filename="../server_dialog.py" line="197"/>
+        <source>Enter the server&apos;s address, for example 192.168.1.200 or lab-pc.local.</source>
+        <translation>Sunucunun adresini yazın, örneğin 192.168.1.200 ya da lab-pc.local.</translation>
+    </message>
+    <message>
+        <location filename="../server_dialog.py" line="200"/>
+        <source>Enter your user name on the server (the name you log in with there), for example egemen. Letters, digits, dots, dashes and underscores only.</source>
+        <translation>Sunucudaki kullanıcı adınızı yazın (orada giriş yaptığınız ad), örneğin egemen. Yalnızca harf, rakam, nokta, tire ve alt çizgi.</translation>
+    </message>
+    <message>
+        <location filename="../server_dialog.py" line="205"/>
+        <source>The name in Studio can use letters, digits, dots, dashes and underscores, without spaces, for example lab-laptop.</source>
+        <translation>Studio&apos;daki ad harf, rakam, nokta, tire ve alt çizgi içerebilir, boşluk içeremez; örneğin lab-laptop.</translation>
     </message>
 </context>
 <context>

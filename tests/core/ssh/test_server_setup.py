@@ -1,6 +1,7 @@
 """Adding a server: key, SSH config entry and the key-install command (no real server)."""
 
 import shutil
+import sys
 from pathlib import Path
 
 import pytest
@@ -134,3 +135,18 @@ def test_check_login_reports_why(monkeypatch: pytest.MonkeyPatch) -> None:
     with pytest.raises(TunehiveError) as raised:
         check_login("-oProxyCommand=calc", Runner(0))
     assert raised.value.key == "ssh.invalid_host"
+
+
+def test_the_password_window_stays_open_when_ssh_fails(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from tunehive.core.ssh import console
+    from tunehive.core.ssh.setup import console_command
+
+    wrapped = console_command(["ssh", "--", "lab", "true"])
+    assert wrapped[1:] == ["-m", "tunehive.core.ssh.console", "ssh", "--", "lab", "true"]
+    assert not wrapped[0].lower().endswith("pythonw.exe")
+    assert console.main([sys.executable, "-c", "raise SystemExit(0)"]) == 0
+    assert capsys.readouterr().out == ""
+    assert console.main([sys.executable, "-c", "raise SystemExit(255)"]) == 255
+    assert "did not work (ssh exit code 255)" in capsys.readouterr().out
