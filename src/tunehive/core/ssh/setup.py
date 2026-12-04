@@ -137,7 +137,7 @@ def open_terminal(command: list[str]) -> subprocess.Popen[bytes]:
     """
     if sys.platform == "win32":
         new_console: int = getattr(subprocess, "CREATE_NEW_CONSOLE", 0)
-        return subprocess.Popen(command, creationflags=new_console)
+        return subprocess.Popen(console_command(command), creationflags=new_console)
     shell = " ".join(_sh_quote(part) for part in command)
     script = f"{shell}; printf '\\nPress Enter to close.'; read _"
     if sys.platform == "darwin":
@@ -155,6 +155,16 @@ def open_terminal(command: list[str]) -> subprocess.Popen[bytes]:
         if found:
             return subprocess.Popen([found, *args])
     raise TunehiveError("ssh.no_terminal")
+
+
+def console_command(command: list[str]) -> list[str]:
+    """``command`` wrapped so its window stays open when it fails (Windows consoles
+    close at once). Studio runs under ``pythonw.exe``, which has no console: the
+    wrapper runs under the ``python.exe`` next to it."""
+    python = Path(sys.executable)
+    if python.name.lower() == "pythonw.exe" and python.with_name("python.exe").is_file():
+        python = python.with_name("python.exe")
+    return [str(python), "-m", "tunehive.core.ssh.console", *command]
 
 
 def _sh_quote(part: str) -> str:

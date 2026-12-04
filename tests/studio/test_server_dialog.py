@@ -69,7 +69,7 @@ def test_bad_details_are_explained(qtbot: QtBot, monkeypatch: pytest.MonkeyPatch
     qtbot.addWidget(dialog)
     fill(dialog, user="egemen; rm -rf ~")
     dialog.start()
-    assert "Check the server's details" in dialog.status.text()
+    assert "user name on the server" in dialog.status.text()
     assert steps.hosts == []
 
 
@@ -121,3 +121,40 @@ def test_a_failed_login_can_be_checked_again(qtbot: QtBot, monkeypatch: pytest.M
     steps.key_installed = True
     with qtbot.waitSignal(dialog.accepted, timeout=10_000):
         dialog.check()
+
+
+def test_user_at_address_as_typed_for_ssh(qtbot: QtBot, monkeypatch: pytest.MonkeyPatch) -> None:
+    assert server_dialog.split_address(" egemen@192.168.1.200:2222 ") == (
+        "egemen",
+        "192.168.1.200",
+        2222,
+    )
+    assert server_dialog.split_address("lab-pc.local") == ("", "lab-pc.local", None)
+    assert server_dialog.split_address("fe80::1") == ("", "fe80::1", None)
+    assert server_dialog.split_address("u@[fe80::1]:22") == ("u", "fe80::1", 22)
+    steps = FakeSteps(monkeypatch, key_installed=True)
+    dialog = ServerDialog()
+    qtbot.addWidget(dialog)
+    dialog.address.setText("egemen@192.168.1.200")
+    assert dialog.name.text() == "server-192.168.1.200"
+    dialog.start()
+    qtbot.waitUntil(lambda: dialog.host is not None, timeout=5000)
+    assert dialog.user.text() == "egemen"
+    assert dialog.address.text() == "192.168.1.200"
+    assert steps.hosts == ["server-192.168.1.200"]
+
+
+def test_the_box_to_fix_is_named(qtbot: QtBot, monkeypatch: pytest.MonkeyPatch) -> None:
+    FakeSteps(monkeypatch, key_installed=True)
+    dialog = ServerDialog()
+    qtbot.addWidget(dialog)
+    fill(dialog, user="")
+    dialog.start()
+    assert "user name on the server" in dialog.status.text()
+    fill(dialog, address="bad address!")
+    dialog.start()
+    assert "server's address" in dialog.status.text()
+    fill(dialog)
+    dialog.name.setText("lab laptop")
+    dialog.start()
+    assert "without spaces" in dialog.status.text()
