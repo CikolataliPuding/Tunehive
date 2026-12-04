@@ -193,7 +193,15 @@ CORE_MESSAGES = (
     ),
     QT_TRANSLATE_NOOP(
         "StudioText",
-        "uv is not installed on {host}. Install it there first (https://docs.astral.sh/uv/), then set up the server again.",
+        "uv is not installed on {host}. Studio can install it there (from astral.sh, for your user only, no administrator rights) and then Tunehive.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "Installing uv on {host} failed. Check that the server can reach the internet, or install uv there yourself (https://docs.astral.sh/uv/).",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "{host} has neither curl nor wget to download uv. Install one of them there (for example: sudo apt install curl), then try again.",
     ),
     QT_TRANSLATE_NOOP(
         "StudioText",

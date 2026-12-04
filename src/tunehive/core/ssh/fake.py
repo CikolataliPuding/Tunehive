@@ -12,7 +12,12 @@ from pathlib import Path
 
 from tunehive.core.ssh.agent import JOBS_DIR, Spawn
 from tunehive.core.ssh.agent import main as agent_main
-from tunehive.core.ssh.client import REMOTE_COMMAND, UV_MISSING
+from tunehive.core.ssh.client import (
+    NO_DOWNLOADER,
+    REMOTE_COMMAND,
+    UV_INSTALLER_URL,
+    UV_MISSING,
+)
 from tunehive.core.ssh.transport import COMMAND_NOT_FOUND, SshResult
 
 
@@ -30,6 +35,8 @@ class FakeSsh:
         """Answer every command with this (for example ssh's exit code 255)."""
         self.installed = True
         self.has_uv = True
+        self.has_downloader = True
+        """curl or wget, to fetch uv's installer."""
         self.wheels: list[str] = []
 
     def run(
@@ -57,6 +64,11 @@ class FakeSsh:
                 stdout.write_bytes(out.getvalue())
                 return SshResult(code, b"", "")
             return SshResult(code, out.getvalue(), "")
+        if UV_INSTALLER_URL in command:
+            if not self.has_downloader:
+                return SshResult(NO_DOWNLOADER, b"", "")
+            self.has_uv = True
+            return SshResult(0, b"uv 0.9.0\n", "")
         if "uv tool install" in command:
             if not self.has_uv:
                 return SshResult(UV_MISSING, b"", "")

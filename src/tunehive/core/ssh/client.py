@@ -76,6 +76,18 @@ INSTALL_SCRIPT = (
     'mkdir -p "$HOME/{dir}" && cat > "$HOME/{dir}/{wheel}" && '
     'uv tool install --force --python 3.12 "$HOME/{dir}/{wheel}"'
 )
+UV_INSTALLER_URL = "https://astral.sh/uv/install.sh"
+"""uv's official installer: it puts ``uv`` in ``~/.local/bin``, without root."""
+NO_DOWNLOADER = 43
+UV_INSTALL_SCRIPT = (
+    'export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"; '
+    "command -v uv >/dev/null 2>&1 && exit 0; "
+    "if command -v curl >/dev/null 2>&1; then curl -LsSf {url} | sh; "
+    "elif command -v wget >/dev/null 2>&1; then wget -qO- {url} | sh; "
+    "else exit {no_downloader}; fi; "
+    'export PATH="$HOME/.local/bin:$PATH"; uv --version'
+)
+UV_INSTALL_TIMEOUT = 600.0
 PROBE_TIMEOUT = 180.0  # the first import of torch on a cold server can be slow
 COMMAND_TIMEOUT = 120.0
 INSTALL_TIMEOUT = 3600.0
@@ -430,17 +442,37 @@ def build_wheel(target: Path) -> Path:
     return wheels[0]
 
 
+def install_uv(server: SshServer) -> None:
+    """Install uv on the server with its official installer, for this user only (no
+    root). Nothing happens if uv is there already. The server downloads the installer
+    from astral.sh, so this runs only when the user asks for it."""
+    script = UV_INSTALL_SCRIPT.format(url=UV_INSTALLER_URL, no_downloader=NO_DOWNLOADER)
+    result = server.runner.run(server.host, script, timeout=UV_INSTALL_TIMEOUT)
+    if result.returncode == SSH_FAILED:
+        raise connection_error(server.host, result.stderr)
+    if result.returncode == NO_DOWNLOADER:
+        raise TunehiveError("ssh.no_downloader", host=server.host)
+    if result.returncode != 0:
+        logger.warning("installing uv on %s failed: %s", server.host, result.stderr.strip()[-4000:])
+        raise TunehiveError("ssh.uv_install_failed", host=server.host)
+
+
 def install_on_server(
     server: SshServer,
     on_status: Callable[[str], None] | None = None,
     wheel: Path | None = None,
+    with_uv: bool = False,
 ) -> ServerCheck:
-    """Install this Tunehive on the server with ``uv tool install`` (needs uv there).
+    """Install this Tunehive on the server with ``uv tool install``.
 
-    ``on_status`` gets "building", "installing" and "checking". The server downloads
-    Tunehive's dependencies (PyTorch and others) from PyPI.
+    uv must be there, or ``with_uv`` installs it first. ``on_status`` gets "uv",
+    "building", "installing" and "checking". The server downloads Tunehive's
+    dependencies (PyTorch and others) from PyPI.
     """
     status = on_status or (lambda _step: None)
+    if with_uv:
+        status("uv")
+        install_uv(server)
     with tempfile.TemporaryDirectory() as scratch:
         if wheel is None:
             status("building")
