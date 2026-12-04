@@ -55,9 +55,11 @@ from tunehive.core.ssh.client import (
     read_ssh_run,
     start_ssh_run,
 )
+from tunehive.core.ssh.facts import tunehive_hosts
 from tunehive.core.ssh.hosts import list_hosts
 from tunehive.core.ssh.models import download_on_server, model_status, send_model
 from tunehive.core.ssh.protocol import ModelStatus
+from tunehive.core.ssh.setup import check_login
 from tunehive.core.sync.client import HubClient
 from tunehive.core.sync.connection import HubConnection, load_connection
 from tunehive.core.sync.registry import submit_version
@@ -88,7 +90,6 @@ from tunehive.studio.data import (
 )
 from tunehive.studio.draft import RunDraft, ssh_host
 from tunehive.studio.editor import DataEditorPage
-from tunehive.studio.environment_dialog import EnvironmentDialog
 from tunehive.studio.evaluation import EvaluationPage
 from tunehive.studio.export import ExportPage
 from tunehive.studio.hub_dialog import HubDialog
@@ -101,6 +102,7 @@ from tunehive.studio.publish import PublishPage
 from tunehive.studio.screens import Screen
 from tunehive.studio.server_dialog import ServerDialog
 from tunehive.studio.sync import SyncClient
+from tunehive.studio.system_info import THIS_COMPUTER, SystemInfoDialog
 from tunehive.studio.tasks import run_in_background, run_with_progress, run_with_updates
 from tunehive.studio.theme import THEME_KEY, ThemeName, apply_theme, current_theme
 from tunehive.studio.tokens_dialog import TokensDialog
@@ -109,6 +111,8 @@ from tunehive.studio.wizard import DatasetStep, ModelStep, TrainingStep
 
 LAST_PROJECT_KEY = "last_project"
 REMOTE_POLL_MS = 3000
+SERVER_CHECK_MS = 120_000
+"""How often Studio checks that it can still log in to its SSH servers."""
 DEVELOPER_MODE_KEY = "training/developer_mode"
 """Developer mode is on until the user turns it off (the first user trains models)."""
 
@@ -361,8 +365,15 @@ class MainWindow(QMainWindow):
         self.remote_timer.start()
         self._show_no_project()
         self._install_shortcuts()
+        self.server_timer = QTimer(self)
+        self.server_timer.setInterval(SERVER_CHECK_MS)
+        self.server_timer.timeout.connect(self.check_servers)
+        self.top_bar.set_servers(tunehive_hosts(), "none")
         if detect_hardware:  # imports torch: slow, so tests can skip it
             run_in_background(load_hardware, self._on_hardware, lambda _: self._on_hardware(None))
+            # Tests skip this too: it would log in to the developer's real servers.
+            self.check_servers()
+            self.server_timer.start()
 
     # --- projects -------------------------------------------------------------------------
 
@@ -1980,9 +1991,9 @@ class MainWindow(QMainWindow):
         developer = self.training_step.setup.developer.isChecked()
         notifications = self.notifier.enabled
         commands += [
-            Command(self.tr("Connect a server…"), self.ask_server, "", tools),
+            Command(self.tr("Connect a server…"), self.add_server, "", tools),
             Command(self.tr("Team server (Hub)…"), self.ask_hub, "", tools),
-            Command(self.tr("Environment and libraries"), self.show_environment, "", tools),
+            Command(self.tr("System info"), self.show_environment, "", tools),
             Command(
                 self.tr("Switch light / dark theme"), self.toggle_theme, SHORTCUTS["theme"], tools
             ),
@@ -2036,8 +2047,57 @@ class MainWindow(QMainWindow):
         if dialog.exec() and dialog.changed:
             self.sync.set_connection(dialog.connection)
 
-    def show_environment(self) -> None:
-        EnvironmentDialog(self).exec()
+    def show_environment(self, tab: str = THIS_COMPUTER) -> None:
+        """The System info window: this computer, each SSH server, the team server."""
+        dialog = SystemInfoDialog(tunehive_hosts(), self)
+        connection = self.sync.connection
+        dialog.hub.show_hub(
+            connection.url if connection is not None else None,
+            self.sync.state,
+            text.error_message(self.sync.error_key) if self.sync.error_key else "",
+            self.sync.user_id,
+            self.sync.role,
+            self.team_members,
+        )
+        dialog.hub.show_workers([])
+        if connection is not None:
+
+            def load() -> list[WorkerInfo]:
+                with HubClient(connection) as client:
+                    return client.workers()
+
+            def show(workers: list[WorkerInfo]) -> None:
+                if isValid(dialog):
+                    dialog.hub.show_workers(workers)
+
+            run_in_background(load, show, lambda _exc: None)
+        dialog.add_server_requested.connect(self.add_server)
+        dialog.hub_settings_requested.connect(self.ask_hub)
+        dialog.show_tab(tab)
+        dialog.exec()
+
+    def check_servers(self) -> None:
+        """Can Studio log in to its SSH servers now? Shown next to the server button."""
+        hosts = tunehive_hosts()
+        if not hosts:
+            self.top_bar.set_servers([], "none")
+            return
+        if self.top_bar.server.property("state") not in ("connected", "error"):
+            self.top_bar.set_servers(hosts, "checking")
+
+        def check() -> bool:
+            for host in hosts:
+                try:
+                    check_login(host)
+                except TunehiveError:
+                    return False
+            return True
+
+        def show(ok: bool) -> None:
+            if isValid(self.top_bar):
+                self.top_bar.set_servers(hosts, "connected" if ok else "error")
+
+        run_in_background(check, show, lambda _exc: show(False))
 
     def show_tokens(self) -> None:
         """The chosen dataset's tokens, with the chosen model's tokenizer."""
@@ -2054,10 +2114,19 @@ class MainWindow(QMainWindow):
         ).exec()
 
     def ask_server(self) -> None:
+        """The server button: its details once a server is connected, else add one."""
+        hosts = tunehive_hosts()
+        if hosts:
+            self.show_environment(hosts[0])
+        else:
+            self.add_server()
+
+    def add_server(self) -> None:
         """Add a server reached over SSH; it then shows under "Train on"."""
         dialog = ServerDialog(self)
         if dialog.exec() and dialog.host is not None:
             self.refresh_ssh_hosts()
+            self.top_bar.set_servers(tunehive_hosts(), "connected")
             self.statusBar().showMessage(
                 self.tr('Connected to %1. Choose it under "Train on" in a new run.').replace(
                     "%1", dialog.host
