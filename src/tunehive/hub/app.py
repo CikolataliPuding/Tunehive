@@ -14,6 +14,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Annotated, Any
 
+import anyio
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi import Path as Path_
 from fastapi.exceptions import RequestValidationError
@@ -110,7 +111,8 @@ UPLOAD_PATHS = (
 )
 """Routes that take file uploads (raw ``PUT`` bodies); they get the larger upload limit."""
 _SHA256 = r"^[0-9a-f]{64}$"
-_ID = r"^[A-Za-z0-9_][A-Za-z0-9._:-]{0,127}$"
+_ID = r"^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$"
+"""IDs in URL paths that become file names: no colon, which Windows reads as a drive."""
 CHAT_DIR = Path(__file__).parent / "chat"
 LOGO_FILE = Path(__file__).parent.parent / "assets" / "logo.svg"
 CHAT_HEADERS = {
@@ -350,7 +352,7 @@ def create_app(
 
     @app.post(f"{API_PREFIX}/events")
     def post_events(batch: EventBatch, user: CurrentUser) -> BatchResult:
-        result = store.append(list(batch.events), user.user_id, now())
+        result = store.append_from_client(list(batch.events), user.user_id, now())
         log.info(
             "events from %s: %d accepted, %d duplicates",
             user.user_id,
@@ -621,7 +623,8 @@ def create_app(
         incoming = store_.incoming_path()
         try:
             size = await receive_upload(request, store_, incoming, sha)
-            package = check_package(incoming)
+            # Hashing a large package takes seconds: off the event loop.
+            package = await anyio.to_thread.run_sync(check_package, incoming)
             manifest = package.manifest
             if (manifest.assistant_id, manifest.version_id) != (assistant_id, version_id):
                 raise HubError(422, "registry.invalid_package")
