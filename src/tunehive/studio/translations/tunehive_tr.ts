@@ -1238,230 +1238,230 @@
 <context>
     <name>MainWindow</name>
     <message>
-        <location filename="../main_window.py" line="324"/>
+        <location filename="../main_window.py" line="326"/>
         <source>That project name can&apos;t be used.</source>
         <translation>Bu proje adı kullanılamaz.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="371"/>
+        <location filename="../main_window.py" line="373"/>
         <source>Create your first assistant</source>
         <translation>İlk asistanınızı oluşturun</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="373"/>
+        <location filename="../main_window.py" line="375"/>
         <source>An assistant groups the runs and versions for one job.</source>
         <translation>Bir asistan, tek bir iş için yapılan çalışmaları ve sürümleri bir arada tutar.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="484"/>
+        <location filename="../main_window.py" line="486"/>
         <source>Create an assistant first.</source>
         <translation>Önce bir asistan oluşturun.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="525"/>
+        <location filename="../main_window.py" line="527"/>
         <source>estimated</source>
         <translation>tahmini</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="541"/>
+        <location filename="../main_window.py" line="543"/>
         <source>Opening the dataset…</source>
         <translation>Veri seti açılıyor…</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="556"/>
+        <location filename="../main_window.py" line="558"/>
         <source>Leave without saving?</source>
         <translation>Kaydetmeden çıkılsın mı?</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="557"/>
+        <location filename="../main_window.py" line="559"/>
         <source>Your changes to the dataset are not saved. The original file is unchanged.</source>
         <translation>Veri setindeki değişiklikleriniz kaydedilmedi. Orijinal dosya değişmedi.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="572"/>
+        <location filename="../main_window.py" line="574"/>
         <source>Saved %1 rows to %2. Training will use the fixed file.</source>
         <translation>%1 satır %2 dosyasına kaydedildi. Eğitim düzeltilmiş dosyayı kullanacak.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="601"/>
+        <location filename="../main_window.py" line="603"/>
         <source>Rated 👎 in Chat by %1 (%2).</source>
         <translation>Chat&apos;te %1 tarafından 👎 verildi (%2).</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="606"/>
+        <location filename="../main_window.py" line="608"/>
         <source>Comment: %1</source>
         <translation>Yorum: %1</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="613"/>
+        <location filename="../main_window.py" line="615"/>
         <source>%1 answers rated 👎 were added as rows to fix.</source>
         <translation>👎 alan %1 cevap düzeltilecek satır olarak eklendi.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="617"/>
+        <location filename="../main_window.py" line="619"/>
         <source>No new answers rated 👎 for this assistant.</source>
         <translation>Bu asistan için 👎 alan yeni bir cevap yok.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="652"/>
+        <location filename="../main_window.py" line="654"/>
         <source>Reading the documents…</source>
         <translation>Belgeler okunuyor…</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="689"/>
+        <location filename="../main_window.py" line="691"/>
         <source>Remove %1?</source>
         <translation>%1 kaldırılsın mı?</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="691"/>
+        <location filename="../main_window.py" line="693"/>
         <source>The assistant will no longer answer from this document. Versions made before keep their own copy of the index.</source>
         <translation>Asistan artık bu belgeden cevap vermeyecek. Daha önce oluşturulan versiyonlar dizinin kendi kopyalarını korur.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="707"/>
+        <location filename="../main_window.py" line="709"/>
         <source>Loading the embedding model (downloaded once, about 470 MB)…</source>
         <translation>Gömme modeli yükleniyor (bir kez indirilir, yaklaşık 470 MB)…</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="709"/>
+        <location filename="../main_window.py" line="711"/>
         <source>I couldn&apos;t find the answer to this in the documents.</source>
         <translation>Bu sorunun cevabını belgelerde bulamadım.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="740"/>
+        <location filename="../main_window.py" line="742"/>
         <source>Indexed %1 documents, %2 passages.</source>
         <translation>%1 belge, %2 bölüm dizinlendi.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="790"/>
+        <location filename="../main_window.py" line="792"/>
         <source>Searching…</source>
         <translation>Aranıyor…</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="835"/>
+        <location filename="../main_window.py" line="837"/>
         <source>Publish %1?</source>
         <translation>%1 yayınlansın mı?</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="837"/>
+        <location filename="../main_window.py" line="839"/>
         <source>The team will use %1 from now on. The version published now is retired and can be published again later.</source>
         <translation>Takım bundan sonra %1 kullanacak. Şu an yayında olan versiyon emekliye ayrılır ve daha sonra yeniden yayınlanabilir.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="860"/>
+        <location filename="../main_window.py" line="862"/>
         <source>%1 was sent to the team server.</source>
         <translation>%1 takım sunucusuna gönderildi.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="861"/>
+        <location filename="../main_window.py" line="863"/>
         <source>%1 is approved.</source>
         <translation>%1 onaylandı.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="862"/>
+        <location filename="../main_window.py" line="864"/>
         <source>%1 is rejected.</source>
         <translation>%1 reddedildi.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="863"/>
+        <location filename="../main_window.py" line="865"/>
         <source>%1 is published.</source>
         <translation>%1 yayınlandı.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="864"/>
+        <location filename="../main_window.py" line="866"/>
         <source>%1 is published again.</source>
         <translation>%1 yeniden yayınlandı.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="900"/>
+        <location filename="../main_window.py" line="902"/>
         <source>Sending the run to the training server…</source>
         <translation>Run eğitim sunucusuna gönderiliyor…</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="909"/>
+        <location filename="../main_window.py" line="911"/>
         <source>The run is queued on the training server.</source>
         <translation>Run eğitim sunucusunda sıraya alındı.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1016"/>
+        <location filename="../main_window.py" line="1018"/>
         <source>Run %1 finished on the training server; its result is here.</source>
         <translation>%1 run&apos;ı eğitim sunucusunda bitti; sonucu bu bilgisayarda.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1032"/>
+        <location filename="../main_window.py" line="1034"/>
         <source>a server</source>
         <translation>bir sunucu</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1034"/>
+        <location filename="../main_window.py" line="1036"/>
         <source>Queued on the training server; it starts when a server is free.</source>
         <translation>Eğitim sunucusunda sırada; bir sunucu boşalınca başlayacak.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1036"/>
-        <location filename="../main_window.py" line="1209"/>
+        <location filename="../main_window.py" line="1038"/>
+        <location filename="../main_window.py" line="1211"/>
         <source>Finished on %1. Downloading the result…</source>
         <translation>%1 üzerinde bitti. Sonuç indiriliyor…</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1038"/>
-        <location filename="../main_window.py" line="1211"/>
+        <location filename="../main_window.py" line="1040"/>
+        <location filename="../main_window.py" line="1213"/>
         <source>Cancelling on %1…</source>
         <translation>%1 üzerinde iptal ediliyor…</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1039"/>
+        <location filename="../main_window.py" line="1041"/>
         <source>Training on %1. Studio can be closed; the run continues.</source>
         <translation>%1 üzerinde eğitiliyor. Studio kapatılabilir; run devam eder.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1098"/>
+        <location filename="../main_window.py" line="1100"/>
         <source>Sending the run to %1…</source>
         <translation>Çalıştırma %1 sunucusuna gönderiliyor…</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1106"/>
+        <location filename="../main_window.py" line="1108"/>
         <source>The run is training on %1.</source>
         <translation>Çalıştırma %1 üzerinde eğitiliyor.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1186"/>
+        <location filename="../main_window.py" line="1188"/>
         <source>Run %1 finished on %2; its result is here.</source>
         <translation>%1 çalıştırması %2 üzerinde bitti; sonucu burada.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1206"/>
+        <location filename="../main_window.py" line="1208"/>
         <source>Can&apos;t reach %1 right now; trying again. The run continues on the server.</source>
         <translation>%1 şu anda erişilemiyor; yeniden deneniyor. Çalıştırma sunucuda sürüyor.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1212"/>
+        <location filename="../main_window.py" line="1214"/>
         <source>Training on %1 over SSH. Studio can be closed; the run continues.</source>
         <translation>SSH ile %1 üzerinde eğitiliyor. Studio kapatılabilir; çalıştırma sürer.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1261"/>
-        <location filename="../main_window.py" line="1296"/>
+        <location filename="../main_window.py" line="1263"/>
+        <location filename="../main_window.py" line="1298"/>
         <source>peak during training</source>
         <translation>eğitim sırasındaki en yüksek</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1381"/>
+        <location filename="../main_window.py" line="1383"/>
         <source>Evaluation failed: %1</source>
         <translation>Değerlendirme başarısız: %1</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1384"/>
+        <location filename="../main_window.py" line="1386"/>
         <source>Evaluation was cancelled.</source>
         <translation>Değerlendirme iptal edildi.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1386"/>
+        <location filename="../main_window.py" line="1388"/>
         <source>Evaluation finished.</source>
         <translation>Değerlendirme bitti.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1404"/>
+        <location filename="../main_window.py" line="1406"/>
         <source>Create %1 without training? The base model %2 will answer only from the assistant&apos;s documents. A version can&apos;t be changed or deleted later.
 
 Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
@@ -1470,7 +1470,7 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
 %3 ile karşılaştırma: %4 iyileşen, %5 gerileyen, %6 değişmeyen.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1411"/>
+        <location filename="../main_window.py" line="1413"/>
         <source>Create %1 from run %2? A version can&apos;t be changed or deleted later.
 
 Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
@@ -1479,87 +1479,92 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
 %3 ile karşılaştırma: %4 iyileşen, %5 gerileyen, %6 değişmeyen.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1424"/>
+        <location filename="../main_window.py" line="1426"/>
         <source>Create version</source>
         <translation>Versiyon oluştur</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1439"/>
+        <location filename="../main_window.py" line="1441"/>
         <source>Version %1 created.</source>
         <translation>%1 versiyonu oluşturuldu.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1492"/>
+        <location filename="../main_window.py" line="1494"/>
         <source>Export failed: %1</source>
         <translation>Dışa aktarma başarısız: %1</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1495"/>
+        <location filename="../main_window.py" line="1497"/>
         <source>Export was cancelled.</source>
         <translation>Dışa aktarma iptal edildi.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1497"/>
+        <location filename="../main_window.py" line="1499"/>
         <source>Export finished.</source>
         <translation>Dışa aktarma bitti.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1516"/>
+        <location filename="../main_window.py" line="1518"/>
         <source>A training run is in progress. Wait for it to finish first.</source>
         <translation>Bir eğitim sürüyor. Önce bitmesini bekleyin.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1518"/>
+        <location filename="../main_window.py" line="1520"/>
         <source>An evaluation is running. Wait for it to finish first.</source>
         <translation>Bir değerlendirme sürüyor. Önce bitmesini bekleyin.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1520"/>
+        <location filename="../main_window.py" line="1522"/>
         <source>An export is running. Wait for it to finish first.</source>
         <translation>Bir dışa aktarma sürüyor. Önce bitmesini bekleyin.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1533"/>
+        <location filename="../main_window.py" line="1535"/>
         <source>The light theme is used from the next start of Studio.</source>
         <translation>Açık tema, Studio bir sonraki açılışında kullanılacak.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1535"/>
+        <location filename="../main_window.py" line="1537"/>
         <source>The dark theme is used from the next start of Studio.</source>
         <translation>Koyu tema, Studio bir sonraki açılışında kullanılacak.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1591"/>
+        <location filename="../main_window.py" line="1554"/>
+        <source>Connected to %1. Choose it under &quot;Train on&quot; in a new run.</source>
+        <translation>%1 bağlandı. Yeni bir eğitimde &quot;Eğitim yeri&quot; altından seçin.</translation>
+    </message>
+    <message>
+        <location filename="../main_window.py" line="1605"/>
         <source>That name can&apos;t be used. Avoid slashes and leading dots.</source>
         <translation>Bu ad kullanılamaz. Eğik çizgi ve baştaki noktadan kaçının.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1601"/>
+        <location filename="../main_window.py" line="1615"/>
         <source>Training is running</source>
         <translation>Eğitim devam ediyor</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1603"/>
+        <location filename="../main_window.py" line="1617"/>
         <source>Training stops when Studio closes. Cancel the run and quit? The run is kept as cancelled.</source>
         <translation>Studio kapanınca eğitim durur. Çalışma iptal edilip çıkılsın mı? Çalışma, iptal edildi olarak saklanır.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1607"/>
+        <location filename="../main_window.py" line="1621"/>
         <source>Evaluation is running</source>
         <translation>Değerlendirme sürüyor</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1608"/>
+        <location filename="../main_window.py" line="1622"/>
         <source>Evaluation stops when Studio closes. Cancel it and quit?</source>
         <translation>Studio kapanınca değerlendirme durur. İptal edip çıkılsın mı?</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1610"/>
+        <location filename="../main_window.py" line="1624"/>
         <source>Export is running</source>
         <translation>Dışa aktarma sürüyor</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1612"/>
+        <location filename="../main_window.py" line="1626"/>
         <source>The export stops when Studio closes and its folder is removed. Cancel it and quit?</source>
         <translation>Studio kapanınca dışa aktarma durur ve klasörü silinir. İptal edip çıkılsın mı?</translation>
     </message>
@@ -2065,69 +2070,137 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
     </message>
 </context>
 <context>
+    <name>ServerDialog</name>
+    <message>
+        <location filename="../server_dialog.py" line="44"/>
+        <source>Connect a server</source>
+        <translation>Sunucu bağla</translation>
+    </message>
+    <message>
+        <location filename="../server_dialog.py" line="51"/>
+        <source>Train on your own computer or server over SSH, for example a GPU machine or an old laptop with Linux. Studio makes its own key and adds the server to your SSH settings. A window opens where you type the server&apos;s password once: Tunehive never sees it.</source>
+        <translation>SSH ile kendi bilgisayarınızda veya sunucunuzda eğitin; örneğin GPU&apos;lu bir makinede ya da Linux kurulu eski bir dizüstünde. Studio kendi anahtarını oluşturur ve sunucuyu SSH ayarlarınıza ekler. Açılan pencerede sunucunun şifresini bir kez yazarsınız: Tunehive şifreyi hiç görmez.</translation>
+    </message>
+    <message>
+        <location filename="../server_dialog.py" line="65"/>
+        <source>User name on the server</source>
+        <translation>Sunucudaki kullanıcı adı</translation>
+    </message>
+    <message>
+        <location filename="../server_dialog.py" line="72"/>
+        <source>Address</source>
+        <translation>Adres</translation>
+    </message>
+    <message>
+        <location filename="../server_dialog.py" line="73"/>
+        <source>User</source>
+        <translation>Kullanıcı</translation>
+    </message>
+    <message>
+        <location filename="../server_dialog.py" line="74"/>
+        <source>Port</source>
+        <translation>Port</translation>
+    </message>
+    <message>
+        <location filename="../server_dialog.py" line="75"/>
+        <source>Name in Studio</source>
+        <translation>Studio&apos;daki adı</translation>
+    </message>
+    <message>
+        <location filename="../server_dialog.py" line="87"/>
+        <source>Cancel</source>
+        <translation>İptal</translation>
+    </message>
+    <message>
+        <location filename="../server_dialog.py" line="88"/>
+        <source>Check again</source>
+        <translation>Tekrar kontrol et</translation>
+    </message>
+    <message>
+        <location filename="../server_dialog.py" line="90"/>
+        <source>Connect</source>
+        <translation>Bağlan</translation>
+    </message>
+    <message>
+        <location filename="../server_dialog.py" line="119"/>
+        <source>Preparing the key…</source>
+        <translation>Anahtar hazırlanıyor…</translation>
+    </message>
+    <message>
+        <location filename="../server_dialog.py" line="144"/>
+        <source>Type the password of %1 on %2 in the window that opened. When it says the key is installed, the window closes and Studio checks the connection.</source>
+        <translation>Açılan pencerede %2 üzerindeki %1 kullanıcısının şifresini yazın. Anahtar kurulduğunda pencere kapanır ve Studio bağlantıyı kontrol eder.</translation>
+    </message>
+    <message>
+        <location filename="../server_dialog.py" line="164"/>
+        <source>Checking…</source>
+        <translation>Kontrol ediliyor…</translation>
+    </message>
+</context>
+<context>
     <name>Sidebar</name>
     <message>
-        <location filename="../chrome.py" line="180"/>
+        <location filename="../chrome.py" line="187"/>
         <source>WORKFLOW</source>
         <translation>İŞ AKIŞI</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="182"/>
+        <location filename="../chrome.py" line="189"/>
         <source>Overview</source>
         <translation>Genel bakış</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="183"/>
+        <location filename="../chrome.py" line="190"/>
         <source>1  Dataset</source>
         <translation>1  Veri seti</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="184"/>
+        <location filename="../chrome.py" line="191"/>
         <source>2  Documents</source>
         <translation>2  Belgeler</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="185"/>
+        <location filename="../chrome.py" line="192"/>
         <source>3  Model</source>
         <translation>3  Model</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="186"/>
+        <location filename="../chrome.py" line="193"/>
         <source>4  Training</source>
         <translation>4  Eğitim</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="187"/>
+        <location filename="../chrome.py" line="194"/>
         <source>5  Evaluation</source>
         <translation>5  Değerlendirme</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="188"/>
+        <location filename="../chrome.py" line="195"/>
         <source>6  Export</source>
         <translation>6  Dışa aktar</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="189"/>
+        <location filename="../chrome.py" line="196"/>
         <source>7  Publish</source>
         <translation>7  Yayınla</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="205"/>
+        <location filename="../chrome.py" line="212"/>
         <source>RECENT RUNS</source>
         <translation>SON ÇALIŞMALAR</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="225"/>
+        <location filename="../chrome.py" line="232"/>
         <source>No runs yet</source>
         <translation>Henüz çalışma yok</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="230"/>
+        <location filename="../chrome.py" line="237"/>
         <source>loss %1</source>
         <translation>kayıp %1</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="234"/>
+        <location filename="../chrome.py" line="241"/>
         <source>Open run %1</source>
         <translation>%1 run&apos;ını aç</translation>
     </message>
@@ -2701,331 +2774,351 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
     </message>
     <message>
         <location filename="../core_messages.py" line="145"/>
+        <source>Tunehive could not make its SSH key. See the log file for details.</source>
+        <translation>Tunehive SSH anahtarını oluşturamadı. Ayrıntılar için günlük dosyasına bakın.</translation>
+    </message>
+    <message>
+        <location filename="../core_messages.py" line="148"/>
+        <source>Your SSH config already has a server named {host}. Pick another name.</source>
+        <translation>SSH ayarlarınızda zaten {host} adında bir sunucu var. Başka bir ad seçin.</translation>
+    </message>
+    <message>
+        <location filename="../core_messages.py" line="151"/>
+        <source>No terminal program was found to type the server&apos;s password in. Add the key by hand with ssh-copy-id.</source>
+        <translation>Sunucunun şifresini yazmak için bir terminal programı bulunamadı. Anahtarı ssh-copy-id ile elle ekleyin.</translation>
+    </message>
+    <message>
+        <location filename="../core_messages.py" line="155"/>
+        <source>Check the server&apos;s details: a name and user made of letters, digits, &apos;.&apos;, &apos;_&apos; or &apos;-&apos;, a host name or IP address, and a port between 1 and 65535.</source>
+        <translation>Sunucu bilgilerini kontrol edin: ad ve kullanıcı harf, rakam, &apos;.&apos;, &apos;_&apos; veya &apos;-&apos; içermeli; adres bir sunucu adı ya da IP adresi olmalı; port 1 ile 65535 arasında olmalı.</translation>
+    </message>
+    <message>
+        <location filename="../core_messages.py" line="159"/>
         <source>Tunehive is not installed on {host}. Set it up from Studio or with &apos;tunehive ssh setup {host}&apos;.</source>
         <translation>{host} üzerinde Tunehive kurulu değil. Studio&apos;dan ya da &apos;tunehive ssh setup {host}&apos; ile kurun.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="149"/>
+        <location filename="../core_messages.py" line="163"/>
         <source>{host} has Tunehive {remote} and this computer has {local}. Update the server from Studio or with &apos;tunehive ssh setup {host}&apos;.</source>
         <translation>{host} üzerinde Tunehive {remote}, bu bilgisayarda {local} var. Sunucuyu Studio&apos;dan ya da &apos;tunehive ssh setup {host}&apos; ile güncelleyin.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="153"/>
+        <location filename="../core_messages.py" line="167"/>
         <source>{host} has no NVIDIA GPU that Tunehive can use, so QLoRA can&apos;t run there. Choose LoRA or another server.</source>
         <translation>{host} üzerinde Tunehive&apos;ın kullanabileceği bir NVIDIA GPU yok, bu yüzden QLoRA orada çalışamaz. LoRA&apos;yı ya da başka bir sunucuyu seçin.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="157"/>
+        <location filename="../core_messages.py" line="171"/>
         <source>uv is not installed on {host}. Install it there first (https://docs.astral.sh/uv/), then set up the server again.</source>
         <translation>{host} üzerinde uv kurulu değil. Önce oraya kurun (https://docs.astral.sh/uv/), sonra sunucuyu yeniden kurun.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="161"/>
+        <location filename="../core_messages.py" line="175"/>
         <source>This Tunehive can&apos;t be copied to a server because it doesn&apos;t run from a source folder with uv. Install the same version on the server yourself.</source>
         <translation>Bu Tunehive, uv ile bir kaynak klasöründen çalışmadığı için sunucuya kopyalanamıyor. Aynı sürümü sunucuya kendiniz kurun.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="165"/>
+        <location filename="../core_messages.py" line="179"/>
         <source>Tunehive could not be packaged for the server. See the log file.</source>
         <translation>Tunehive sunucu için paketlenemedi. Günlük dosyasına bakın.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="168"/>
+        <location filename="../core_messages.py" line="182"/>
         <source>Installing Tunehive on {host} failed. See the log file for details.</source>
         <translation>Tunehive {host} üzerine kurulamadı. Ayrıntılar için günlük dosyasına bakın.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="171"/>
+        <location filename="../core_messages.py" line="185"/>
         <source>Tunehive on {host} reported an error. See the log file for details.</source>
         <translation>{host} üzerindeki Tunehive bir hata bildirdi. Ayrıntılar için günlük dosyasına bakın.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="174"/>
+        <location filename="../core_messages.py" line="188"/>
         <source>This run&apos;s ID can&apos;t be used on a server. Use letters, digits, &apos;-&apos; and &apos;_&apos; only.</source>
         <translation>Bu çalıştırmanın kimliği sunucuda kullanılamaz. Yalnızca harf, rakam, &apos;-&apos; ve &apos;_&apos; kullanın.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="178"/>
+        <location filename="../core_messages.py" line="192"/>
         <source>The server could not read the request.</source>
         <translation>Sunucu isteği okuyamadı.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="179"/>
+        <location filename="../core_messages.py" line="193"/>
         <source>The server already has a run with this ID.</source>
         <translation>Sunucuda bu kimlikle bir çalıştırma zaten var.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="180"/>
+        <location filename="../core_messages.py" line="194"/>
         <source>The server has no files for this run.</source>
         <translation>Sunucuda bu çalıştırmaya ait dosya yok.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="181"/>
+        <location filename="../core_messages.py" line="195"/>
         <source>The run is still training on the server.</source>
         <translation>Çalıştırma sunucuda hâlâ eğitiliyor.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="182"/>
+        <location filename="../core_messages.py" line="196"/>
         <source>The dataset did not arrive on the server. Start the run again.</source>
         <translation>Veri kümesi sunucuya ulaşmadı. Çalıştırmayı yeniden başlatın.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="185"/>
+        <location filename="../core_messages.py" line="199"/>
         <source>The dataset is too large to send to the server (4 GiB at most).</source>
         <translation>Veri kümesi sunucuya göndermek için çok büyük (en fazla 4 GiB).</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="188"/>
+        <location filename="../core_messages.py" line="202"/>
         <source>The run stopped on the server without a result. The server may have restarted.</source>
         <translation>Çalıştırma sunucuda sonuç vermeden durdu. Sunucu yeniden başlamış olabilir.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="192"/>
+        <location filename="../core_messages.py" line="206"/>
         <source>Your role on the team server doesn&apos;t allow this.</source>
         <translation>Takım sunucusundaki rolünüz buna izin vermiyor.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="193"/>
+        <location filename="../core_messages.py" line="207"/>
         <source>The version package is damaged or incomplete.</source>
         <translation>Versiyon paketi bozuk ya da eksik.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="194"/>
+        <location filename="../core_messages.py" line="208"/>
         <source>The team server already has a different version with this ID for this assistant.</source>
         <translation>Takım sunucusunda bu asistan için aynı ID&apos;li farklı bir versiyon zaten var.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="198"/>
+        <location filename="../core_messages.py" line="212"/>
         <source>Another project already submitted an assistant with this ID to the team server.</source>
         <translation>Başka bir proje bu ID&apos;li bir asistanı takım sunucusuna zaten gönderdi.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="202"/>
+        <location filename="../core_messages.py" line="216"/>
         <source>That can&apos;t be done to the version in its current state.</source>
         <translation>Versiyonun şu anki durumunda bu yapılamaz.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="203"/>
+        <location filename="../core_messages.py" line="217"/>
         <source>Someone else must approve a version you submitted.</source>
         <translation>Gönderdiğiniz bir versiyonu başka biri onaylamalı.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="204"/>
+        <location filename="../core_messages.py" line="218"/>
         <source>No version of this assistant is published yet.</source>
         <translation>Bu asistanın henüz yayında bir versiyonu yok.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="205"/>
+        <location filename="../core_messages.py" line="219"/>
         <source>This version hasn&apos;t been submitted to the team server.</source>
         <translation>Bu versiyon takım sunucusuna gönderilmedi.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="206"/>
+        <location filename="../core_messages.py" line="220"/>
         <source>This team server doesn&apos;t answer with assistants. An admin can turn it on.</source>
         <translation>Bu takım sunucusu asistanlarla cevap vermiyor. Bir yönetici açabilir.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="209"/>
+        <location filename="../core_messages.py" line="223"/>
         <source>The assistant could not be started, or it stopped answering. Try again; an admin can check the Hub&apos;s serving log.</source>
         <translation>Asistan başlatılamadı ya da cevap vermeyi bıraktı. Tekrar deneyin; bir yönetici Hub&apos;ın sunum günlüğüne bakabilir.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="213"/>
+        <location filename="../core_messages.py" line="227"/>
         <source>Streamed answers are not supported yet.</source>
         <translation>Akış halinde cevaplar henüz desteklenmiyor.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="214"/>
+        <location filename="../core_messages.py" line="228"/>
         <source>Files ending in &apos;{suffix}&apos; can&apos;t be added. Use PDF, Word (.docx) or a text file (.txt, .md, .log).</source>
         <translation>&apos;{suffix}&apos; uzantılı dosyalar eklenemiyor. PDF, Word (.docx) ya da bir metin dosyası (.txt, .md, .log) kullanın.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="218"/>
+        <location filename="../core_messages.py" line="232"/>
         <source>The document &apos;{name}&apos; could not be found.</source>
         <translation>&apos;{name}&apos; belgesi bulunamadı.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="219"/>
+        <location filename="../core_messages.py" line="233"/>
         <source>The document &apos;{name}&apos; is larger than 200 MB.</source>
         <translation>&apos;{name}&apos; belgesi 200 MB&apos;tan büyük.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="220"/>
+        <location filename="../core_messages.py" line="234"/>
         <source>The document &apos;{name}&apos; could not be read.</source>
         <translation>&apos;{name}&apos; belgesi okunamadı.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="221"/>
+        <location filename="../core_messages.py" line="235"/>
         <source>The PDF &apos;{name}&apos; is password-protected. Remove the password first.</source>
         <translation>&apos;{name}&apos; PDF&apos;i parola korumalı. Önce parolayı kaldırın.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="224"/>
+        <location filename="../core_messages.py" line="238"/>
         <source>No text could be found in the PDF &apos;{name}&apos;. If it is scanned, the scan may be too faint or blurry to read.</source>
         <translation>&apos;{name}&apos; PDF&apos;inde metin bulunamadı. Taranmış bir belgeyse tarama okunamayacak kadar soluk ya da bulanık olabilir.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="228"/>
+        <location filename="../core_messages.py" line="242"/>
         <source>The PDF &apos;{name}&apos; has scanned pages. Reading them needs the free Tesseract OCR program with Turkish language data, which Tunehive does not download itself. On Windows, install Tesseract from the UB Mannheim installer and tick Turkish under the additional languages; on Linux, install the &apos;tesseract-ocr&apos; and &apos;tesseract-ocr-tur&apos; packages. Then add the document again. If Tesseract is installed somewhere else, set TUNEHIVE_TESSERACT to its path.</source>
         <translation>&apos;{name}&apos; PDF&apos;inde taranmış sayfalar var. Bunları okumak için ücretsiz Tesseract OCR programı ve Türkçe dil verisi gerekir; Tunehive bunları kendisi indirmez. Windows&apos;ta Tesseract&apos;ı UB Mannheim yükleyicisiyle kurun ve ek diller arasında Türkçe&apos;yi işaretleyin; Linux&apos;ta &apos;tesseract-ocr&apos; ve &apos;tesseract-ocr-tur&apos; paketlerini kurun. Ardından belgeyi yeniden ekleyin. Tesseract başka bir yerde kuruluysa TUNEHIVE_TESSERACT değişkenine yolunu yazın.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="232"/>
+        <location filename="../core_messages.py" line="246"/>
         <source>TUNEHIVE_TESSERACT is set to &apos;{path}&apos;, but the Tesseract program is not there.</source>
         <translation>TUNEHIVE_TESSERACT &apos;{path}&apos; olarak ayarlı, ancak Tesseract programı orada değil.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="236"/>
+        <location filename="../core_messages.py" line="250"/>
         <source>The Tesseract program at &apos;{path}&apos; does not start. Reinstall it, then try again.</source>
         <translation>&apos;{path}&apos; konumundaki Tesseract programı başlamıyor. Yeniden kurup tekrar deneyin.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="240"/>
+        <location filename="../core_messages.py" line="254"/>
         <source>Tesseract is installed, but its language data for {languages} is missing. Add it (on Windows, run the Tesseract installer again and tick the language; on Linux, install the &apos;tesseract-ocr-&lt;language&gt;&apos; package), then try again.</source>
         <translation>Tesseract kurulu, ancak {languages} dil verisi eksik. Ekleyip tekrar deneyin (Windows&apos;ta Tesseract yükleyicisini yeniden çalıştırıp dili işaretleyin; Linux&apos;ta &apos;tesseract-ocr-&lt;dil&gt;&apos; paketini kurun).</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="244"/>
+        <location filename="../core_messages.py" line="258"/>
         <source>TUNEHIVE_OCR_LANGUAGES must be Tesseract language codes joined with &apos;+&apos;, like &apos;tur+eng&apos;, not &apos;{languages}&apos;.</source>
         <translation>TUNEHIVE_OCR_LANGUAGES, &apos;+&apos; ile birleştirilmiş Tesseract dil kodları olmalı (&apos;tur+eng&apos; gibi); &apos;{languages}&apos; geçerli değil.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="248"/>
+        <location filename="../core_messages.py" line="262"/>
         <source>Tesseract could not read page {page} of &apos;{name}&apos;. See the log file for details.</source>
         <translation>Tesseract, &apos;{name}&apos; belgesinin {page}. sayfasını okuyamadı. Ayrıntılar için günlük dosyasına bakın.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="252"/>
+        <location filename="../core_messages.py" line="266"/>
         <source>The document &apos;{name}&apos; has no text.</source>
         <translation>&apos;{name}&apos; belgesinde metin yok.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="253"/>
+        <location filename="../core_messages.py" line="267"/>
         <source>There is no document &apos;{name}&apos; in this assistant&apos;s knowledge.</source>
         <translation>Bu asistanın bilgisinde &apos;{name}&apos; adlı bir belge yok.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="254"/>
+        <location filename="../core_messages.py" line="268"/>
         <source>Add documents to the assistant&apos;s knowledge first.</source>
         <translation>Önce asistanın bilgisine belge ekleyin.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="255"/>
+        <location filename="../core_messages.py" line="269"/>
         <source>The documents are not indexed yet. Index them first.</source>
         <translation>Belgeler henüz dizinlenmedi. Önce dizinleyin.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="256"/>
+        <location filename="../core_messages.py" line="270"/>
         <source>The search index is damaged. Index the documents again.</source>
         <translation>Arama dizini bozuk. Belgeleri yeniden dizinleyin.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="257"/>
+        <location filename="../core_messages.py" line="271"/>
         <source>Save the fixed dataset as a new file; the original stays unchanged so earlier runs can still be traced to it.</source>
         <translation>Düzeltilmiş veri setini yeni bir dosya olarak kaydedin; orijinal değişmeden kalır, böylece önceki run&apos;lar hâlâ ona bağlanabilir.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="261"/>
+        <location filename="../core_messages.py" line="275"/>
         <source>The assistant&apos;s documents changed since they were indexed. Index them again first.</source>
         <translation>Asistanın belgeleri dizinlendikten sonra değişti. Önce yeniden dizinleyin.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="265"/>
+        <location filename="../core_messages.py" line="279"/>
         <source>The assistant&apos;s documents changed after the evaluation. Evaluate again so the version is tested with the documents it will use.</source>
         <translation>Asistanın belgeleri değerlendirmeden sonra değişti. Sürümün kullanacağı belgelerle sınanması için yeniden değerlendirin.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="269"/>
+        <location filename="../core_messages.py" line="283"/>
         <source>Version {version_id} answers from the assistant&apos;s documents with the base model; it has no trained adapter.</source>
         <translation>{version_id} sürümü asistanın belgelerinden temel modelle cevap verir; eğitilmiş bir adaptörü yoktur.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="273"/>
+        <location filename="../core_messages.py" line="287"/>
         <source>Evaluate the base model with the assistant&apos;s documents before creating a documents-only version.</source>
         <translation>Yalnızca belgelerle bir sürüm oluşturmadan önce temel modeli asistanın belgeleriyle değerlendirin.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="277"/>
+        <location filename="../core_messages.py" line="291"/>
         <source>This evaluation is already version {version_id}. Evaluate again to make a new version.</source>
         <translation>Bu değerlendirme zaten {version_id} sürümü. Yeni bir sürüm için yeniden değerlendirin.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="281"/>
+        <location filename="../core_messages.py" line="295"/>
         <source>This model has no chat template. Answering from documents without training needs a chat (instruct) model.</source>
         <translation>Bu modelin sohbet şablonu yok. Eğitim olmadan belgelerden cevap vermek için bir sohbet (instruct) modeli gerekir.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="285"/>
+        <location filename="../core_messages.py" line="299"/>
         <source>The base model could not be found.</source>
         <translation>Temel model bulunamadı.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="286"/>
+        <location filename="../core_messages.py" line="300"/>
         <source>This model has no safetensors weights. Tunehive does not load pickle-based weight files, because they can run code.</source>
         <translation>Bu modelin safetensors ağırlıkları yok. Tunehive, kod çalıştırabildikleri için pickle tabanlı ağırlık dosyalarını yüklemez.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="290"/>
+        <location filename="../core_messages.py" line="304"/>
         <source>The size of this model could not be read, so its memory use cannot be estimated.</source>
         <translation>Bu modelin boyutu okunamadı, bu yüzden bellek kullanımı tahmin edilemiyor.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="294"/>
+        <location filename="../core_messages.py" line="308"/>
         <source>No Tunehive project found here. Run &apos;tunehive init&apos; first.</source>
         <translation>Burada bir Tunehive projesi bulunamadı. Önce &apos;tunehive init&apos; çalıştırın.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="295"/>
+        <location filename="../core_messages.py" line="309"/>
         <source>There is already a Tunehive project in this folder.</source>
         <translation>Bu klasörde zaten bir Tunehive projesi var.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="296"/>
+        <location filename="../core_messages.py" line="310"/>
         <source>There is no assistant &apos;{assistant_id}&apos; in this project.</source>
         <translation>Bu projede &apos;{assistant_id}&apos; adlı bir asistan yok.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="297"/>
+        <location filename="../core_messages.py" line="311"/>
         <source>An assistant with the ID &apos;{assistant_id}&apos; already exists.</source>
         <translation>&apos;{assistant_id}&apos; kimlikli bir asistan zaten var.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="298"/>
+        <location filename="../core_messages.py" line="312"/>
         <source>&apos;{field}&apos; is set by the project. Remove it from the recipe.</source>
         <translation>&apos;{field}&apos; alanını proje belirler. Tariften çıkarın.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="299"/>
+        <location filename="../core_messages.py" line="313"/>
         <source>The recipe is for a different assistant than &apos;{assistant_id}&apos;. Remove its &apos;assistant_id&apos; or use the matching assistant.</source>
         <translation>Bu tarif &apos;{assistant_id}&apos; dışında bir asistan için. &apos;assistant_id&apos; alanını çıkarın ya da eşleşen asistanı kullanın.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="303"/>
+        <location filename="../core_messages.py" line="317"/>
         <source>A run with the ID &apos;{run_id}&apos; already exists.</source>
         <translation>&apos;{run_id}&apos; kimlikli bir çalışma zaten var.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="304"/>
+        <location filename="../core_messages.py" line="318"/>
         <source>QLoRA needs an NVIDIA GPU with CUDA.</source>
         <translation>QLoRA, CUDA destekli bir NVIDIA GPU gerektirir.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="305"/>
+        <location filename="../core_messages.py" line="319"/>
         <source>The selected device &apos;{device}&apos; is not available.</source>
         <translation>Seçilen &apos;{device}&apos; cihazı kullanılamıyor.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="306"/>
+        <location filename="../core_messages.py" line="320"/>
         <source>The device ran out of memory. Try a smaller batch size, a shorter maximum length or QLoRA.</source>
         <translation>Cihazın belleği yetmedi. Daha küçük bir batch boyutu, daha kısa bir maksimum uzunluk ya da QLoRA deneyin.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="310"/>
+        <location filename="../core_messages.py" line="324"/>
         <source>The training process stopped unexpectedly.</source>
         <translation>Eğitim işlemi beklenmedik şekilde durdu.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="311"/>
+        <location filename="../core_messages.py" line="325"/>
         <source>Training failed because of an unexpected error. See the log file for details.</source>
         <translation>Eğitim beklenmeyen bir hata nedeniyle başarısız oldu. Ayrıntılar için günlük dosyasına bakın.</translation>
     </message>
@@ -3033,80 +3126,80 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
 <context>
     <name>TeamPanel</name>
     <message>
-        <location filename="../chrome.py" line="246"/>
+        <location filename="../chrome.py" line="253"/>
         <source>Team</source>
         <translation>Takım</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="248"/>
-        <location filename="../chrome.py" line="285"/>
-        <location filename="../chrome.py" line="286"/>
+        <location filename="../chrome.py" line="255"/>
+        <location filename="../chrome.py" line="292"/>
+        <location filename="../chrome.py" line="293"/>
         <source>Offline</source>
         <translation>Çevrimdışı</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="256"/>
+        <location filename="../chrome.py" line="263"/>
         <source>MEMBERS</source>
         <translation>ÜYELER</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="284"/>
-        <location filename="../chrome.py" line="340"/>
+        <location filename="../chrome.py" line="291"/>
+        <location filename="../chrome.py" line="347"/>
         <source>Online</source>
         <translation>Çevrimiçi</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="292"/>
+        <location filename="../chrome.py" line="299"/>
         <source>Activity of this project is shared with the team.</source>
         <translation>Bu projedeki etkinlik takımla paylaşılıyor.</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="297"/>
+        <location filename="../chrome.py" line="304"/>
         <source>Your activity is sent when the connection is back.</source>
         <translation>Etkinliğiniz bağlantı geri gelince gönderilir.</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="301"/>
+        <location filename="../chrome.py" line="308"/>
         <source>Not connected to a team server. Your activity stays on this computer.</source>
         <translation>Bir takım sunucusuna bağlı değil. Etkinlikleriniz bu bilgisayarda kalır.</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="263"/>
+        <location filename="../chrome.py" line="270"/>
         <source>RECENT ACTIVITY</source>
         <translation>SON AKTİVİTE</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="323"/>
+        <location filename="../chrome.py" line="330"/>
         <source>%1 (you)</source>
         <translation>%1 (siz)</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="328"/>
+        <location filename="../chrome.py" line="335"/>
         <source>Training %1 %2</source>
         <translation>%1 %2 eğitiliyor</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="335"/>
+        <location filename="../chrome.py" line="342"/>
         <source>loss %1</source>
         <translation>kayıp %1</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="337"/>
+        <location filename="../chrome.py" line="344"/>
         <source>%1 left</source>
         <translation>%1 kaldı</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="342"/>
+        <location filename="../chrome.py" line="349"/>
         <source>Last seen %1</source>
         <translation>Son görülme %1</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="344"/>
+        <location filename="../chrome.py" line="351"/>
         <source>Not seen yet</source>
         <translation>Henüz görülmedi</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="354"/>
+        <location filename="../chrome.py" line="361"/>
         <source>Nothing yet</source>
         <translation>Henüz bir şey yok</translation>
     </message>
@@ -3114,77 +3207,87 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
 <context>
     <name>TopBar</name>
     <message>
-        <location filename="../chrome.py" line="55"/>
+        <location filename="../chrome.py" line="56"/>
         <source>Assistant</source>
         <translation>Asistan</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="56"/>
+        <location filename="../chrome.py" line="57"/>
         <source>+ New assistant</source>
         <translation>+ Yeni asistan</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="58"/>
+        <location filename="../chrome.py" line="59"/>
         <source>Detecting hardware…</source>
         <translation>Donanım algılanıyor…</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="62"/>
+        <location filename="../chrome.py" line="63"/>
         <source>Team server settings</source>
         <translation>Takım sunucusu ayarları</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="92"/>
+        <location filename="../chrome.py" line="64"/>
+        <source>Connect a server</source>
+        <translation>Sunucu bağla</translation>
+    </message>
+    <message>
+        <location filename="../chrome.py" line="67"/>
+        <source>Train on your own computer or server over SSH</source>
+        <translation>SSH ile kendi bilgisayarınızda veya sunucunuzda eğitin</translation>
+    </message>
+    <message>
+        <location filename="../chrome.py" line="99"/>
         <source>Project: %1</source>
         <translation>Proje: %1</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="106"/>
+        <location filename="../chrome.py" line="113"/>
         <source>No assistants yet</source>
         <translation>Henüz asistan yok</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="111"/>
+        <location filename="../chrome.py" line="118"/>
         <source>Hardware unknown</source>
         <translation>Donanım bilinmiyor</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="114"/>
+        <location filename="../chrome.py" line="121"/>
         <source>GPU: %1 · %2</source>
         <translation>GPU: %1 · %2</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="119"/>
+        <location filename="../chrome.py" line="126"/>
         <source>Apple GPU (MPS)</source>
         <translation>Apple GPU (MPS)</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="121"/>
+        <location filename="../chrome.py" line="128"/>
         <source>CPU only</source>
         <translation>Yalnızca CPU</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="127"/>
+        <location filename="../chrome.py" line="134"/>
         <source>Switch to the light theme</source>
         <translation>Açık temaya geç</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="129"/>
+        <location filename="../chrome.py" line="136"/>
         <source>Switch to the dark theme</source>
         <translation>Koyu temaya geç</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="135"/>
+        <location filename="../chrome.py" line="142"/>
         <source>● Connected to team server</source>
         <translation>● Takım sunucusuna bağlı</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="136"/>
+        <location filename="../chrome.py" line="143"/>
         <source>● Team server unreachable</source>
         <translation>● Takım sunucusuna ulaşılamıyor</translation>
     </message>
     <message>
-        <location filename="../chrome.py" line="137"/>
+        <location filename="../chrome.py" line="144"/>
         <source>● Team server not connected</source>
         <translation>● Takım sunucusuna bağlı değil</translation>
     </message>
