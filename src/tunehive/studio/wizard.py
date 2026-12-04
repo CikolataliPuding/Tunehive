@@ -419,7 +419,7 @@ CUT_WARNING_SHARE = 0.1
 ModelWork = Literal["checking", "downloading", "sending"]
 """What Studio is doing about the base model on an SSH server."""
 
-SETUP_KEYS = frozenset({"ssh.tunehive_missing", "ssh.version_mismatch"})
+SETUP_KEYS = frozenset({"ssh.tunehive_missing", "ssh.version_mismatch", "ssh.uv_missing"})
 """Server errors that setting Tunehive up on the server fixes."""
 
 
@@ -428,8 +428,8 @@ class TrainingSetup(QWidget):
     go_to = Signal(str)
     ssh_check_requested = Signal(str)
     """A server reached over SSH was chosen (or "Check again"): check it."""
-    ssh_setup_requested = Signal(str)
-    """Install this Tunehive on the server."""
+    ssh_setup_requested = Signal(str, bool)
+    """Install this Tunehive on the server; True: install uv there first."""
     ssh_model_check_requested = Signal(str, str, object)
     """(host, model id, revision or None): is the base model on the server?"""
     ssh_model_download_requested = Signal(str, str, object)
@@ -536,7 +536,7 @@ class TrainingSetup(QWidget):
         self.ssh_hosts: list[str] = []
         self.ssh_checks: dict[str, ServerCheck] = {}
         self.ssh_errors: dict[str, TunehiveError] = {}
-        self.ssh_busy: dict[str, Literal["checking", "installing"]] = {}
+        self.ssh_busy: dict[str, Literal["checking", "installing", "installing_uv"]] = {}
         self.method = QComboBox()
         self.method.addItem(self.tr("QLoRA (4-bit, needs an NVIDIA GPU)"), "qlora")
         self.method.addItem(self.tr("LoRA"), "lora")
@@ -883,6 +883,11 @@ class TrainingSetup(QWidget):
         offer_setup = False
         if busy == "checking":
             note = self.tr("Connecting to %1…").replace("%1", host)
+        elif busy == "installing_uv":
+            note = self.tr(
+                "Installing uv on %1, then Tunehive. The first time, the server downloads "
+                "PyTorch and the other dependencies; this can take several minutes…"
+            ).replace("%1", host)
         elif busy == "installing":
             note = self.tr(
                 "Installing Tunehive on %1. The first time, the server downloads PyTorch and "
@@ -898,6 +903,10 @@ class TrainingSetup(QWidget):
             note = ""
         self.server_note.setText(note)
         self.server_check.setVisible(busy is None)
+        needs_uv = error is not None and error.key == "ssh.uv_missing"
+        self.server_setup.setText(
+            self.tr("Install uv and Tunehive") if needs_uv else self.tr("Set up Tunehive there")
+        )
         self.server_setup.setVisible(busy is None and offer_setup)
 
     def _describe_server(self, check: ServerCheck) -> str:
@@ -928,8 +937,8 @@ class TrainingSetup(QWidget):
         self.ssh_errors[host] = error
         self._on_target()
 
-    def set_ssh_installing(self, host: str) -> None:
-        self.ssh_busy[host] = "installing"
+    def set_ssh_installing(self, host: str, with_uv: bool = False) -> None:
+        self.ssh_busy[host] = "installing_uv" if with_uv else "installing"
         self._on_target()
 
     def _check_server(self) -> None:
@@ -944,7 +953,9 @@ class TrainingSetup(QWidget):
     def _setup_server(self) -> None:
         host = ssh_host(self.draft.target)
         if host is not None:
-            self.ssh_setup_requested.emit(host)
+            error = self.ssh_errors.get(host)
+            needs_uv = error is not None and error.key == "ssh.uv_missing"
+            self.ssh_setup_requested.emit(host, needs_uv)
 
     def set_has_assistant(self, has_assistant: bool) -> None:
         """Runs belong to an assistant: without one, starting is not possible."""

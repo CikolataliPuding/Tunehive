@@ -102,7 +102,7 @@ from tunehive.studio.publish import PublishPage
 from tunehive.studio.screens import Screen
 from tunehive.studio.server_dialog import ServerDialog
 from tunehive.studio.sync import SyncClient
-from tunehive.studio.system_info import THIS_COMPUTER, SystemInfoDialog
+from tunehive.studio.system_info import THIS_COMPUTER, ServerTab, SystemInfoDialog
 from tunehive.studio.tasks import run_in_background, run_with_progress, run_with_updates
 from tunehive.studio.theme import THEME_KEY, ThemeName, apply_theme, current_theme
 from tunehive.studio.tokens_dialog import TokensDialog
@@ -1305,18 +1305,37 @@ class MainWindow(QMainWindow):
 
         run_in_background(check, lambda result: setup.set_ssh_check(host, result), failed)
 
-    def setup_ssh_server(self, host: str) -> None:
-        """Install this Tunehive on the server (a few minutes; it downloads PyTorch there)."""
+    def setup_ssh_server(
+        self, host: str, with_uv: bool = False, tab: ServerTab | None = None
+    ) -> None:
+        """Install this Tunehive on the server (a few minutes; it downloads PyTorch there),
+        and uv first if asked. Shown in the training settings, and in the System info
+        tab it was started from."""
         setup = self.training_step.setup
-        setup.set_ssh_installing(host)
+        setup.set_ssh_installing(host, with_uv)
+        if tab is not None:
+            tab.set_installing(with_uv)
 
         def install() -> ServerCheck:
-            return install_on_server(SshServer(host))
+            return install_on_server(SshServer(host), with_uv=with_uv)
+
+        def done(result: ServerCheck) -> None:
+            setup.set_ssh_check(host, result)
+            if tab is not None and isValid(tab):
+                tab.load()
+            self.notifier.notify(
+                self.tr("Tunehive is installed on %1").replace("%1", host),
+                self.tr("Choose it under Train on in the training settings."),
+                "success",
+            )
 
         def failed(exc: Exception) -> None:
-            setup.set_ssh_error(host, _as_tunehive_error(exc))
+            error = _as_tunehive_error(exc)
+            setup.set_ssh_error(host, error)
+            if tab is not None and isValid(tab):
+                tab.show_error(error)
 
-        run_in_background(install, lambda result: setup.set_ssh_check(host, result), failed)
+        run_in_background(install, done, failed)
 
     def check_server_model(self, host: str, model_id: str, revision: str | None) -> None:
         setup = self.training_step.setup
@@ -2071,10 +2090,16 @@ class MainWindow(QMainWindow):
                     dialog.hub.show_workers(workers)
 
             run_in_background(load, show, lambda _exc: None)
+        for server_tab in dialog.servers.values():
+            server_tab.install_requested.connect(partial(self._install_from_tab, server_tab))
         dialog.add_server_requested.connect(self.add_server)
         dialog.hub_settings_requested.connect(self.ask_hub)
         dialog.show_tab(tab)
         dialog.exec()
+
+    def _install_from_tab(self, tab: ServerTab, host: str, with_uv: bool) -> None:
+        """The server does the work, so this can run beside a local job."""
+        self.setup_ssh_server(host, with_uv, tab)
 
     def check_servers(self) -> None:
         """Can Studio log in to its SSH servers now? Shown next to the server button."""

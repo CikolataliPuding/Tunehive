@@ -113,3 +113,47 @@ def test_the_top_bar_shows_system_info_and_a_connected_server(qtbot: QtBot) -> N
     assert bar.server.text() == "● Connected to 2 servers"
     bar.set_servers(["lab-laptop"], "error")
     assert bar.server.property("state") == "error"
+
+
+def bare_laptop(host: str) -> ServerFacts:
+    return parse_facts(host, "os=Ubuntu 26.04.1 LTS\ncpus=4\npython=3.14.4\n")
+
+
+def test_a_server_without_uv_and_tunehive_offers_one_button(qtbot: QtBot) -> None:
+    dialog = SystemInfoDialog(["lab-laptop"], load=False, read=bare_laptop)
+    qtbot.addWidget(dialog)
+    tab = dialog.servers["lab-laptop"]
+    tab.load()
+    qtbot.waitUntil(lambda: tab.facts is not None, timeout=5000)
+    assert tab.install.text() == "Install uv and Tunehive"
+    assert "astral.sh" in tab.install_note.text()
+    with qtbot.waitSignal(tab.install_requested) as requested:
+        tab.install.click()
+    assert requested.args == ["lab-laptop", True]
+    tab.set_installing(True)
+    assert "Installing uv, then Tunehive" in tab.status.text()
+    assert tab.install.isHidden()
+
+
+def test_a_server_with_uv_offers_tunehive_only(qtbot: QtBot) -> None:
+    def with_uv(host: str) -> ServerFacts:
+        return parse_facts(host, "os=Ubuntu\nuv=0.9.0\n")
+
+    dialog = SystemInfoDialog(["gpu-box"], load=False, read=with_uv)
+    qtbot.addWidget(dialog)
+    tab = dialog.servers["gpu-box"]
+    tab.load()
+    qtbot.waitUntil(lambda: tab.facts is not None, timeout=5000)
+    assert tab.install.text() == "Install Tunehive"
+    with qtbot.waitSignal(tab.install_requested) as requested:
+        tab.install.click()
+    assert requested.args == ["gpu-box", False]
+
+
+def test_a_server_with_tunehive_needs_no_button(qtbot: QtBot) -> None:
+    dialog = SystemInfoDialog(["lab-laptop"], load=False, read=laptop)
+    qtbot.addWidget(dialog)
+    tab = dialog.servers["lab-laptop"]
+    tab.load()
+    qtbot.waitUntil(lambda: tab.facts is not None, timeout=5000)
+    assert tab.install.isHidden()

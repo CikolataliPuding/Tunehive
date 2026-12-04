@@ -74,7 +74,11 @@ def _status_line(color: str, message: str) -> str:
 
 
 class ServerTab(QWidget):
-    """One SSH server: whether it answers, and what it is."""
+    """One SSH server: whether it answers, and what it is. Without Tunehive there, a
+    button installs it (and uv first, if that is missing too)."""
+
+    install_requested = Signal(str, bool)
+    """The host, and whether uv must be installed first."""
 
     def __init__(
         self,
@@ -93,12 +97,67 @@ class ServerTab(QWidget):
         self.grid = FactsGrid()
         layout.addWidget(self.grid)
         layout.addStretch(1)
+        self.install_note = label("", "Secondary", word_wrap=True)
+        self.install_note.hide()
+        layout.addWidget(self.install_note)
         buttons = QHBoxLayout()
         self.reload = QPushButton(self.tr("Check again"))
+        self.install = QPushButton()
+        self.install.setObjectName("Primary")
+        self.install.hide()
         buttons.addWidget(self.reload)
         buttons.addStretch(1)
+        buttons.addWidget(self.install)
         layout.addLayout(buttons)
         self.reload.clicked.connect(self.load)
+        self.install.clicked.connect(self._on_install)
+
+    def _needs_uv(self) -> bool:
+        return self.facts is not None and not self.facts.text("uv")
+
+    def _on_install(self) -> None:
+        self.install_requested.emit(self.host, self._needs_uv())
+
+    def set_installing(self, with_uv: bool) -> None:
+        self.install.hide()
+        self.reload.setEnabled(False)
+        self.status.setText(
+            _status_line(
+                COLORS["info"],
+                self.tr(
+                    "Installing uv, then Tunehive… The server downloads PyTorch and the "
+                    "other dependencies; this can take several minutes."
+                )
+                if with_uv
+                else self.tr(
+                    "Installing Tunehive… The server downloads PyTorch and the other "
+                    "dependencies; this can take several minutes."
+                ),
+            )
+        )
+
+    def _offer_install(self) -> None:
+        facts = self.facts
+        missing = facts is not None and not facts.text("tunehive")
+        if missing and self._needs_uv():
+            self.install.setText(self.tr("Install uv and Tunehive"))
+            self.install_note.setText(
+                self.tr(
+                    "uv and Tunehive are not installed here. Studio installs uv for your user "
+                    "(from astral.sh, no administrator rights), then the same Tunehive as on "
+                    "this computer."
+                )
+            )
+        elif missing:
+            self.install.setText(self.tr("Install Tunehive"))
+            self.install_note.setText(
+                self.tr(
+                    "Tunehive is not installed here. Studio installs the same Tunehive as "
+                    "on this computer."
+                )
+            )
+        self.install.setVisible(missing)
+        self.install_note.setVisible(missing)
 
     def load(self) -> None:
         self.reload.setEnabled(False)
@@ -153,6 +212,7 @@ class ServerTab(QWidget):
             ),
         ]
         self.grid.set_rows(rows)
+        self._offer_install()
 
     def show_error(self, exc: Exception) -> None:
         self.reload.setEnabled(True)

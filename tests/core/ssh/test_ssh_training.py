@@ -36,6 +36,7 @@ from tunehive.core.ssh.client import (
     cancel_ssh_run,
     fetch_ssh_result,
     install_on_server,
+    install_uv,
     needs_ssh_follow,
     poll_ssh_run,
     read_ssh_run,
@@ -406,6 +407,34 @@ def test_setup_installs_the_wheel_with_uv(setup: Setup, tmp_path: Path) -> None:
     with pytest.raises(TunehiveError) as info:
         install_on_server(setup.server, wheel=wheel)
     assert info.value.key == "ssh.uv_missing"
+
+
+def test_one_click_installs_uv_then_tunehive(setup: Setup, tmp_path: Path) -> None:
+    wheel = tmp_path / "tunehive-0.1.0-py3-none-any.whl"
+    wheel.write_bytes(b"PK")
+    setup.fake.installed = False
+    setup.fake.has_uv = False
+    statuses: list[str] = []
+    check = install_on_server(setup.server, statuses.append, wheel=wheel, with_uv=True)
+    assert statuses == ["uv", "installing", "checking"]
+    assert check.info.hardware == GPU
+    _, uv_script = setup.fake.calls[0]
+    assert "https://astral.sh/uv/install.sh" in uv_script
+    assert "sudo" not in uv_script
+    assert "command -v uv" in uv_script  # nothing happens when uv is there already
+
+
+def test_uv_needs_curl_or_wget(setup: Setup) -> None:
+    setup.fake.has_uv = False
+    setup.fake.has_downloader = False
+    with pytest.raises(TunehiveError) as info:
+        install_uv(setup.server)
+    assert info.value.key == "ssh.no_downloader"
+    setup.fake.has_downloader = True
+    setup.fake.failure = SshResult(1, b"", "curl: (6) Could not resolve host")
+    with pytest.raises(TunehiveError) as failed:
+        install_uv(setup.server)
+    assert failed.value.key == "ssh.uv_install_failed"
 
 
 # --- end to end, with the real runner ------------------------------------------------

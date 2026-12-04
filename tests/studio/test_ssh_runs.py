@@ -114,8 +114,19 @@ def test_ssh_hosts_are_offered_and_checked_before_training(
     setup.set_ssh_error("gpu-box", TunehiveError("ssh.tunehive_missing", host="gpu-box"))
     assert "Tunehive is not installed on gpu-box" in setup.server_note.text()
     assert not setup.server_setup.isHidden()
-    with qtbot.waitSignal(setup.ssh_setup_requested):
+    assert setup.server_setup.text() == "Set up Tunehive there"
+    with qtbot.waitSignal(setup.ssh_setup_requested) as first_try:
         setup.server_setup.click()
+    assert first_try.args == ["gpu-box", False]
+    # Setting up found no uv on the server: say so, and offer to install both.
+    setup.set_ssh_error("gpu-box", TunehiveError("ssh.uv_missing", host="gpu-box"))
+    assert "uv is not installed on gpu-box" in setup.server_note.text()
+    assert setup.server_setup.text() == "Install uv and Tunehive"
+    with qtbot.waitSignal(setup.ssh_setup_requested) as with_uv:
+        setup.server_setup.click()
+    assert with_uv.args == ["gpu-box", True]
+    setup.set_ssh_installing("gpu-box", with_uv=True)
+    assert "Installing uv on gpu-box, then Tunehive" in setup.server_note.text()
     setup.set_ssh_installing("gpu-box")
     assert "Installing Tunehive on gpu-box" in setup.server_note.text()
     assert setup.server_setup.isHidden()
