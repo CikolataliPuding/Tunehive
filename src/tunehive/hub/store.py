@@ -6,6 +6,7 @@ bug in the Hub. Tokens are random and only their SHA-256 hash is stored.
 """
 
 import hashlib
+import logging
 import secrets
 import sqlite3
 import threading
@@ -29,6 +30,31 @@ from tunehive.protocol.events import (
 )
 from tunehive.protocol.hub_api import CreatedUser, CurrentRun, Me, Team, TeamMember
 from tunehive.protocol.registry import ROLES, Role
+
+log = logging.getLogger("tunehive.hub")
+
+_TRAINING_TYPES = (
+    "'training.started', 'training.progress', 'training.finished', "
+    "'training.failed', 'training.cancelled'"
+)
+"""For SQL (constants, never user input): an IN list can use the (actor, type) index."""
+
+CLIENT_EVENT_TYPES = frozenset(
+    {
+        "assistant.created",
+        "dataset.loaded",
+        "training.started",
+        "training.progress",
+        "training.finished",
+        "training.failed",
+        "training.cancelled",
+        "evaluation.done",
+        "version.created",
+        "knowledge.indexed",
+    }
+)
+"""What a client may send: what Studio and the CLI record themselves. The registry
+(submitted, approved, published, rolled back) and feedback events are the Hub's own."""
 
 TOKEN_PREFIX = "thub_"
 ONLINE_WINDOW = timedelta(seconds=45)
@@ -62,6 +88,8 @@ CREATE TABLE IF NOT EXISTS events (
 );
 CREATE INDEX IF NOT EXISTS events_actor_type ON events (actor, type, seq);
 CREATE INDEX IF NOT EXISTS events_run ON events (run_id, seq);
+CREATE INDEX IF NOT EXISTS events_type_assistant ON events (type, assistant_id, seq);
+CREATE INDEX IF NOT EXISTS events_actor_seq ON events (actor, seq);
 CREATE TRIGGER IF NOT EXISTS events_no_update BEFORE UPDATE ON events
 BEGIN SELECT RAISE(ABORT, 'the activity log is append-only'); END;
 CREATE TRIGGER IF NOT EXISTS events_no_delete BEFORE DELETE ON events
@@ -239,6 +267,54 @@ class HubStore:
                     duplicates += 1
         return AppendResult(accepted=accepted, duplicates=duplicates, last_seq=last_seq)
 
+    def run_owner(self, run_id: str) -> str | None:
+        """Who a run belongs to: the owner of its Hub job, else the first user who sent
+        an event for it."""
+        with self._lock:
+            try:
+                row = self._conn.execute(
+                    "SELECT actor FROM jobs WHERE run_id = ?", (run_id,)
+                ).fetchone()
+            except sqlite3.OperationalError:  # no jobs table (a Hub without remote training)
+                row = None
+            if row is None:
+                row = self._conn.execute(
+                    "SELECT actor FROM events WHERE run_id = ? ORDER BY seq LIMIT 1", (run_id,)
+                ).fetchone()
+        return str(row[0]) if row is not None else None
+
+    def append_from_client(
+        self, events: list[Event], actor: str, now: datetime | None = None
+    ) -> AppendResult:
+        """Events a client sends: only the types a client records itself, and only for
+        runs that are the client's own. The Hub emits the registry and feedback events;
+        a run's events come from its owner (or the owner's training server, through the
+        job). Refused events count as duplicates, so the client's queue moves on."""
+        kept: list[Event] = []
+        refused = 0
+        owners: dict[str, str | None] = {}
+        for event in events:
+            if event.type not in CLIENT_EVENT_TYPES:
+                refused += 1
+                continue
+            if event.run_id is not None:
+                if event.run_id not in owners:
+                    owners[event.run_id] = self.run_owner(event.run_id)
+                owner = owners[event.run_id]
+                if owner is not None and owner != actor:
+                    refused += 1
+                    continue
+                owners[event.run_id] = actor  # the first event makes the run theirs
+            kept.append(event)
+        result = self.append(kept, actor, now)
+        if refused:
+            log.warning("refused %d events from %s (type or run not theirs)", refused, actor)
+        return AppendResult(
+            accepted=result.accepted,
+            duplicates=result.duplicates + refused,
+            last_seq=result.last_seq,
+        )
+
     def events_after(self, after: int, limit: int) -> list[ReceivedEvent]:
         with self._lock:
             rows = self._conn.execute(
@@ -262,11 +338,15 @@ class HubStore:
         ]
 
     def events_for_run(self, run_id: str, after: int, limit: int) -> list[ReceivedEvent]:
+        """A run's events from its owner only (events others sent for it are ignored)."""
+        owner = self.run_owner(run_id)
+        if owner is None:
+            return []
         with self._lock:
             rows = self._conn.execute(
-                "SELECT seq, received_at, body FROM events WHERE run_id = ? AND seq > ? "
-                "ORDER BY seq LIMIT ?",
-                (run_id, after, limit),
+                "SELECT seq, received_at, body FROM events WHERE run_id = ? AND actor = ? "
+                "AND seq > ? ORDER BY seq LIMIT ?",
+                (run_id, owner, after, limit),
             ).fetchall()
         return [
             ReceivedEvent(event=parse_event(body), received_at=_parse(received), seq=seq)
@@ -323,26 +403,30 @@ class HubStore:
         return Team(members=members, server_time=now)
 
     def _current_run(self, user_id: str) -> CurrentRun | None:
-        """The user's run in progress: their newest training event, if it is not an end."""
+        """The user's run in progress: their newest training event, if it is not an end.
+
+        Called for every member on every heartbeat, so it reads three rows, never a
+        whole run: the newest training event, the run's start and its newest progress."""
         with self._lock:
             row = self._conn.execute(
-                "SELECT run_id, received_at FROM events "
-                "WHERE actor = ? AND type LIKE 'training.%' ORDER BY seq DESC LIMIT 1",
+                "SELECT run_id, type, body, received_at FROM events "
+                f"WHERE actor = ? AND type IN ({_TRAINING_TYPES}) ORDER BY seq DESC LIMIT 1",
                 (user_id,),
             ).fetchone()
             if row is None:
                 return None
-            run_id, received = row
-            rows = self._conn.execute(
-                "SELECT body FROM events WHERE actor = ? AND run_id = ? "
-                "AND type IN ('training.started', 'training.progress', 'training.finished', "
-                "'training.failed', 'training.cancelled') ORDER BY seq",
-                (user_id, run_id),
-            ).fetchall()
-            events = [parse_event(body) for (body,) in rows]
-            if not events or events[-1].type not in ("training.started", "training.progress"):
+            run_id, newest_type, newest_body, received = row
+            if newest_type not in ("training.started", "training.progress"):
                 return None
-            assistant_id = events[-1].assistant_id or ""
+            newest = parse_event(newest_body)
+            first = self._conn.execute(
+                "SELECT body FROM events WHERE run_id = ? AND actor = ? "
+                "AND type = 'training.started' ORDER BY seq LIMIT 1",
+                (run_id, user_id),
+            ).fetchone()
+            events = [parse_event(first[0])] if first is not None else []
+            events.append(newest)
+            assistant_id = newest.assistant_id or ""
             created = self._conn.execute(
                 "SELECT body FROM events WHERE type = 'assistant.created' AND assistant_id = ? "
                 "ORDER BY seq DESC LIMIT 1",

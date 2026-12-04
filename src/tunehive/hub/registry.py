@@ -54,6 +54,12 @@ REQUIRED_FILES = frozenset({VERSION_FILE, REPORT_FILE})
 """Every package has these; a trained version also ``ADAPTER_FILES`` (and may have
 more adapter files), a version with documents exactly ``KNOWLEDGE_FILES``."""
 MAX_PACKAGE_FILES = 200
+MAX_UNPACKED_BYTES = 8 * 1024**3
+"""Everything in a package, unpacked. Adapters are a few hundred MB at most."""
+MAX_RATIO = 100
+"""Unpacked size over packed size, for entries over 1 MiB: weights barely compress, so a
+far higher ratio is a zip bomb."""
+_RATIO_FLOOR = 1024 * 1024
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS registry_assistants (
@@ -189,6 +195,11 @@ def _checked_manifest(package: zipfile.ZipFile) -> PackageManifest:
     entries = [i for i in package.infolist() if not i.is_dir()]
     if len(entries) > MAX_PACKAGE_FILES:
         raise invalid
+    if sum(i.file_size for i in entries) > MAX_UNPACKED_BYTES or any(
+        i.file_size > _RATIO_FLOOR and i.file_size > MAX_RATIO * max(i.compress_size, 1)
+        for i in entries
+    ):
+        raise invalid  # checked before anything is unpacked or hashed
     names = {i.filename for i in entries}
     if MANIFEST_FILE not in names:
         raise invalid
@@ -320,7 +331,16 @@ class RegistryStore:
                         "VALUES (?, ?, ?)",
                         (manifest.assistant_id, manifest.assistant_name, manifest.project_id),
                     )
-                else:
+                elif (
+                    user.can("admin")
+                    or self._conn.execute(
+                        "SELECT 1 FROM registry_versions "
+                        "WHERE assistant_id = ? AND submitted_by = ?",
+                        (manifest.assistant_id, user.user_id),
+                    ).fetchone()
+                ):
+                    # A new version renames the assistant only if its submitter has built it
+                    # before (or is an admin): a teammate's version can't rename it.
                     self._conn.execute(
                         "UPDATE registry_assistants SET name = ? WHERE assistant_id = ?",
                         (manifest.assistant_name, manifest.assistant_id),

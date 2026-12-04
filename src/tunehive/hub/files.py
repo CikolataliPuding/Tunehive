@@ -8,6 +8,7 @@ hash and size limit, and only then moved into place.
 
 import hashlib
 import os
+import re
 import tempfile
 from collections.abc import AsyncIterator
 from pathlib import Path
@@ -15,6 +16,17 @@ from pathlib import Path
 import anyio
 
 from tunehive.protocol.jobs import MAX_UPLOAD_BYTES
+
+PRIVATE_DIR_MODE = 0o700
+
+
+def private_dir(path: Path) -> Path:
+    """A folder only the Hub's user can read (on POSIX; Windows keeps the profile's ACL)."""
+    path.mkdir(parents=True, exist_ok=True, mode=PRIVATE_DIR_MODE)
+    if os.name == "posix":
+        path.chmod(PRIVATE_DIR_MODE)
+    return path
+
 
 DATASETS = "datasets"
 RESULTS = "results"
@@ -29,12 +41,29 @@ class UploadMismatchError(Exception):
     """The bytes received don't have the hash the client announced."""
 
 
+_NAME = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$")
+"""A file or folder name the Hub makes from an ID: no separators, no colon (a Windows
+drive), no "..". IDs are checked when they arrive; this is the last line."""
+
+
+def inside(base: Path, *names: str) -> Path:
+    """``base/names...``, refusing a name that could leave ``base``."""
+    for name in names:
+        if not _NAME.fullmatch(name) or name.strip(".") == "":
+            raise ValueError("not a safe file name")
+    path = base.joinpath(*names)
+    if not path.resolve().is_relative_to(base.resolve()):
+        raise ValueError("not a safe file name")
+    return path
+
+
 class FileStore:
     def __init__(self, root: Path, max_bytes: int = MAX_UPLOAD_BYTES) -> None:
         self.root = root
         self.max_bytes = max_bytes
+        private_dir(root)
         for folder in (DATASETS, RESULTS, VERSIONS, "incoming"):
-            (root / folder).mkdir(parents=True, exist_ok=True)
+            private_dir(root / folder)
 
     def dataset_path(self, sha256: str, suffix: str) -> Path:
         return self.root / DATASETS / f"{sha256}{suffix}"
@@ -43,10 +72,10 @@ class FileStore:
         return self.dataset_path(sha256, suffix).is_file()
 
     def result_path(self, job_id: str) -> Path:
-        return self.root / RESULTS / f"{job_id}.zip"
+        return inside(self.root / RESULTS, f"{job_id}.zip")
 
     def package_path(self, assistant_id: str, version_id: str) -> Path:
-        return self.root / VERSIONS / assistant_id / f"{version_id}.zip"
+        return inside(self.root / VERSIONS, assistant_id, f"{version_id}.zip")
 
     def incoming_path(self) -> Path:
         handle, name = tempfile.mkstemp(dir=self.root / "incoming", suffix=".zip")

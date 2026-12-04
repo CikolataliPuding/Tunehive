@@ -3828,206 +3828,211 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
     </message>
     <message>
         <location filename="../core_messages.py" line="257"/>
+        <source>The assistant is answering other questions. Try again in a moment.</source>
+        <translation>Asistan şu anda başka soruları cevaplıyor. Biraz sonra tekrar deneyin.</translation>
+    </message>
+    <message>
+        <location filename="../core_messages.py" line="260"/>
         <source>The assistant could not be started, or it stopped answering. Try again; an admin can check the Hub&apos;s serving log.</source>
         <translation>Asistan başlatılamadı ya da cevap vermeyi bıraktı. Tekrar deneyin; bir yönetici Hub&apos;ın sunum günlüğüne bakabilir.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="261"/>
+        <location filename="../core_messages.py" line="264"/>
         <source>Streamed answers are not supported yet.</source>
         <translation>Akış halinde cevaplar henüz desteklenmiyor.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="262"/>
+        <location filename="../core_messages.py" line="265"/>
         <source>Files ending in &apos;{suffix}&apos; can&apos;t be added. Use PDF, Word (.docx) or a text file (.txt, .md, .log).</source>
         <translation>&apos;{suffix}&apos; uzantılı dosyalar eklenemiyor. PDF, Word (.docx) ya da bir metin dosyası (.txt, .md, .log) kullanın.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="266"/>
+        <location filename="../core_messages.py" line="269"/>
         <source>The document &apos;{name}&apos; could not be found.</source>
         <translation>&apos;{name}&apos; belgesi bulunamadı.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="267"/>
+        <location filename="../core_messages.py" line="270"/>
         <source>The document &apos;{name}&apos; is larger than 200 MB.</source>
         <translation>&apos;{name}&apos; belgesi 200 MB&apos;tan büyük.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="268"/>
+        <location filename="../core_messages.py" line="271"/>
         <source>The document &apos;{name}&apos; could not be read.</source>
         <translation>&apos;{name}&apos; belgesi okunamadı.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="269"/>
+        <location filename="../core_messages.py" line="272"/>
         <source>The PDF &apos;{name}&apos; is password-protected. Remove the password first.</source>
         <translation>&apos;{name}&apos; PDF&apos;i parola korumalı. Önce parolayı kaldırın.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="272"/>
+        <location filename="../core_messages.py" line="275"/>
         <source>No text could be found in the PDF &apos;{name}&apos;. If it is scanned, the scan may be too faint or blurry to read.</source>
         <translation>&apos;{name}&apos; PDF&apos;inde metin bulunamadı. Taranmış bir belgeyse tarama okunamayacak kadar soluk ya da bulanık olabilir.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="276"/>
+        <location filename="../core_messages.py" line="279"/>
         <source>The PDF &apos;{name}&apos; has scanned pages. Reading them needs the free Tesseract OCR program with Turkish language data, which Tunehive does not download itself. On Windows, install Tesseract from the UB Mannheim installer and tick Turkish under the additional languages; on Linux, install the &apos;tesseract-ocr&apos; and &apos;tesseract-ocr-tur&apos; packages. Then add the document again. If Tesseract is installed somewhere else, set TUNEHIVE_TESSERACT to its path.</source>
         <translation>&apos;{name}&apos; PDF&apos;inde taranmış sayfalar var. Bunları okumak için ücretsiz Tesseract OCR programı ve Türkçe dil verisi gerekir; Tunehive bunları kendisi indirmez. Windows&apos;ta Tesseract&apos;ı UB Mannheim yükleyicisiyle kurun ve ek diller arasında Türkçe&apos;yi işaretleyin; Linux&apos;ta &apos;tesseract-ocr&apos; ve &apos;tesseract-ocr-tur&apos; paketlerini kurun. Ardından belgeyi yeniden ekleyin. Tesseract başka bir yerde kuruluysa TUNEHIVE_TESSERACT değişkenine yolunu yazın.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="280"/>
+        <location filename="../core_messages.py" line="283"/>
         <source>TUNEHIVE_TESSERACT is set to &apos;{path}&apos;, but the Tesseract program is not there.</source>
         <translation>TUNEHIVE_TESSERACT &apos;{path}&apos; olarak ayarlı, ancak Tesseract programı orada değil.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="284"/>
+        <location filename="../core_messages.py" line="287"/>
         <source>The Tesseract program at &apos;{path}&apos; does not start. Reinstall it, then try again.</source>
         <translation>&apos;{path}&apos; konumundaki Tesseract programı başlamıyor. Yeniden kurup tekrar deneyin.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="288"/>
+        <location filename="../core_messages.py" line="291"/>
         <source>Tesseract is installed, but its language data for {languages} is missing. Add it (on Windows, run the Tesseract installer again and tick the language; on Linux, install the &apos;tesseract-ocr-&lt;language&gt;&apos; package), then try again.</source>
         <translation>Tesseract kurulu, ancak {languages} dil verisi eksik. Ekleyip tekrar deneyin (Windows&apos;ta Tesseract yükleyicisini yeniden çalıştırıp dili işaretleyin; Linux&apos;ta &apos;tesseract-ocr-&lt;dil&gt;&apos; paketini kurun).</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="292"/>
+        <location filename="../core_messages.py" line="295"/>
         <source>TUNEHIVE_OCR_LANGUAGES must be Tesseract language codes joined with &apos;+&apos;, like &apos;tur+eng&apos;, not &apos;{languages}&apos;.</source>
         <translation>TUNEHIVE_OCR_LANGUAGES, &apos;+&apos; ile birleştirilmiş Tesseract dil kodları olmalı (&apos;tur+eng&apos; gibi); &apos;{languages}&apos; geçerli değil.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="296"/>
+        <location filename="../core_messages.py" line="299"/>
         <source>Tesseract could not read page {page} of &apos;{name}&apos;. See the log file for details.</source>
         <translation>Tesseract, &apos;{name}&apos; belgesinin {page}. sayfasını okuyamadı. Ayrıntılar için günlük dosyasına bakın.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="300"/>
+        <location filename="../core_messages.py" line="303"/>
         <source>The document &apos;{name}&apos; has no text.</source>
         <translation>&apos;{name}&apos; belgesinde metin yok.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="301"/>
+        <location filename="../core_messages.py" line="304"/>
         <source>There is no document &apos;{name}&apos; in this assistant&apos;s knowledge.</source>
         <translation>Bu asistanın bilgisinde &apos;{name}&apos; adlı bir belge yok.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="302"/>
+        <location filename="../core_messages.py" line="305"/>
         <source>Add documents to the assistant&apos;s knowledge first.</source>
         <translation>Önce asistanın bilgisine belge ekleyin.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="303"/>
+        <location filename="../core_messages.py" line="306"/>
         <source>The documents are not indexed yet. Index them first.</source>
         <translation>Belgeler henüz dizinlenmedi. Önce dizinleyin.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="304"/>
+        <location filename="../core_messages.py" line="307"/>
         <source>The search index is damaged. Index the documents again.</source>
         <translation>Arama dizini bozuk. Belgeleri yeniden dizinleyin.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="305"/>
+        <location filename="../core_messages.py" line="308"/>
         <source>Save the fixed dataset as a new file; the original stays unchanged so earlier runs can still be traced to it.</source>
         <translation>Düzeltilmiş veri setini yeni bir dosya olarak kaydedin; orijinal değişmeden kalır, böylece önceki run&apos;lar hâlâ ona bağlanabilir.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="309"/>
+        <location filename="../core_messages.py" line="312"/>
         <source>The assistant&apos;s documents changed since they were indexed. Index them again first.</source>
         <translation>Asistanın belgeleri dizinlendikten sonra değişti. Önce yeniden dizinleyin.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="313"/>
+        <location filename="../core_messages.py" line="316"/>
         <source>The assistant&apos;s documents changed after the evaluation. Evaluate again so the version is tested with the documents it will use.</source>
         <translation>Asistanın belgeleri değerlendirmeden sonra değişti. Sürümün kullanacağı belgelerle sınanması için yeniden değerlendirin.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="317"/>
+        <location filename="../core_messages.py" line="320"/>
         <source>Version {version_id} answers from the assistant&apos;s documents with the base model; it has no trained adapter.</source>
         <translation>{version_id} sürümü asistanın belgelerinden temel modelle cevap verir; eğitilmiş bir adaptörü yoktur.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="321"/>
+        <location filename="../core_messages.py" line="324"/>
         <source>Evaluate the base model with the assistant&apos;s documents before creating a documents-only version.</source>
         <translation>Yalnızca belgelerle bir sürüm oluşturmadan önce temel modeli asistanın belgeleriyle değerlendirin.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="325"/>
+        <location filename="../core_messages.py" line="328"/>
         <source>This evaluation is already version {version_id}. Evaluate again to make a new version.</source>
         <translation>Bu değerlendirme zaten {version_id} sürümü. Yeni bir sürüm için yeniden değerlendirin.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="329"/>
+        <location filename="../core_messages.py" line="332"/>
         <source>This model has no chat template. Answering from documents without training needs a chat (instruct) model.</source>
         <translation>Bu modelin sohbet şablonu yok. Eğitim olmadan belgelerden cevap vermek için bir sohbet (instruct) modeli gerekir.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="333"/>
+        <location filename="../core_messages.py" line="336"/>
         <source>The base model could not be found.</source>
         <translation>Temel model bulunamadı.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="334"/>
+        <location filename="../core_messages.py" line="337"/>
         <source>This model has no safetensors weights. Tunehive does not load pickle-based weight files, because they can run code.</source>
         <translation>Bu modelin safetensors ağırlıkları yok. Tunehive, kod çalıştırabildikleri için pickle tabanlı ağırlık dosyalarını yüklemez.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="338"/>
+        <location filename="../core_messages.py" line="341"/>
         <source>The size of this model could not be read, so its memory use cannot be estimated.</source>
         <translation>Bu modelin boyutu okunamadı, bu yüzden bellek kullanımı tahmin edilemiyor.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="342"/>
+        <location filename="../core_messages.py" line="345"/>
         <source>No Tunehive project found here. Run &apos;tunehive init&apos; first.</source>
         <translation>Burada bir Tunehive projesi bulunamadı. Önce &apos;tunehive init&apos; çalıştırın.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="343"/>
+        <location filename="../core_messages.py" line="346"/>
         <source>There is already a Tunehive project in this folder.</source>
         <translation>Bu klasörde zaten bir Tunehive projesi var.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="344"/>
+        <location filename="../core_messages.py" line="347"/>
         <source>There is no assistant &apos;{assistant_id}&apos; in this project.</source>
         <translation>Bu projede &apos;{assistant_id}&apos; adlı bir asistan yok.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="345"/>
+        <location filename="../core_messages.py" line="348"/>
         <source>An assistant with the ID &apos;{assistant_id}&apos; already exists.</source>
         <translation>&apos;{assistant_id}&apos; kimlikli bir asistan zaten var.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="346"/>
+        <location filename="../core_messages.py" line="349"/>
         <source>&apos;{field}&apos; is set by the project. Remove it from the recipe.</source>
         <translation>&apos;{field}&apos; alanını proje belirler. Tariften çıkarın.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="347"/>
+        <location filename="../core_messages.py" line="350"/>
         <source>The recipe is for a different assistant than &apos;{assistant_id}&apos;. Remove its &apos;assistant_id&apos; or use the matching assistant.</source>
         <translation>Bu tarif &apos;{assistant_id}&apos; dışında bir asistan için. &apos;assistant_id&apos; alanını çıkarın ya da eşleşen asistanı kullanın.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="351"/>
+        <location filename="../core_messages.py" line="354"/>
         <source>A run with the ID &apos;{run_id}&apos; already exists.</source>
         <translation>&apos;{run_id}&apos; kimlikli bir çalışma zaten var.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="352"/>
+        <location filename="../core_messages.py" line="355"/>
         <source>QLoRA needs an NVIDIA GPU with CUDA.</source>
         <translation>QLoRA, CUDA destekli bir NVIDIA GPU gerektirir.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="353"/>
+        <location filename="../core_messages.py" line="356"/>
         <source>The selected device &apos;{device}&apos; is not available.</source>
         <translation>Seçilen &apos;{device}&apos; cihazı kullanılamıyor.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="354"/>
+        <location filename="../core_messages.py" line="357"/>
         <source>The device ran out of memory. Try a smaller batch size, a shorter maximum length or QLoRA.</source>
         <translation>Cihazın belleği yetmedi. Daha küçük bir batch boyutu, daha kısa bir maksimum uzunluk ya da QLoRA deneyin.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="358"/>
+        <location filename="../core_messages.py" line="361"/>
         <source>The training process stopped unexpectedly.</source>
         <translation>Eğitim işlemi beklenmedik şekilde durdu.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="359"/>
+        <location filename="../core_messages.py" line="362"/>
         <source>Training failed because of an unexpected error. See the log file for details.</source>
         <translation>Eğitim beklenmeyen bir hata nedeniyle başarısız oldu. Ayrıntılar için günlük dosyasına bakın.</translation>
     </message>
