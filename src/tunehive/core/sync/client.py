@@ -9,8 +9,10 @@ training server.
 import hashlib
 import json
 import os
+import ssl
 import tempfile
-from collections.abc import Iterator
+import time
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from types import TracebackType
 from typing import Any, Self, TypeVar
@@ -20,7 +22,7 @@ from pydantic import BaseModel, ValidationError
 
 from tunehive.core.errors import MESSAGES, TunehiveError
 from tunehive.core.eventlog.store import EventLog
-from tunehive.core.sync.connection import HubConnection
+from tunehive.core.sync.connection import HubConnection, ca_context
 from tunehive.protocol.events import dump_event
 from tunehive.protocol.hub_api import (
     API_PREFIX,
@@ -72,27 +74,80 @@ _STATUS_KEYS = {
     409: "hub.conflict",
     413: "hub.request_too_large",
     422: "hub.invalid_request",
+    429: "hub.rate_limited",
 }
+DEFAULT_RETRY_AFTER = 30
+MAX_RETRY_AFTER = 3600
+
+
+class HubRateLimitedError(TunehiveError):
+    """The Hub asked us to slow down (``429``): try again after ``retry_after`` seconds."""
+
+    def __init__(self, retry_after: int) -> None:
+        super().__init__("hub.rate_limited")
+        self.retry_after = retry_after
 
 
 def open_http(base_url: str, timeout: float) -> httpx2.Client:
-    """The HTTP client used when none is given (tests replace this)."""
+    """The HTTP client used when none is given (tests replace this). ``https://`` is
+    verified against the system's certificates."""
     return httpx2.Client(base_url=base_url, timeout=timeout)
+
+
+def open_http_trusting(base_url: str, timeout: float, ca: ssl.SSLContext) -> httpx2.Client:
+    """The HTTP client for a Hub whose certificate comes from the organization's own CA."""
+    return httpx2.Client(base_url=base_url, timeout=timeout, verify=ca)
+
+
+def _unreachable_key(exc: BaseException) -> str:
+    """``hub.certificate_invalid`` if TLS verification failed, else ``hub.unreachable``."""
+    seen: BaseException | None = exc
+    for _ in range(10):  # the cause chain is short; never loop forever
+        if seen is None:
+            break
+        if isinstance(seen, ssl.SSLCertVerificationError):
+            return "hub.certificate_invalid"
+        seen = seen.__cause__ or seen.__context__
+    return "hub.unreachable"
+
+
+def _http_error(response: httpx2.Response) -> TunehiveError:
+    if response.status_code == 429:
+        return HubRateLimitedError(_retry_after(response))
+    return TunehiveError(_error_key(response))
+
+
+def _retry_after(response: httpx2.Response) -> int:
+    value = response.headers.get("Retry-After", "")
+    seconds = int(value) if value.isdigit() and len(value) <= 6 else DEFAULT_RETRY_AFTER
+    return min(max(seconds, 1), MAX_RETRY_AFTER)
 
 
 class _HubHttp:
     """Shared plumbing: requests with a bearer token, errors as message keys."""
+
+    max_rate_wait: float = 0.0
+    """How long, in all, a request may wait and retry when the Hub answers ``429``; 0
+    raises :class:`HubRateLimitedError` at once (the caller retries later)."""
 
     def __init__(
         self,
         connection: HubConnection,
         http: httpx2.Client | None = None,
         timeout: float = DEFAULT_TIMEOUT,
+        sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         """``http`` lets tests pass FastAPI's TestClient (an ``httpx2.Client``)."""
         self.connection = connection
         self._owned = http is None
-        self._http = http or open_http(connection.url, timeout)
+        self._sleep = sleep
+        if http is not None:
+            self._http = http
+        elif connection.ca_bundle is None:
+            self._http = open_http(connection.url, timeout)
+        else:
+            ca = ca_context(Path(connection.ca_bundle))
+            self._http = open_http_trusting(connection.url, timeout, ca)
         self._auth = {"Authorization": f"Bearer {connection.token}"}
         # Long transfers get longer timeouts; a client passed in (tests) keeps its own.
         self._transfer_timeout: Any = TRANSFER_TIMEOUT if self._owned else httpx2.USE_CLIENT_DEFAULT
@@ -129,8 +184,8 @@ class _HubHttp:
         headers = dict(self._auth) if authenticated else {}
         if content_type:
             headers["Content-Type"] = content_type
-        try:
-            response = self._http.request(
+        return self._retrying(
+            lambda: self._http.request(
                 method,
                 API_PREFIX + path,
                 headers=headers,
@@ -138,11 +193,25 @@ class _HubHttp:
                 content=content,
                 params=params,
             )
-        except httpx2.HTTPError as exc:
-            raise TunehiveError("hub.unreachable") from exc
-        if response.status_code >= 400:
-            raise TunehiveError(_error_key(response))
-        return response
+        )
+
+    def _retrying(self, call: Callable[[], httpx2.Response]) -> httpx2.Response:
+        """Make the request; on ``429`` wait and repeat while ``max_rate_wait`` allows."""
+        waited = 0.0
+        while True:
+            try:
+                response = call()
+            except httpx2.HTTPError as exc:
+                raise TunehiveError(_unreachable_key(exc)) from exc
+            if response.status_code < 400:
+                return response
+            error = _http_error(response)
+            if not isinstance(error, HubRateLimitedError):
+                raise error
+            if waited + error.retry_after > self.max_rate_wait:
+                raise error
+            self._sleep(error.retry_after)
+            waited += error.retry_after
 
     def _upload(self, path: str, source: Path, headers: dict[str, str], model: type[T]) -> T:
         """Stream a file to the Hub with ``PUT``."""
@@ -158,18 +227,15 @@ class _HubHttp:
             "Content-Type": "application/octet-stream",
             "Content-Length": str(source.stat().st_size),
         }
-        try:
-            response = self._http.request(
+        response = self._retrying(
+            lambda: self._http.request(
                 "PUT",
                 API_PREFIX + path,
                 headers=all_headers,
-                content=chunks(),
+                content=chunks(),  # a fresh stream for each try
                 timeout=self._transfer_timeout,
             )
-        except httpx2.HTTPError as exc:
-            raise TunehiveError("hub.unreachable") from exc
-        if response.status_code >= 400:
-            raise TunehiveError(_error_key(response))
+        )
         try:
             return model.model_validate_json(response.content)
         except ValidationError as exc:
@@ -193,7 +259,7 @@ class _HubHttp:
             ):
                 if response.status_code >= 400:
                     response.read()
-                    raise TunehiveError(_error_key(response))
+                    raise _http_error(response)
                 announced = response.headers.get(SHA256_HEADER)
                 size = 0
                 for block in response.iter_bytes(CHUNK):
@@ -208,7 +274,7 @@ class _HubHttp:
             os.replace(temporary, target)
         except httpx2.HTTPError as exc:
             Path(temporary).unlink(missing_ok=True)
-            raise TunehiveError("hub.unreachable") from exc
+            raise TunehiveError(_unreachable_key(exc)) from exc
         except BaseException:
             Path(temporary).unlink(missing_ok=True)
             raise
@@ -362,7 +428,12 @@ class HubClient(_HubHttp):
 
 
 class WorkerClient(_HubHttp):
-    """The Hub API as a training server (``tunehive-worker``)."""
+    """The Hub API as a training server (``tunehive-worker``).
+
+    A worker has nobody to retry for it, so it waits out the Hub's rate limits (up to
+    five minutes) rather than losing a result."""
+
+    max_rate_wait = 300.0
 
     def heartbeat(self, hello: WorkerHello) -> WorkerTick:
         return self._request(

@@ -12,10 +12,16 @@ from PySide6.QtWidgets import QApplication
 from pytestqt.qtbot import QtBot
 
 from tunehive.core.assistants.project import Project
-from tunehive.core.identity import LocalIdentity
+from tunehive.core.identity import LocalIdentity, tunehive_home
 from tunehive.core.sync import client as client_module
-from tunehive.core.sync.connection import HubConnection, load_connection, save_connection
+from tunehive.core.sync.connection import (
+    CA_FILE,
+    HubConnection,
+    load_connection,
+    save_connection,
+)
 from tunehive.hub.app import create_app
+from tunehive.hub.limits import HubLimits, Rate
 from tunehive.hub.store import HubStore
 from tunehive.protocol.hub_api import CurrentRun, TeamMember
 from tunehive.studio.chrome import TeamPanel
@@ -208,3 +214,67 @@ def test_unreachable_hub_keeps_events_local(
     qtbot.waitUntil(lambda: window.sync.state == "error", timeout=10_000)
     assert window.top_bar.hub.text() == "● Team server unreachable"
     assert "sent when the connection is back" in window.team.description.text()
+
+
+def test_a_rate_limited_hub_postpones_events_without_an_error(
+    qtbot: QtBot, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with HubStore(":memory:") as store:
+        app = create_app(store, limits=HubLimits(events=Rate(per_minute=1, burst=1)))
+        monkeypatch.setattr(
+            client_module, "open_http", lambda url, timeout: TestClient(app, base_url=url)
+        )
+        user = store.create_user("Ayşe")
+        http = TestClient(app)
+        auth = {"Authorization": f"Bearer {user.token}"}
+        assert http.post("/api/v1/events", json={"events": []}, headers=auth).status_code == 200
+        project = Project.init(tmp_path / "proj", name="p", actor="u_local")
+        with project.event_log() as log:
+            project.create_assistant("Bakım", actor="u_local", sink=log.record)
+
+        sync = SyncClient(None)
+        errors: list[tuple[str, str]] = []
+        sync.status_changed.connect(lambda state, key: errors.append((state, key)))
+        sync.set_event_log(project.event_log_path)
+        with qtbot.waitSignal(sync.team_changed, timeout=10_000):
+            sync.set_connection(HubConnection(url=URL, token=user.token))
+        assert sync.state == "connected"
+        assert ("error", "hub.rate_limited") not in errors
+        with project.event_log() as log:
+            assert len(log.unsynced()) == 1  # still queued
+        assert sync._flush_after > 0  # waits for the Hub's Retry-After
+        sync.set_connection(None)
+
+
+def test_the_hub_dialog_keeps_a_ca_next_to_the_token(
+    qtbot: QtBot, store: HubStore, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    ca = Path(__file__).parents[1] / "fixtures" / "tls" / "test-ca.pem"
+    user = store.create_user("Ayşe")
+    trusted: list[object] = []
+
+    def trusting(url: str, timeout: float, context: object) -> TestClient:
+        trusted.append(context)
+        return client_module.open_http(url, timeout)  # type: ignore[return-value]
+
+    monkeypatch.setattr(client_module, "open_http_trusting", trusting)
+    dialog = HubDialog(None)
+    qtbot.addWidget(dialog)
+    dialog.url.setText("https://hub.test")
+    dialog.token.setText(user.token)
+    dialog.ca_bundle.setText(str(ca))
+    with qtbot.waitSignal(dialog.accepted, timeout=10_000):
+        dialog.try_connect()
+    assert trusted
+    saved = load_connection()
+    assert saved is not None and saved.ca_bundle == str(tunehive_home() / CA_FILE)
+
+    broken = Path(saved.ca_bundle).with_name("broken.pem")
+    broken.write_text("not a certificate", encoding="utf-8")
+    again = HubDialog(saved)
+    qtbot.addWidget(again)
+    assert again.ca_bundle.text() == saved.ca_bundle
+    again.ca_bundle.setText(str(broken))
+    again.try_connect()
+    qtbot.waitUntil(lambda: again.connect_button.isEnabled(), timeout=10_000)
+    assert "CA certificate" in again.status.text()

@@ -30,9 +30,10 @@ from tunehive.core.errors import TunehiveError
 from tunehive.core.fileio import write_model_json
 from tunehive.core.identity import tunehive_home
 from tunehive.core.sync.client import WorkerClient
-from tunehive.core.sync.connection import HubConnection
+from tunehive.core.sync.connection import HubConnection, ca_context, install_ca_bundle
 
 WORKER_FILE = "worker.json"
+WORKER_CA_FILE = "worker-ca.pem"
 EXIT_ERROR = 1
 EXIT_BAD_INPUT = 2
 
@@ -66,6 +67,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     connect = commands.add_parser("connect", help="save the Hub address and this worker's token")
     connect.add_argument("url")
     connect.add_argument("--token-stdin", action="store_true", help="read the token from stdin")
+    connect.add_argument(
+        "--ca-bundle",
+        type=Path,
+        default=None,
+        metavar="FILE",
+        help="PEM file with your organization's CA, for a Hub whose https "
+        "certificate it signed (copied next to the connection, never into a project)",
+    )
     commands.add_parser("status", help="show the saved connection and check it")
     run = commands.add_parser("run", help="take and train jobs until stopped (Ctrl+C)")
     run.add_argument("--work-dir", type=Path, default=None)
@@ -82,7 +91,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         match args.command:
             case "connect":
-                return _connect(args.url, args.token_stdin)
+                return _connect(args.url, args.token_stdin, args.ca_bundle)
             case "status":
                 return _status()
             case _:
@@ -92,10 +101,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         return EXIT_ERROR
 
 
-def _connect(url: str, token_stdin: bool) -> int:
+def _connect(url: str, token_stdin: bool, ca_bundle: Path | None = None) -> int:
+    if ca_bundle is not None:
+        ca_context(ca_bundle)  # a plain message now, before asking for the token
     token = sys.stdin.readline().strip() if token_stdin else getpass.getpass("Worker token: ")
+    ca = str(ca_bundle.resolve()) if ca_bundle is not None else None
     try:
-        connection = HubConnection(url=url, token=token)
+        connection = HubConnection(url=url, token=token, ca_bundle=ca)
     except ValidationError:
         print("That address or token can't be used.", file=sys.stderr)
         return EXIT_BAD_INPUT
@@ -113,6 +125,9 @@ def _connect(url: str, token_stdin: bool) -> int:
                 )
             )
         )
+    if ca_bundle is not None:
+        installed = install_ca_bundle(ca_bundle, name=WORKER_CA_FILE)
+        connection = connection.model_copy(update={"ca_bundle": str(installed)})
     write_model_json(worker_file(), connection)
     print(f"Connected to {connection.url} (token {connection.masked_token()}).")
     print("Start taking jobs with: tunehive-worker run")

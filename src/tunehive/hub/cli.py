@@ -11,6 +11,10 @@
     tunehive-hub worker disable WORKER_ID
     tunehive-hub worker token WORKER_ID
     tunehive-hub serve [--host 127.0.0.1] [--port 8765] [--panel-origin URL]
+                       [--certfile FILE --keyfile FILE]     HTTPS
+                       [--quota 50GB] [--rate-events N] [--rate-uploads N]
+                       [--rate-jobs N] [--rate-chat N]      limits per user
+    tunehive-hub usage [--quota 50GB]               stored bytes per user
 
 The database defaults to ``~/.tunehive/hub/hub.sqlite`` (``--db`` or
 ``$TUNEHIVE_HOME`` change it); uploaded datasets and training results go to a
@@ -20,17 +24,45 @@ in clear.
 
 import argparse
 import ipaddress
+import math
 import os
+import ssl
 import sys
 from collections.abc import Sequence
 from pathlib import Path
 
 from tunehive.core.identity import tunehive_home
 from tunehive.hub.jobs import JobStore
+from tunehive.hub.limits import (
+    DEFAULT_QUOTA_BYTES,
+    ROUTE_GROUPS,
+    HubLimits,
+    Rate,
+    format_size,
+    parse_size,
+)
 from tunehive.hub.store import HubStore
 from tunehive.protocol.registry import ROLES
 
 DEFAULT_PORT = 8765
+QUOTA_HELP = "storage per user, e.g. 50GB or 500MB; 0 means no quota (default: 50GB)"
+
+
+def _size(text: str) -> int:
+    try:
+        return parse_size(text)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("use a size such as 50GB, 500MB or 0") from exc
+
+
+def _per_minute(text: str) -> float:
+    try:
+        value = float(text)
+    except ValueError:
+        value = -1.0
+    if not (math.isfinite(value) and 0 <= value <= 100_000):
+        raise argparse.ArgumentTypeError("use requests per minute, 0 to 100000 (0: no limit)")
+    return value
 
 
 def default_db() -> Path:
@@ -76,6 +108,23 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     serve.add_argument("--device", default="auto", choices=["auto", "cuda", "mps", "cpu"])
     serve.add_argument(
+        "--certfile", type=Path, default=None, help="TLS certificate (PEM): serve HTTPS"
+    )
+    serve.add_argument(
+        "--keyfile", type=Path, default=None, help="the certificate's private key (PEM)"
+    )
+    serve.add_argument("--quota", type=_size, default=DEFAULT_QUOTA_BYTES, help=QUOTA_HELP)
+    defaults = HubLimits()
+    for group in ROUTE_GROUPS:
+        serve.add_argument(
+            f"--rate-{group}",
+            type=_per_minute,
+            default=None,
+            metavar="N",
+            help=f"{group} requests per user and minute "
+            f"(default {defaults.rate(group).per_minute:g}; 0: no limit)",
+        )
+    serve.add_argument(
         "--panel-origin",
         action="append",
         default=[],
@@ -83,6 +132,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="another site allowed to host Tunehive Panel, e.g. https://panel.example.com "
         "(repeatable; the Hub's own /panel/ needs none)",
     )
+
+    usage = commands.add_parser("usage", help="show how much each user stores on the Hub")
+    usage.add_argument("--quota", type=_size, default=DEFAULT_QUOTA_BYTES, help=QUOTA_HELP)
 
     user = commands.add_parser("user", help="manage users")
     user_commands = user.add_subparsers(dest="user_command", required=True)
@@ -120,16 +172,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     files: Path = args.files or db.parent / "files"
     keep_private(db)
     if args.command == "serve":
-        return _serve(
-            db,
-            files,
-            args.host,
-            args.port,
-            args.answer,
-            args.models_dir,
-            args.device,
-            args.panel_origin,
-        )
+        return _serve(db, files, args)
+    if args.command == "usage":
+        return _usage(db, files, args.quota)
     if args.command == "worker":
         return _worker_command(db, args)
     with HubStore(db) as store:
@@ -203,33 +248,98 @@ def _worker_command(db: Path, args: argparse.Namespace) -> int:
     return 0
 
 
-def _serve(
-    db: Path,
-    files: Path,
-    host: str,
-    port: int,
-    answer: bool,
-    models_dir: Path | None,
-    device: str,
-    panel_origins: list[str],
-) -> int:
+def _usage(db: Path, files: Path, quota: int) -> int:
+    from tunehive.hub.usage import UsageStore
+
+    with HubStore(db) as store:
+        rows = UsageStore(store).by_user()
+    limit = format_size(quota) if quota else "none"
+    print(f"Quota per user: {limit}")
+    for row in rows:
+        share = f" ({100 * row.stored_bytes / quota:.0f}%)" if quota else ""
+        print(
+            f"{row.user_id}  {row.display_name:<24} {format_size(row.stored_bytes):>10}{share}"
+            f"  {row.files} files"
+        )
+    counted = sum(row.stored_bytes for row in rows)
+    on_disk = _folder_size(files)
+    print(f"Files folder: {format_size(on_disk)} on disk ({files})")
+    if on_disk > counted:
+        print(
+            f"Not counted for anyone (stored before quotas, or temporary): "
+            f"{format_size(on_disk - counted)}"
+        )
+    return 0
+
+
+def _folder_size(folder: Path) -> int:
+    if not folder.is_dir():
+        return 0
+    return sum(path.stat().st_size for path in folder.rglob("*") if path.is_file())
+
+
+def _limits(args: argparse.Namespace) -> HubLimits:
+    """The defaults, with the rates and quota given on the command line."""
+    defaults = HubLimits()
+    update: dict[str, object] = {"quota_bytes": args.quota}
+    for group in ROUTE_GROUPS:
+        per_minute = getattr(args, f"rate_{group}")
+        if per_minute is not None:
+            # A lower rate gets a smaller burst too: never more than a minute's worth.
+            burst = max(1, min(defaults.rate(group).burst, math.ceil(per_minute)))
+            update[group] = Rate(per_minute=per_minute, burst=burst)
+    return HubLimits.model_validate(defaults.model_dump() | update)
+
+
+def _tls_files(certfile: Path | None, keyfile: Path | None) -> str | None:
+    """None if the certificate and key can be used (or neither is given), else why not."""
+    if certfile is None and keyfile is None:
+        return None
+    if certfile is None or keyfile is None:
+        return "--certfile and --keyfile go together."
+    try:
+        context = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
+        context.load_cert_chain(certfile, keyfile)
+    except (OSError, ssl.SSLError):
+        # Never echo what the files hold: only that they don't fit.
+        return "The certificate or key can't be read, or they don't belong together."
+    if os.name == "posix" and keyfile.stat().st_mode & 0o077:
+        print(f"Warning: others can read {keyfile}; chmod 600 it.", file=sys.stderr)
+    return None
+
+
+def _serve(db: Path, files: Path, args: argparse.Namespace) -> int:
     import uvicorn
 
     from tunehive.hub.app import check_panel_origin, create_app
     from tunehive.hub.files import FileStore
     from tunehive.hub.serving import ProcessServing
 
-    if not _is_loopback(host):
+    host: str = args.host
+    port: int = args.port
+    problem = _tls_files(args.certfile, args.keyfile)
+    if problem is not None:
+        print(problem, file=sys.stderr)
+        return 2
+    scheme = "https" if args.certfile else "http"
+    if scheme == "http" and not _is_loopback(host):
         print(
-            "Warning: the Hub speaks plain HTTP. Outside this computer, put it behind a "
-            "reverse proxy with TLS so tokens are not sent in clear.",
+            "Warning: the Hub speaks plain HTTP. Outside this computer, use --certfile and "
+            "--keyfile, or a reverse proxy with TLS (see the README), so tokens are not "
+            "sent in clear.",
             file=sys.stderr,
         )
     try:
-        origins = [check_panel_origin(origin.rstrip("/").lower()) for origin in panel_origins]
+        origins = [check_panel_origin(o.rstrip("/").lower()) for o in args.panel_origin]
     except ValueError as exc:
         print(f"--panel-origin: {exc}. Use https://host[:port].", file=sys.stderr)
         return 2
+    limits = _limits(args)
+    off = [group for group in ROUTE_GROUPS if limits.rate(group).per_minute == 0]
+    if off:
+        print(f"Note: no rate limit for {', '.join(off)}.", file=sys.stderr)
+    if limits.quota_bytes == 0:
+        print("Note: no storage quota; users can fill the Hub's disk.", file=sys.stderr)
     from tunehive.core.jobs.awake import stay_awake
 
     stay_awake("Tunehive Hub is serving the team")
@@ -237,17 +347,21 @@ def _serve(
     if not store.list_users():
         print("No users yet. Create an admin first: tunehive-hub user add NAME --admin")
     file_store = FileStore(files)
-    serving = ProcessServing(file_store, models_dir, device) if answer else None
-    print(f"Tunehive Hub on http://{host}:{port} (database {db}, files {files})")
-    print(f"Tunehive Panel (phone app): http://{host}:{port}/panel/")
+    serving = ProcessServing(file_store, args.models_dir, args.device) if args.answer else None
+    base = f"{scheme}://{host}:{port}"
+    print(f"Tunehive Hub on {base} (database {db}, files {files})")
+    print(f"Tunehive Panel (phone app): {base}/panel/")
     if serving is not None:
-        print(f"Answering with published assistants: Tunehive Chat on http://{host}:{port}/chat")
+        print(f"Answering with published assistants: Tunehive Chat on {base}/chat")
+    app = create_app(store, files=file_store, serving=serving, panel_origins=origins, limits=limits)
     try:
         uvicorn.run(
-            create_app(store, files=file_store, serving=serving, panel_origins=origins),
+            app,
             host=host,
             port=port,
             log_level="info",
+            ssl_certfile=str(args.certfile) if args.certfile else None,
+            ssl_keyfile=str(args.keyfile) if args.keyfile else None,
         )
     finally:
         if serving is not None:

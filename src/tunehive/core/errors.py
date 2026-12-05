@@ -94,6 +94,19 @@ MESSAGES: Mapping[str, str] = {
     "hub.unexpected_response": "The team server sent an unexpected response.",
     "hub.not_configured": "No team server is set up. Connect to one first.",
     "hub.conflict": "The team server can't do that in the job's current state.",
+    "hub.rate_limited": (
+        "The team server is getting too many requests from you. Try again in a moment."
+    ),
+    "hub.quota_exceeded": (
+        "Your storage space on the team server is full. Ask your Hub admin for more space."
+    ),
+    "hub.certificate_invalid": (
+        "The team server's certificate could not be verified, so nothing was sent. Check "
+        "the address, or ask your Hub admin for the server's CA certificate."
+    ),
+    "hub.ca_bundle_invalid": (
+        "The CA certificate file can't be used. Choose the PEM file your Hub admin gave you."
+    ),
     "job.worker_lost": "The training server stopped responding, so the run was stopped.",
     "job.local_model": (
         "Training on a server needs a model from Hugging Face; the server can't see "

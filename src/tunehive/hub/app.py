@@ -25,9 +25,11 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from tunehive.core.errors import TunehiveError, render_message
 from tunehive.hub.files import FileStore, UploadMismatchError, UploadTooLargeError
 from tunehive.hub.jobs import JobError, JobStore, Worker
+from tunehive.hub.limits import HubLimits, RateLimiter, RouteGroup
 from tunehive.hub.registry import RegistryError, RegistryStore, check_package, read_report
 from tunehive.hub.serving import Answerer, ChatStore
 from tunehive.hub.store import HubStore, User
+from tunehive.hub.usage import UsageStore, dataset_key, package_key, result_key
 from tunehive.protocol.events import SCHEMA_VERSION
 from tunehive.protocol.hub_api import (
     API_PREFIX,
@@ -93,17 +95,21 @@ ASGIApp = Callable[[Scope, Receive, Send], Awaitable[None]]
 
 
 class HubError(Exception):
-    def __init__(self, status: int, key: str) -> None:
+    def __init__(self, status: int, key: str, retry_after: int | None = None) -> None:
         super().__init__(key)
         self.status = status
         self.key = key
+        self.retry_after = retry_after
 
 
-def _error(status: int, key: str) -> JSONResponse:
+def _error(status: int, key: str, retry_after: int | None = None) -> JSONResponse:
     body = ErrorBody(key=key, message=render_message(key))
-    return JSONResponse(body.model_dump(), status_code=status)
+    headers = {"Retry-After": str(retry_after)} if retry_after is not None else None
+    return JSONResponse(body.model_dump(), status_code=status, headers=headers)
 
 
+TOO_LARGE = "hub.request_too_large"
+OVER_QUOTA = "hub.quota_exceeded"
 UPLOAD_PATHS = (
     f"{API_PREFIX}/datasets/",
     f"{API_PREFIX}/worker/jobs/",
@@ -196,23 +202,37 @@ class BodyLimit:
         headers = dict(scope.get("headers") or [])
         declared = headers.get(b"content-length")
         if declared is not None and (not declared.isdigit() or int(declared) > limit):
-            await _error(413, "hub.request_too_large")(scope, receive, send)
+            await _error(413, TOO_LARGE)(scope, receive, send)
             return
         seen = 0
+        too_large = False
+        answered = False
 
         async def limited() -> Message:
-            nonlocal seen
+            nonlocal seen, too_large
             message = await receive()
             if message["type"] == "http.request":
                 seen += len(message.get("body", b""))
                 if seen > limit:
-                    raise HubError(413, "hub.request_too_large")
+                    too_large = True
+                    raise HubError(413, TOO_LARGE)
             return message
 
+        async def answer(message: Message) -> None:
+            # FastAPI turns an error while reading a JSON body into its own 400: once the
+            # body was too large, the answer is our 413 whatever the app says.
+            nonlocal answered
+            if not too_large:
+                await send(message)
+            elif not answered:
+                answered = True
+                await _error(413, TOO_LARGE)(scope, receive, send)
+
         try:
-            await self.app(scope, limited, send)
+            await self.app(scope, limited, answer)
         except HubError as exc:
-            await _error(exc.status, exc.key)(scope, receive, send)
+            if not answered:
+                await _error(exc.status, exc.key)(scope, receive, send)
 
 
 def _static_file(
@@ -233,23 +253,29 @@ def create_app(
     upload_limit: int = MAX_UPLOAD_BYTES,
     serving: Answerer | None = None,
     panel_origins: Sequence[str] = (),
+    limits: HubLimits | None = None,
+    rate_clock: Callable[[], float] | None = None,
 ) -> FastAPI:
     """``files`` holds uploaded datasets, results and version packages; without it,
     remote training and the registry are off. ``serving`` answers with published
     versions (the OpenAI-compatible API and Tunehive Chat); without it, that is off.
     ``panel_origins`` are other sites allowed to call the API from a browser (Tunehive
-    Panel hosted elsewhere); the Hub's own ``/panel/`` needs none."""
+    Panel hosted elsewhere); the Hub's own ``/panel/`` needs none. ``limits`` are the
+    request rates and the storage quota per user (defaults: :class:`HubLimits`)."""
     origins = [check_panel_origin(origin) for origin in panel_origins]
     now: Clock = clock or (lambda: datetime.now(UTC))
     jobs = JobStore(store)
     registry = RegistryStore(store)
     chats = ChatStore(store)
+    usage = UsageStore(store)
+    limits = limits or HubLimits()
+    limiter = RateLimiter(limits, rate_clock) if rate_clock else RateLimiter(limits)
     app = FastAPI(title="Tunehive Hub", docs_url=None, redoc_url=None, openapi_url=None)
     bearer = HTTPBearer(auto_error=False)
 
     @app.exception_handler(HubError)
     async def _hub_error(_request: Request, exc: HubError) -> JSONResponse:
-        return _error(exc.status, exc.key)
+        return _error(exc.status, exc.key, exc.retry_after)
 
     @app.exception_handler(RegistryError)
     async def _registry_error(_request: Request, exc: RegistryError) -> JSONResponse:
@@ -300,6 +326,35 @@ def create_app(
             raise HubError(403, "hub.role_required")
         return user
 
+    refused: set[tuple[str, RouteGroup]] = set()
+    """Who is being turned away now: logged once, not for every refused request."""
+
+    def take(principal: str, group: RouteGroup) -> None:
+        wait = limiter.take(principal, group)
+        if wait is None:
+            refused.discard((principal, group))
+            return
+        if (principal, group) not in refused:
+            refused.add((principal, group))
+            log.warning("rate limit: %s has to wait (%s)", principal, group)
+        raise HubError(429, "hub.rate_limited", retry_after=wait)
+
+    def user_rate(group: RouteGroup) -> Any:
+        """A dependency: the user's bucket for ``group`` must have room."""
+
+        def check(user: Annotated[User, Depends(current_user)]) -> None:
+            take(user.user_id, group)
+
+        return Depends(check)
+
+    def worker_rate(group: RouteGroup) -> Any:
+        """A dependency: the worker's bucket for ``group`` must have room."""
+
+        def check(worker: Annotated[Worker, Depends(current_worker)]) -> None:
+            take(worker.worker_id, group)
+
+        return Depends(check)
+
     CurrentUser = Annotated[User, Depends(current_user)]  # noqa: N806 (a type alias)
     Admin = Annotated[User, Depends(admin)]  # noqa: N806
     Builder = Annotated[User, Depends(builder)]  # noqa: N806
@@ -324,11 +379,29 @@ def create_app(
             raise HubError(404, "hub.not_found")
         return job
 
-    async def receive_upload(request: Request, store_: FileStore, target: Path, sha: str) -> int:
+    def quota_room(request: Request, owner: str, key: str) -> int | None:
+        """Bytes ``owner`` may still store in the file ``key`` (None: no quota).
+
+        Refuses at once when the announced size can't fit: before a byte is stored.
+        """
+        if limits.quota_bytes == 0:
+            return None
+        room = limits.quota_bytes - usage.used(owner) + usage.size_of(key)
+        declared = request.headers.get("content-length", "")
+        if room <= 0 or (declared.isdigit() and int(declared) > room):
+            log.warning("upload refused: %s is over their storage quota", owner)
+            raise HubError(413, OVER_QUOTA)
+        return room
+
+    async def receive_upload(
+        request: Request, store_: FileStore, target: Path, sha: str, room: int | None
+    ) -> int:
         try:
-            return await store_.receive(request.stream(), target, sha)
+            return await store_.receive(request.stream(), target, sha, room)
         except UploadTooLargeError as exc:
-            raise HubError(413, "hub.request_too_large") from exc
+            over_quota = room is not None and room < store_.max_bytes
+            key = OVER_QUOTA if over_quota else TOO_LARGE
+            raise HubError(413, key) from exc
         except UploadMismatchError as exc:
             raise HubError(422, "job.dataset_mismatch") from exc
 
@@ -350,7 +423,7 @@ def create_app(
             role=user.role,
         )
 
-    @app.post(f"{API_PREFIX}/events")
+    @app.post(f"{API_PREFIX}/events", dependencies=[user_rate("events")])
     def post_events(batch: EventBatch, user: CurrentUser) -> BatchResult:
         result = store.append_from_client(list(batch.events), user.user_id, now())
         log.info(
@@ -447,22 +520,26 @@ def create_app(
     ) -> DatasetStatus:
         return DatasetStatus(sha256=sha256, present=store_.has_dataset(sha256, suffix))
 
-    @app.put(f"{API_PREFIX}/datasets/{{sha256}}")
+    @app.put(f"{API_PREFIX}/datasets/{{sha256}}", dependencies=[user_rate("uploads")])
     async def upload_dataset(
         sha256: Annotated[str, Path_(pattern=_SHA256)],
         request: Request,
-        _user: Builder,
+        user: Builder,
         store_: Files,
     ) -> DatasetStatus:
         suffix = request.headers.get(SUFFIX_HEADER, "")
         if suffix not in (".jsonl", ".csv", ".parquet"):
             raise HubError(422, "hub.invalid_request")
         if not store_.has_dataset(sha256, suffix):
-            await receive_upload(request, store_, store_.dataset_path(sha256, suffix), sha256)
+            key = dataset_key(sha256, suffix)
+            room = quota_room(request, user.user_id, key)
+            target = store_.dataset_path(sha256, suffix)
+            size = await receive_upload(request, store_, target, sha256, room)
+            usage.record(key, user.user_id, "dataset", size, now())
             log.info("dataset %s%s stored", sha256[:12], suffix)
         return DatasetStatus(sha256=sha256, present=True)
 
-    @app.post(f"{API_PREFIX}/jobs", status_code=201)
+    @app.post(f"{API_PREFIX}/jobs", status_code=201, dependencies=[user_rate("jobs")])
     def submit_job(request: JobRequest, user: Builder, store_: Files) -> JobInfo:
         training = request.training
         if not store_.has_dataset(training.dataset_sha256, training.dataset_suffix):
@@ -490,14 +567,14 @@ def create_app(
         return own_job(job_id, user)
 
     @app.get(f"{API_PREFIX}/runs/{{run_id}}/job")
-    def job_for_run(run_id: str, user: CurrentUser) -> JobInfo:
+    def job_for_run(run_id: Annotated[str, Path_(pattern=_ID)], user: CurrentUser) -> JobInfo:
         jobs.expire_lost(now())
         job = jobs.job_for_run(run_id)
         if job is None:
             raise HubError(404, "hub.not_found")
         return own_job(job.job_id, user)
 
-    @app.post(f"{API_PREFIX}/jobs/{{job_id}}/cancel")
+    @app.post(f"{API_PREFIX}/jobs/{{job_id}}/cancel", dependencies=[user_rate("jobs")])
     def cancel_job(job_id: JobId, user: CurrentUser) -> JobInfo:
         job = own_job(job_id, user)
         log.info("cancel of job %s requested by %s", job_id, user.user_id)
@@ -551,7 +628,7 @@ def create_app(
             raise HubError(404, "hub.not_found")
         return FileResponse(path, media_type="application/octet-stream")
 
-    @app.post(f"{API_PREFIX}/worker/jobs/{{job_id}}/events")
+    @app.post(f"{API_PREFIX}/worker/jobs/{{job_id}}/events", dependencies=[worker_rate("events")])
     def worker_events(job_id: JobId, batch: EventBatch, worker: CurrentWorker) -> BatchResult:
         job = worker_job(job_id, worker)
         try:
@@ -564,7 +641,7 @@ def create_app(
             accepted=accepted, duplicates=len(batch.events) - accepted, last_seq=None
         )
 
-    @app.post(f"{API_PREFIX}/worker/jobs/{{job_id}}/update")
+    @app.post(f"{API_PREFIX}/worker/jobs/{{job_id}}/update", dependencies=[worker_rate("jobs")])
     def worker_update(job_id: JobId, update: JobUpdate, worker: CurrentWorker) -> JobInfo:
         job = worker_job(job_id, worker)
         try:
@@ -574,7 +651,7 @@ def create_app(
         log.info("job %s is %s", job_id, updated.state)
         return updated
 
-    @app.put(f"{API_PREFIX}/worker/jobs/{{job_id}}/result")
+    @app.put(f"{API_PREFIX}/worker/jobs/{{job_id}}/result", dependencies=[worker_rate("uploads")])
     async def worker_result(
         job_id: JobId, request: Request, worker: CurrentWorker, store_: Files
     ) -> JobInfo:
@@ -582,7 +659,11 @@ def create_app(
         sha = request.headers.get(SHA256_HEADER, "")
         if not re.fullmatch(_SHA256, sha):
             raise HubError(422, "hub.invalid_request")
-        size = await receive_upload(request, store_, store_.result_path(job.job_id), sha)
+        # The result counts against the job's owner: they asked for it.
+        key = result_key(job.job_id)
+        room = quota_room(request, job.actor, key)
+        size = await receive_upload(request, store_, store_.result_path(job.job_id), sha, room)
+        usage.record(key, job.actor, "result", size, now())
         jobs.set_result(job.job_id, sha, size)
         updated = jobs.get_job(job.job_id)
         assert updated is not None
@@ -609,7 +690,10 @@ def create_app(
     def get_registry_assistant(assistant_id: AssistantId, _user: CurrentUser) -> RegistryAssistant:
         return registry.assistant(assistant_id)
 
-    @app.put(f"{API_PREFIX}/registry/{{assistant_id}}/versions/{{version_id}}")
+    @app.put(
+        f"{API_PREFIX}/registry/{{assistant_id}}/versions/{{version_id}}",
+        dependencies=[user_rate("uploads")],
+    )
     async def submit_version(
         assistant_id: AssistantId,
         version_id: VersionId,
@@ -620,9 +704,11 @@ def create_app(
         sha = request.headers.get(SHA256_HEADER, "")
         if not re.fullmatch(_SHA256, sha):
             raise HubError(422, "hub.invalid_request")
+        key = package_key(assistant_id, version_id)
+        room = quota_room(request, user.user_id, key)
         incoming = store_.incoming_path()
         try:
-            size = await receive_upload(request, store_, incoming, sha)
+            size = await receive_upload(request, store_, incoming, sha, room)
             # Hashing a large package takes seconds: off the event loop.
             package = await anyio.to_thread.run_sync(check_package, incoming)
             manifest = package.manifest
@@ -633,6 +719,7 @@ def create_app(
                 target = store_.package_path(assistant_id, version_id)
                 target.parent.mkdir(parents=True, exist_ok=True)
                 incoming.replace(target)
+                usage.record(key, user.user_id, "package", size, now())
                 log.info("version %s/%s submitted by %s", assistant_id, version_id, user.user_id)
             return version
         finally:
@@ -720,7 +807,7 @@ def create_app(
             )
         return ModelList(data=cards)
 
-    @app.post("/v1/chat/completions")
+    @app.post("/v1/chat/completions", dependencies=[user_rate("chat")])
     def chat_completions(request: ChatRequest, user: CurrentUser, store_: Files) -> ChatResponse:
         if serving is None:
             raise HubError(503, "serving.off")
@@ -765,7 +852,7 @@ def create_app(
             ),
         )
 
-    @app.post(f"{API_PREFIX}/feedback", status_code=204)
+    @app.post(f"{API_PREFIX}/feedback", status_code=204, dependencies=[user_rate("chat")])
     def give_feedback(feedback: Feedback, user: CurrentUser) -> None:
         if not chats.rate(user, feedback.completion_id, feedback.rating, feedback.comment, now()):
             raise HubError(404, "hub.not_found")
