@@ -61,6 +61,7 @@ const TEXT = {
   ev_version_published: ["published a version of", "versiyon yayınladı:"],
   ev_version_rolled_back: ["rolled back", "geri aldı:"],
   ev_knowledge_indexed: ["indexed documents for", "belgeleri indeksledi:"],
+  ev_questions_generated: ["generated questions for", "soru üretti:"],
   ev_feedback_received: ["rated an answer of", "bir cevabı puanladı:"],
   someone: ["Someone", "Biri"],
   connected: ["Connected to", "Bağlı Hub:"],

@@ -6,7 +6,8 @@ A documents-only evaluation uses the base model alone (:func:`generate_plain_ans
 Decoding is greedy with a fixed ``max_new_tokens`` so results are comparable.
 """
 
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Literal
 
@@ -117,6 +118,21 @@ def generate_plain_answers(
     Used for documents-only versions: the model is loaded once, in full precision as
     serving loads it, and prompts use its chat template.
     """
+    with plain_chat_model(resolved, device_preference, settings, cancel_requested) as answer:
+        return {name: answer(items) for name, items in item_sets.items()}
+
+
+@contextmanager
+def plain_chat_model(
+    resolved: ResolvedModel,
+    device_preference: str,
+    settings: GenerationSettings,
+    cancel_requested: Callable[[], bool] = lambda: False,
+) -> Iterator[Callable[[Sequence[EvalItem]], list[str]]]:
+    """A base chat model, loaded once: call it with questions to get greedy answers.
+
+    The memory is freed when the ``with`` block ends.
+    """
     from tunehive.core.training.runner import choose_device, load_base_model
 
     hardware = detect_hardware()
@@ -125,15 +141,16 @@ def generate_plain_answers(
     if not getattr(tokenizer, "chat_template", None):
         raise TunehiveError("evaluation.needs_chat_model")
     model.to(device)  # type: ignore[arg-type]
-    results: dict[str, list[str]] = {}
     try:
-        answer = _Answerer(model, tokenizer, device, "chat", settings, cancel_requested)
-        for name, items in item_sets.items():
-            results[name] = answer([render_prompt(tokenizer, item, "chat") for item in items])
+        answerer = _Answerer(model, tokenizer, device, "chat", settings, cancel_requested)
+
+        def answer(items: Sequence[EvalItem]) -> list[str]:
+            return answerer([render_prompt(tokenizer, item, "chat") for item in items])
+
+        yield answer
     finally:
         del model
         free_device_memory()
-    return results
 
 
 class _Answerer:

@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
     QTableWidgetItem,
     QWidget,
 )
+from shiboken6 import isValid
 
 from tunehive.core.assistants.project import RunSummary
 from tunehive.core.assistants.versions import VersionRecord, latest_trained_version
@@ -351,11 +352,16 @@ class EvaluationPage(QWidget):
         self.eval_path.setToolTip(str(path))
         self._set_info(self.tr("Checking the eval set…"), error=False)
         self._update_actions()
-        run_in_background(
-            lambda: load_eval_set(path),
-            lambda eval_set: self._on_eval_set(path, eval_set),
-            lambda exc: self._on_eval_set_error(path, exc),
-        )
+
+        def checked(eval_set: EvalSet) -> None:
+            if isValid(self.eval_info):  # the page may be gone (Studio closed meanwhile)
+                self._on_eval_set(path, eval_set)
+
+        def failed(exc: Exception) -> None:
+            if isValid(self.eval_info):
+                self._on_eval_set_error(path, exc)
+
+        run_in_background(lambda: load_eval_set(path), checked, failed)
 
     def _on_eval_set(self, path: Path, eval_set: EvalSet) -> None:
         if path != self.eval_set_path:

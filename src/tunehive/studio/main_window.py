@@ -38,7 +38,7 @@ from tunehive.core.eventlog.store import EventLog
 from tunehive.core.export.export import EXPORT_RECORD, ExportRecord
 from tunehive.core.export.process import ExportJob, ExportProcess
 from tunehive.core.identity import LocalIdentity
-from tunehive.core.jobs.child import JobResult
+from tunehive.core.jobs.child import PROCESS_CRASHED, JobResult
 from tunehive.core.knowledge.base import Hit, IndexInfo, KnowledgeBase, knowledge_folder
 from tunehive.core.models.hardware import HardwareInfo
 from tunehive.core.models.sources import ModelRef
@@ -64,6 +64,9 @@ from tunehive.core.sync.client import HubClient
 from tunehive.core.sync.connection import HubConnection, load_connection
 from tunehive.core.sync.registry import submit_version
 from tunehive.core.sync.remote import fetch_result, needs_follow, pull_events, submit_run
+from tunehive.core.synthetic.process import LOG_FILE as QUESTIONS_LOG
+from tunehive.core.synthetic.process import QuestionJob, QuestionProcess, parse_progress
+from tunehive.core.synthetic.questions import QuestionSettings, Review
 from tunehive.core.training.config import TrainingConfig
 from tunehive.core.training.history import RunHistory
 from tunehive.core.training.process import CONFIG_FILE, TrainingProcess
@@ -99,6 +102,7 @@ from tunehive.studio.notify import Notifier
 from tunehive.studio.pages import NewAssistantDialog, OverviewPage, WelcomePage
 from tunehive.studio.palette import Command, run_palette
 from tunehive.studio.publish import PublishPage
+from tunehive.studio.questions import QuestionsPage, QuestionsSnapshot
 from tunehive.studio.screens import Screen
 from tunehive.studio.server_dialog import ServerDialog
 from tunehive.studio.sync import SyncClient
@@ -125,6 +129,7 @@ def _as_tunehive_error(exc: Exception) -> TunehiveError:
 
 
 LAST_EVAL_SET_KEY = "last_eval_set"
+QUESTIONS_MODEL_KEY = "questions/model"
 SHORTCUTS: dict[str, str] = {
     "palette": "Ctrl+K",
     "home": "Ctrl+1",
@@ -193,6 +198,22 @@ class ActiveEvaluation:
         self.log_file.close()
 
 
+class ActiveQuestions:
+    """Question writing started from this window, and the files it writes to."""
+
+    def __init__(
+        self, process: QuestionProcess, bridge: JobBridge, log: EventLog, log_file: TextIO
+    ) -> None:
+        self.process = process
+        self.bridge = bridge
+        self.log = log
+        self.log_file = log_file
+
+    def close(self) -> None:
+        self.log.close()
+        self.log_file.close()
+
+
 class ActiveExport:
     """An export started from this window."""
 
@@ -221,6 +242,7 @@ class MainWindow(QMainWindow):
         self.active: ActiveRun | None = None
         self.evaluation: ActiveEvaluation | None = None
         self.exporting: ActiveExport | None = None
+        self.writing_questions: ActiveQuestions | None = None
         self.setWindowTitle("Tunehive Studio")
         self.resize(1320, 820)
 
@@ -237,11 +259,13 @@ class MainWindow(QMainWindow):
         self.export_page = ExportPage()
         self.publish_page = PublishPage()
         self.knowledge_page = KnowledgePage()
+        self.questions_page = QuestionsPage()
         self.editor_page = DataEditorPage()
         self.prepare = Screen(
             [
                 ("dataset", self.tr("Dataset"), self.dataset_step),
                 ("knowledge", self.tr("Documents"), self.knowledge_page),
+                ("questions", self.tr("Questions"), self.questions_page),
                 ("model", self.tr("Base model"), self.model_step),
                 ("settings", self.tr("Settings"), self.training_step.setup),
             ]
@@ -350,6 +374,16 @@ class MainWindow(QMainWindow):
         self.knowledge_page.remove_requested.connect(self.remove_document)
         self.knowledge_page.index_requested.connect(self.index_documents)
         self.knowledge_page.search_requested.connect(self.search_documents)
+        questions = self.questions_page
+        saved_model = settings.value(QUESTIONS_MODEL_KEY)
+        if isinstance(saved_model, str) and saved_model:
+            questions.model.setText(saved_model)
+        questions.generate_requested.connect(self.write_questions)
+        questions.cancel_requested.connect(self.cancel_questions)
+        questions.generation_selected.connect(self.load_questions)
+        questions.review_requested.connect(self.review_questions)
+        questions.edit_requested.connect(self.edit_question)
+        questions.export_requested.connect(self.use_approved_questions)
         self.publish_page.action_requested.connect(self.registry_action)
         last_eval_set = settings.value(LAST_EVAL_SET_KEY)
         if isinstance(last_eval_set, str) and last_eval_set and Path(last_eval_set).is_file():
@@ -549,6 +583,8 @@ class MainWindow(QMainWindow):
             self.load_registry()
         if step == "knowledge":
             self.load_knowledge()
+        if step == "questions":
+            self.load_questions()
         if step == "settings":
             self.training_step.show_setup()
             self.refresh_workers()
@@ -847,6 +883,186 @@ class MainWindow(QMainWindow):
 
         run_in_background(load, done, failed)
 
+    # --- questions from the documents -------------------------------------------------------
+
+    def load_questions(self, generation_id: str | None = None) -> None:
+        """Show the assistant's generations and one of them (default: the shown one, else
+        the newest)."""
+        project, assistant_id = self.project, self.assistant_id
+        if project is None or assistant_id is None:
+            return
+        wanted = generation_id or self.questions_page.snapshot.generation_id
+
+        def load() -> QuestionsSnapshot:
+            from tunehive.core.synthetic.review import load_generation
+            from tunehive.core.synthetic.run import list_generations
+
+            base = KnowledgeBase(knowledge_folder(project.assistant_dir(assistant_id)))
+            records = list_generations(project, assistant_id)
+            ids = [r.generation_id for r in records]
+            chosen = wanted if wanted in ids else None
+            if chosen is None and ids:
+                chosen = ids[0]  # the newest
+            candidates = []
+            if chosen is not None:
+                candidates = load_generation(project, assistant_id, chosen)[1]
+            return QuestionsSnapshot(len(base.documents()), records, chosen, candidates)
+
+        def show(snapshot: QuestionsSnapshot) -> None:
+            if self.assistant_id == assistant_id:
+                self.questions_page.set_snapshot(snapshot)
+
+        run_in_background(load, show, self._on_error)
+
+    def write_questions(self, model: str, count: int) -> None:
+        project, assistant_id = self.project, self.assistant_id
+        page = self.questions_page
+        if project is None or assistant_id is None:
+            return
+        if (busy := self.busy_message()) is not None:
+            page.show_status(busy, error=True)
+            return
+        from tunehive.core.synthetic.run import new_generation_id
+
+        self.settings.setValue(QUESTIONS_MODEL_KEY, model)
+        folder = Path(model)
+        ref = (
+            ModelRef(source="local", ref=str(folder.resolve()))
+            if folder.is_absolute() and folder.is_dir()
+            else ModelRef(source="hf", ref=model)
+        )
+        job = QuestionJob(
+            project_root=project.root,
+            assistant_id=assistant_id,
+            generation_id=new_generation_id(),
+            model=ref,
+            actor=self.identity.user_id,
+            settings=QuestionSettings(count=count),
+        )
+        bridge = JobBridge(self)
+        process = QuestionProcess(job, bridge.emit_event, bridge.emit_log)
+        active = ActiveQuestions(
+            process,
+            bridge,
+            project.event_log(),
+            (process.job_dir / QUESTIONS_LOG).open("a", encoding="utf-8"),
+        )
+        self.writing_questions = active
+
+        def on_log(line: str) -> None:
+            active.log_file.write(line + "\n")
+            progress = parse_progress(line)
+            if progress is not None and self.writing_questions is active:
+                page.show_progress(*progress)
+
+        bridge.event_received.connect(active.log.record)
+        bridge.log_received.connect(on_log)
+        bridge.finished.connect(lambda result: self._on_questions_finished(active, result))
+        bridge.crashed.connect(lambda _message: self._on_questions_finished(active, None))
+        page.set_busy(True, generating=True)
+        page.show_status(self.tr("Loading the model (downloaded once)…"))
+        process.start()
+        bridge.watch(process.wait)
+
+    def _on_questions_finished(self, active: ActiveQuestions, result: object) -> None:
+        if self.writing_questions is not active:
+            return
+        self.writing_questions = None
+        active.close()
+        page = self.questions_page
+        page.set_busy(False)
+        outcome = result if isinstance(result, JobResult) else JobResult(status="failed")
+        if outcome.status == "failed":
+            message = text.error_message(outcome.error_code or PROCESS_CRASHED)
+            page.show_status(
+                self.tr("Writing questions failed: %1").replace("%1", message), error=True
+            )
+            self.notifier.notify(self.tr("Writing questions failed"), message, "failure")
+        elif outcome.status == "cancelled":
+            page.show_status(self.tr("Stopped. The questions written so far are kept."))
+        else:
+            page.show_status(self.tr("Done. Review the questions below."))
+            self.notifier.notify(
+                self.tr("Questions written"),
+                self.tr("Review them: only approved questions are used."),
+                "success",
+            )
+        self.load_questions(active.process.job.generation_id)
+
+    def cancel_questions(self) -> None:
+        if self.writing_questions is not None:
+            self.writing_questions.process.cancel()
+
+    def _change_questions(self, change: Callable[[Project, str, str], object]) -> None:
+        """Apply a review change to the shown generation, then show it again."""
+        project, assistant_id = self.project, self.assistant_id
+        generation_id = self.questions_page.snapshot.generation_id
+        if project is None or assistant_id is None or generation_id is None:
+            return
+        page = self.questions_page
+
+        def failed(exc: Exception) -> None:
+            page.show_status(text.exception_message(exc), error=True)
+
+        run_in_background(
+            lambda: change(project, assistant_id, generation_id),
+            lambda _result: self.load_questions(generation_id),
+            failed,
+        )
+
+    def review_questions(self, ids: list[str], review: str) -> None:
+        from tunehive.core.synthetic.review import set_review
+
+        actor = self.identity.user_id
+        decision = cast(Review, review)
+        self._change_questions(
+            lambda project, assistant_id, generation_id: set_review(
+                project, assistant_id, generation_id, set(ids), decision, actor
+            )
+        )
+
+    def edit_question(self, candidate_id: str, question: str, answer: str) -> None:
+        from tunehive.core.synthetic.review import edit_pair
+
+        actor = self.identity.user_id
+        self._change_questions(
+            lambda project, assistant_id, generation_id: edit_pair(
+                project, assistant_id, generation_id, candidate_id, question, answer, actor
+            )
+        )
+
+    def use_approved_questions(self) -> None:
+        """Save the approved pairs as a dataset and an eval set, and choose them."""
+        from tunehive.core.synthetic.review import ExportedQuestions, export_approved
+
+        project, assistant_id = self.project, self.assistant_id
+        generation_id = self.questions_page.snapshot.generation_id
+        if project is None or assistant_id is None or generation_id is None:
+            return
+        page = self.questions_page
+
+        def done(exported: ExportedQuestions) -> None:
+            if exported.train_path is not None:
+                self.dataset_step.load(exported.train_path)
+            if exported.eval_path is not None:
+                self.settings.setValue(LAST_EVAL_SET_KEY, str(exported.eval_path))
+                self.evaluation_page.set_eval_set(exported.eval_path)
+            page.show_status(
+                self.tr(
+                    "Saved %1 training pairs and %2 evaluation questions in the project's "
+                    "data folder. They are chosen as the dataset and the eval set."
+                )
+                .replace("%1", text.integer(exported.train_rows))
+                .replace("%2", text.integer(exported.eval_rows))
+            )
+
+        def failed(exc: Exception) -> None:
+            page.show_status(text.exception_message(exc), error=True)
+
+        run_in_background(
+            lambda: export_approved(project, assistant_id, generation_id), done, failed
+        )
+
     # --- documents (the knowledge step) ----------------------------------------------------
 
     def _knowledge_base(self) -> KnowledgeBase | None:
@@ -1038,6 +1254,8 @@ class MainWindow(QMainWindow):
                     raise
 
         def show(result: tuple[list[VersionRecord], RegistryAssistant | None]) -> None:
+            if not isValid(page):  # the window closed while the Hub answered
+                return
             local, registry = result
             page.set_data(
                 local,
@@ -1709,7 +1927,7 @@ class MainWindow(QMainWindow):
         self.evaluation_page.set_busy(False)
         outcome = result if isinstance(result, JobResult) else JobResult(status="failed")
         if outcome.status == "failed":
-            message = text.error_message(outcome.error_code or "job.process_crashed")
+            message = text.error_message(outcome.error_code or PROCESS_CRASHED)
             self.evaluation_page.show_status(
                 self.tr("Evaluation failed: %1").replace("%1", message), error=True
             )
@@ -1826,7 +2044,7 @@ class MainWindow(QMainWindow):
         outcome = result if isinstance(result, JobResult) else JobResult(status="failed")
         out_dir = active.process.job.out_dir
         if outcome.status == "failed":
-            message = text.error_message(outcome.error_code or "job.process_crashed")
+            message = text.error_message(outcome.error_code or PROCESS_CRASHED)
             self.export_page.show_status(
                 self.tr("Export failed: %1").replace("%1", message), error=True
             )
@@ -1861,6 +2079,8 @@ class MainWindow(QMainWindow):
             return self.tr("An evaluation is running. Wait for it to finish first.")
         if self.exporting is not None:
             return self.tr("An export is running. Wait for it to finish first.")
+        if self.writing_questions is not None:
+            return self.tr("Questions are being written. Wait for it to finish first.")
         return None
 
     # --- shortcuts and the command palette ------------------------------------------------
@@ -2222,6 +2442,12 @@ class MainWindow(QMainWindow):
         elif self.evaluation is not None and self.evaluation.process.running:
             title = self.tr("Evaluation is running")
             question = self.tr("Evaluation stops when Studio closes. Cancel it and quit?")
+        elif self.writing_questions is not None and self.writing_questions.process.running:
+            title = self.tr("Questions are being written")
+            question = self.tr(
+                "Writing stops when Studio closes; the questions written so far are kept. "
+                "Stop it and quit?"
+            )
         elif self.exporting is not None and self.exporting.process.running:
             title = self.tr("Export is running")
             question = self.tr(
@@ -2247,6 +2473,17 @@ class MainWindow(QMainWindow):
         self.stop_active_run(timeout_seconds)
         self.stop_evaluation(timeout_seconds)
         self.stop_export(timeout_seconds)
+        self.stop_questions(timeout_seconds)
+
+    def stop_questions(self, timeout_seconds: float) -> None:
+        active = self.writing_questions
+        if active is None:
+            return
+        active.process.cancel(grace_seconds=timeout_seconds)
+        self._wait_until(lambda: self.writing_questions is not active, timeout_seconds + 5)
+        if self.writing_questions is active:
+            active.process.kill()
+            self._on_questions_finished(active, None)
 
     def stop_export(self, timeout_seconds: float) -> None:
         active = self.exporting

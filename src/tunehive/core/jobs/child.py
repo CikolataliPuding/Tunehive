@@ -22,6 +22,8 @@ from tunehive.protocol.events import Event, dump_event
 
 EVENT_PREFIX = "@@tunehive-event "
 RESULT_PREFIX = "@@tunehive-result "
+PROCESS_CRASHED = "job.process_crashed"
+"""The error key when a job ends without reporting how it ended."""
 
 
 class JobResult(BaseModel):
