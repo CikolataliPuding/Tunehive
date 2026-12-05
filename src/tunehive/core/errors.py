@@ -267,6 +267,8 @@ MESSAGES: Mapping[str, str] = {
         "Writing questions failed because of an unexpected error. See the log file for details."
     ),
     "questions.not_found": "There are no generated questions '{generation_id}' for this assistant.",
+    "questions.empty_pair": "Write both a question and an answer.",
+    "questions.none_approved": "Approve some questions first: only approved ones are saved.",
     "editor.same_file": (
         "Save the fixed dataset as a new file; the original stays unchanged so earlier "
         "runs can still be traced to it."

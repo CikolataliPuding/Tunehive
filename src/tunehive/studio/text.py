@@ -17,6 +17,7 @@ from tunehive.protocol.events import (
     Event,
     FeedbackReceived,
     KnowledgeIndexed,
+    QuestionsGenerated,
     TrainingCancelled,
     TrainingFailed,
     TrainingFinished,
@@ -259,6 +260,13 @@ def describe_event(event: Event, names: Mapping[str, str]) -> str:
                 .replace("%1", integer(p.documents))
                 .replace("%2", integer(p.chunks))
                 .replace("%3", assistant)
+            )
+        case QuestionsGenerated(payload=p):
+            return (
+                translate("StudioText", "Wrote %1 questions for %2 (%3 passed the checks)")
+                .replace("%1", integer(p.generated))
+                .replace("%2", assistant)
+                .replace("%3", integer(p.kept_train + p.kept_eval))
             )
         case UserOnline():
             return translate("StudioText", "Came online")

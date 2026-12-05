@@ -316,6 +316,8 @@ CORE_MESSAGES = (
     QT_TRANSLATE_NOOP(
         "StudioText", "There are no generated questions '{generation_id}' for this assistant."
     ),
+    QT_TRANSLATE_NOOP("StudioText", "Write both a question and an answer."),
+    QT_TRANSLATE_NOOP("StudioText", "Approve some questions first: only approved ones are saved."),
     QT_TRANSLATE_NOOP(
         "StudioText",
         "Save the fixed dataset as a new file; the original stays unchanged so earlier runs can still be traced to it.",

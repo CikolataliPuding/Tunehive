@@ -145,6 +145,11 @@ class Candidate(BaseModel):
     rejected: Rejection | None = None
     """Why the checks kept it out; None when it passed them."""
     review: Review = "pending"
+    reviewed_by: str | None = None
+    """The user ID of whoever approved, rejected or edited it."""
+    original_question: str | None = None
+    original_answer: str | None = None
+    """What the model wrote, when a person changed it."""
 
 
 # --- passages ------------------------------------------------------------------------
