@@ -8,9 +8,12 @@ the instruction format's ``input``, or before the question in a chat message.
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict
 
-from tunehive.core.knowledge.base import Hit, IndexInfo, VectorIndex
+from tunehive.core.knowledge.base import Hit, IndexInfo, RetrievalSettings, VectorIndex
+from tunehive.core.text import words
+
+__all__ = ["RetrievalSettings", "Retriever", "Source", "context_text", "sources"]
 
 Embedder = Callable[[Sequence[str]], list[list[float]]]
 
@@ -19,13 +22,10 @@ INSTRUCTION = (
     "say that you don't know. Mention the passage numbers you used, like [1]."
 )
 
-
-class RetrievalSettings(BaseModel):
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    k: int = Field(default=4, ge=1, le=20)
-    max_context_chars: int = Field(default=3500, ge=500, le=50_000)
-    """Passages beyond this many characters are left out (the prompt must fit)."""
+CANDIDATES_PER_PASSAGE = 3
+"""How many more hits than ``k`` are looked at, to replace near duplicates."""
+NEAR_DUPLICATE = 0.8
+"""Share of the shorter passage's words found in the other one."""
 
 
 class Source(BaseModel):
@@ -48,7 +48,7 @@ class Retriever:
     ) -> None:
         self.index = index
         self.embed = embed
-        self.settings = settings or RetrievalSettings()
+        self.settings = settings or index.info.retrieval_settings
 
     @property
     def info(self) -> IndexInfo:
@@ -75,16 +75,27 @@ class Retriever:
 
     def retrieve(self, question: str) -> list[Hit]:
         """The best passages, or none if even the best is too far from the question."""
-        hits = self.index.search(self.embed([question])[0], self.settings.k)
+        settings = self.settings
+        wanted = settings.k * (CANDIDATES_PER_PASSAGE if settings.skip_near_duplicates else 1)
+        hits = self.index.search(self.embed([question])[0], wanted)
         floor = self.index.info.min_score
         if not hits or (floor is not None and hits[0].score < floor):
             return []
         kept: list[Hit] = []
+        kept_words: list[set[str]] = []
         used = 0
         for hit in hits:
-            if kept and used + len(hit.chunk.text) > self.settings.max_context_chars:
+            if len(kept) == settings.k:
                 break
+            if kept and used + len(hit.chunk.text) > settings.max_context_chars:
+                break
+            hit_words = set(words(hit.chunk.text))
+            if settings.skip_near_duplicates and any(
+                _overlap(hit_words, other) > NEAR_DUPLICATE for other in kept_words
+            ):
+                continue
             kept.append(hit)
+            kept_words.append(hit_words)
             used += len(hit.chunk.text)
         return kept
 
@@ -109,8 +120,17 @@ def context_text(hits: Sequence[Hit]) -> str:
     blocks = [INSTRUCTION]
     for number, hit in enumerate(hits, start=1):
         chunk = hit.chunk
-        blocks.append(f"[{number}] ({chunk.document_name}, p. {chunk.page})\n{chunk.text}")
+        # The heading tells the model which report a passage is from, so it doesn't mix
+        # up passages of similar documents.
+        heading = f" {chunk.heading}" if chunk.heading else ""
+        blocks.append(f"[{number}] ({chunk.document_name}, p. {chunk.page}){heading}\n{chunk.text}")
     return "\n\n".join(blocks)
+
+
+def _overlap(a: set[str], b: set[str]) -> float:
+    if not a or not b:
+        return 0.0
+    return len(a & b) / min(len(a), len(b))
 
 
 def sources(hits: Sequence[Hit]) -> list[Source]:

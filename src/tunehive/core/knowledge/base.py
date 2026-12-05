@@ -72,9 +72,31 @@ DEFAULT_MIN_SCORE = 0.23
 """Measured with the default embedding model on Turkish questions: every question the
 documents answered scored at least 0.24, and 11 of 14 unrelated ones scored below 0.23.
 Questions close to the documents' topic can still pass; the prompt then asks the model
-to say it doesn't know."""
+to say it doesn't know.
+
+Measuring the floor per document set against everyday questions was tried: on 16
+Turkish general-knowledge passages it refused 2 of 16 real questions (everyday
+questions match such documents well), and on lab reports it changed nothing."""
 
 NOT_FOUND_ANSWER = "I couldn't find the answer to this in the documents."
+
+
+class RetrievalSettings(BaseModel):
+    """How many passages a question gets. Stored with the index, so a version answers
+    the way it was evaluated even after the defaults change."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    k: int = Field(default=8, ge=1, le=20)
+    max_context_chars: int = Field(default=5000, ge=500, le=50_000)
+    """Passages beyond this many characters are left out (the prompt must fit)."""
+    skip_near_duplicates: bool = True
+    """Leave out a passage that repeats one already chosen (the same report saved as both
+    DOCX and PDF, say), so the room goes to different passages."""
+
+
+LEGACY_RETRIEVAL = RetrievalSettings(k=4, max_context_chars=3500, skip_near_duplicates=False)
+"""What indexes built before the settings were stored with them used."""
 
 
 class KnowledgeManifest(BaseModel):
@@ -88,7 +110,8 @@ class KnowledgeManifest(BaseModel):
 class IndexInfo(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    format_version: Literal[1] = 1
+    format_version: Literal[1, 2] = 2
+    """2: chunks carry headings, and ``retrieval`` is stored."""
     knowledge_version_id: str
     embedding_model_id: str
     embedding_model_revision: str | None
@@ -101,6 +124,12 @@ class IndexInfo(BaseModel):
     """Below this best-passage score the assistant says it doesn't know (None: never)."""
     not_found_answer: str = Field(default=NOT_FOUND_ANSWER, min_length=1, max_length=500)
     """What the assistant answers then, in the organization's own words."""
+    retrieval: RetrievalSettings | None = None
+    """None in indexes from before format 2: they use :data:`LEGACY_RETRIEVAL`."""
+
+    @property
+    def retrieval_settings(self) -> RetrievalSettings:
+        return self.retrieval or LEGACY_RETRIEVAL
 
 
 class Hit(BaseModel):
@@ -246,11 +275,13 @@ class KnowledgeBase:
         *,
         min_score: float | None = DEFAULT_MIN_SCORE,
         not_found_answer: str = NOT_FOUND_ANSWER,
+        retrieval: RetrievalSettings | None = None,
     ) -> IndexInfo:
         """Embed every chunk and write the index; returns what it was built from.
 
         ``min_score`` and ``not_found_answer`` decide when and how the assistant says it
-        doesn't know; they travel with the index into every version made from it.
+        doesn't know; they travel with the index into every version made from it, like
+        ``retrieval``.
         """
         import numpy as np
         from safetensors.numpy import save_file
@@ -262,7 +293,7 @@ class KnowledgeBase:
         vectors: list[list[float]] = []
         for start in range(0, len(chunks), EMBED_BATCH):
             batch = chunks[start : start + EMBED_BATCH]
-            vectors.extend(embed([c.text for c in batch]))
+            vectors.extend(embed([c.search_text for c in batch]))
             if progress is not None:
                 progress(min(start + EMBED_BATCH, len(chunks)), len(chunks))
         matrix = np.asarray(vectors, dtype=np.float32)
@@ -289,6 +320,7 @@ class KnowledgeBase:
             built_at=datetime.now(UTC),
             min_score=min_score,
             not_found_answer=not_found_answer,
+            retrieval=retrieval or RetrievalSettings(),
         )
         write_model_json(staging / INDEX_FILE, info)
         target = self.folder / INDEX
