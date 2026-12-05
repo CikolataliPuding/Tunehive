@@ -24,7 +24,8 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from tunehive.core.errors import TunehiveError
 from tunehive.core.eventlog.store import EventLog
-from tunehive.core.fileio import write_model_json
+from tunehive.core.fileio import write_model_json, write_text_atomic
+from tunehive.core.templates import TemplateRef
 from tunehive.core.training.config import TrainingConfig
 from tunehive.core.training.process import CONFIG_FILE
 from tunehive.core.training.record import RUN_RECORD_FILE, RunRecord
@@ -72,6 +73,9 @@ class Assistant(BaseModel):
     description: str = Field(default="", max_length=2000)
     created_at: AwareDatetime
     created_by: Id
+    template: TemplateRef | None = None
+    """The task template it was made from (:mod:`tunehive.core.templates`); None for
+    assistants made without one, and for those made before templates existed."""
 
 
 class RunSummary(BaseModel):
@@ -141,6 +145,7 @@ class Project:
         sink: EventSink,
         description: str = "",
         assistant_id: str | None = None,
+        template: TemplateRef | None = None,
     ) -> Assistant:
         """Create an assistant and emit ``assistant.created``."""
         if assistant_id is None:
@@ -153,10 +158,15 @@ class Project:
             description=description,
             created_at=_now(),
             created_by=actor,
+            template=template,
         )
         folder = self.assistant_dir(assistant.assistant_id)
         (folder / "runs").mkdir(parents=True)
-        write_model_json(folder / ASSISTANT_FILE, assistant)
+        # Without a template the file stays as before templates existed.
+        skip = {"template"} if template is None else None
+        write_text_atomic(
+            folder / ASSISTANT_FILE, assistant.model_dump_json(indent=2, exclude=skip) + "\n"
+        )
         sink(
             AssistantCreated(
                 actor=actor,

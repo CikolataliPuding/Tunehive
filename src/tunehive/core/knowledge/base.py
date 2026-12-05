@@ -28,7 +28,7 @@ from typing import Literal
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from tunehive.core.errors import TunehiveError
-from tunehive.core.fileio import write_model_json
+from tunehive.core.fileio import write_model_json, write_text_atomic
 from tunehive.core.knowledge.chunking import CHUNKING_ID, Chunk, ChunkSettings, chunk_document
 from tunehive.core.knowledge.documents import (
     Document,
@@ -126,6 +126,9 @@ class IndexInfo(BaseModel):
     """What the assistant answers then, in the organization's own words."""
     retrieval: RetrievalSettings | None = None
     """None in indexes from before format 2: they use :data:`LEGACY_RETRIEVAL`."""
+    answer_instruction: str | None = Field(default=None, min_length=1, max_length=2000)
+    """The instruction in front of the passages, set by the assistant's task template;
+    None: Tunehive's default (``retrieval.INSTRUCTION``)."""
 
     @property
     def retrieval_settings(self) -> RetrievalSettings:
@@ -276,12 +279,13 @@ class KnowledgeBase:
         min_score: float | None = DEFAULT_MIN_SCORE,
         not_found_answer: str = NOT_FOUND_ANSWER,
         retrieval: RetrievalSettings | None = None,
+        answer_instruction: str | None = None,
     ) -> IndexInfo:
         """Embed every chunk and write the index; returns what it was built from.
 
         ``min_score`` and ``not_found_answer`` decide when and how the assistant says it
         doesn't know; they travel with the index into every version made from it, like
-        ``retrieval``.
+        ``retrieval`` and ``answer_instruction`` (how the model is asked to answer).
         """
         import numpy as np
         from safetensors.numpy import save_file
@@ -321,8 +325,11 @@ class KnowledgeBase:
             min_score=min_score,
             not_found_answer=not_found_answer,
             retrieval=retrieval or RetrievalSettings(),
+            answer_instruction=answer_instruction,
         )
-        write_model_json(staging / INDEX_FILE, info)
+        # Without a template's instruction the file stays as before templates existed.
+        skip = {"answer_instruction"} if answer_instruction is None else None
+        write_text_atomic(staging / INDEX_FILE, info.model_dump_json(indent=2, exclude=skip) + "\n")
         target = self.folder / INDEX
         shutil.rmtree(target, ignore_errors=True)
         staging.replace(target)

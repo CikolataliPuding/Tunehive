@@ -25,6 +25,7 @@ from tunehive.core.synthetic.run import (
     questions_dir,
     read_generation,
 )
+from tunehive.core.templates import EvalAdvice, resolve
 
 
 class ExportedQuestions(BaseModel):
@@ -106,20 +107,24 @@ def edit_pair(
     return updated
 
 
-def eval_row(candidate: Candidate) -> dict[str, object]:
-    """An eval set row. An answer with numbers is checked by its numbers (a regex that
-    accepts a decimal comma or point), since a model rarely repeats the whole sentence;
-    other answers are compared with ROUGE-L."""
+def eval_row(candidate: Candidate, advice: EvalAdvice | None = None) -> dict[str, object]:
+    """An eval set row. By default an answer with numbers is checked by its numbers (a
+    regex that accepts a decimal comma or point), since a model rarely repeats the whole
+    sentence; other answers are compared with ROUGE-L. A task template can choose other
+    checks (``advice``)."""
+    advice = advice or EvalAdvice()
     row: dict[str, object] = {"id": candidate.id, "prompt": candidate.question}
     values = sorted(numbers(candidate.answer), key=len, reverse=True)
-    if values:
+    if values and advice.number_check == "regex":
         lookaheads = "".join(
             f"(?=.*?(?<![\\d.,]){re.escape(v).replace(re.escape('.'), '[.,]')}(?![\\d]))"
             for v in values
         )
         row.update(check="regex", pattern=f"(?s){lookaheads}", reference=candidate.answer)
+    elif values:
+        row.update(check=advice.number_check, reference=candidate.answer)
     else:
-        row.update(check="rouge_l", reference=candidate.answer)
+        row.update(check=advice.text_check, reference=candidate.answer)
     return row
 
 
@@ -129,7 +134,8 @@ def export_approved(project: Project, assistant_id: str, generation_id: str) -> 
     Files are named after the assistant and the generation, so exporting again after
     more reviewing replaces them.
     """
-    _, candidates = load_generation(project, assistant_id, generation_id)
+    record, candidates = load_generation(project, assistant_id, generation_id)
+    template = resolve(record.template)
     approved = [c for c in candidates if c.review == "approved"]
     if not approved:
         raise TunehiveError("questions.none_approved")
@@ -139,7 +145,8 @@ def export_approved(project: Project, assistant_id: str, generation_id: str) -> 
     train: list[dict[str, object]] = [
         {"instruction": c.question, "output": c.answer} for c in approved if c.split == "train"
     ]
-    evals = [eval_row(c) for c in approved if c.split == "eval"]
+    advice = template.evaluation if template is not None else None
+    evals = [eval_row(c, advice) for c in approved if c.split == "eval"]
     train_path = _write_jsonl(data / f"{stem}-train.jsonl", train)
     eval_path = _write_jsonl(data / f"{stem}-eval.jsonl", evals)
     return ExportedQuestions(

@@ -33,6 +33,7 @@ from tunehive.core.models.hardware import HardwareInfo
 from tunehive.core.models.sources import ModelRef
 from tunehive.core.ssh.client import ServerCheck
 from tunehive.core.ssh.protocol import ModelStatus
+from tunehive.core.templates import TaskTemplate
 from tunehive.core.training.history import RunHistory
 from tunehive.core.training.presets import PRESETS
 from tunehive.protocol.jobs import WorkerInfo
@@ -445,6 +446,9 @@ class TrainingSetup(QWidget):
         self.draft = draft
         self.hardware: HardwareInfo | None = None
         self.has_assistant = True
+        self.template: TaskTemplate | None = None
+        """The assistant's task template: its preset is the default, and its model
+        sizes are shown as advice."""
         layout = page_layout(self)
         header, _ = page_header(
             self.tr("Training"),
@@ -491,6 +495,9 @@ class TrainingSetup(QWidget):
         preset_layout.addLayout(preset_buttons)
         self.preset_note = label("", "Secondary", word_wrap=True)
         preset_layout.addWidget(self.preset_note)
+        self.template_note = label("", "Secondary", word_wrap=True)
+        self.template_note.hide()
+        preset_layout.addWidget(self.template_note)
         settings.body.addWidget(self.preset_row)
         form = QFormLayout()
         self.form = form
@@ -627,7 +634,7 @@ class TrainingSetup(QWidget):
         if on:
             self.draft.preset = None  # keep the preset's values as a starting point
         elif self.draft.preset is None:
-            self.draft.preset = "balanced"
+            self.draft.preset = self.template.models.preset if self.template else "balanced"
         for widget in (
             self.method,
             self.epochs,
@@ -642,6 +649,35 @@ class TrainingSetup(QWidget):
         self.advanced.setVisible(on and self.advanced_toggle.isChecked())
         self.preset_row.setVisible(not on)
         self.refresh()
+
+    def set_template(self, template: TaskTemplate | None) -> None:
+        """Start from the template's preset (in simple mode) and show its advice.
+
+        The preset changes only with the template: the assistant is loaded again after
+        every action, and a preset the user picked must stay."""
+        changed = template != self.template
+        self.template = template
+        if changed and template is not None and self.draft.preset is not None:
+            self.draft.preset = template.models.preset
+        self.refresh()
+
+    def _show_template(self) -> None:
+        template = self.template
+        if template is None:
+            self.template_note.hide()
+            return
+        models = template.models
+        note = (
+            self.tr("The %1 template suggests base models of %2 to %3 parameters.")
+            .replace("%1", text.template_text(template.title))
+            .replace("%2", text.params_b(models.min_params_b))
+            .replace("%3", text.params_b(models.max_params_b))
+        )
+        model = self.draft.model
+        if model is not None and not models.fits(model.shape.num_parameters / 1e9):
+            note += " " + self.tr("The chosen model is outside this range.")
+        self.template_note.setText(note)
+        self.template_note.show()
 
     def _choose_preset(self, name: str) -> None:
         if name in PRESETS:
@@ -989,6 +1025,7 @@ class TrainingSetup(QWidget):
         self.advanced.set_settings(draft.advanced)
         self._label_advanced()
         self._show_preset()
+        self._show_template()
 
         preview = draft.preview
         if preview is not None:

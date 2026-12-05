@@ -1,0 +1,38 @@
+{
+  "format_version": 1,
+  "template_id": "course-assistant",
+  "version": 1,
+  "title": "Course assistant",
+  "summary": "Answers students' questions from the syllabus, lecture notes and lab handouts.",
+  "guide": "Add the syllabus, lecture notes, lab handouts and announcements. Answers explain in plain language and name the lecture or page, so students can read on. The assistant says so when the course material doesn't cover a question.",
+  "not_found_answer": "The course material doesn't cover this. Please ask the instructor or a teaching assistant.",
+  "answer": {
+    "say_unknown": true,
+    "cite_sources": true,
+    "concise": false,
+    "rules": [
+      "Explain in plain language for a student, and define the terms the passages define.",
+      "Name the lecture, handout or page the answer comes from."
+    ]
+  },
+  "models": {
+    "min_params_b": 0.5,
+    "max_params_b": 4,
+    "preset": "balanced"
+  },
+  "evaluation": {
+    "text_check": "semantic",
+    "number_check": "regex"
+  },
+  "questions": {
+    "prompt_id": "qa-v2",
+    "focus": [
+      "Prefer questions a student asks: definitions, explanations of concepts, deadlines, grading rules and lab procedures."
+    ]
+  },
+  "example_questions": [
+    "How is the final grade calculated?",
+    "What does activation energy mean?",
+    "Which safety rules apply in the lab?"
+  ]
+}

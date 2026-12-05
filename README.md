@@ -34,6 +34,7 @@ Tunehive is a platform for building private AI assistants that specialize in an 
 | Registry and roles | Submit a version to the Hub; a reviewer (someone else) approves or rejects it, then publishes it; roll back to an earlier version at any time. Roles: admin, reviewer, builder, member. Every step is in the activity log with who did it. |
 | Review and fix data | In Studio, open any dataset (also one that fails the checks), see every row with its likely problems explained in plain words (empty, repeated question, very long, very short answer, answer that only repeats the question), fix rows in a form, remove duplicates or empty rows in one click, add rows, and add answers rated 👎 in Chat as rows to fix. Saving writes a new file with a record of what changed; the original never changes. |
 | Knowledge (RAG) | Add PDF, Word and text documents to an assistant; they are split into passages that remember their page and indexed with a local multilingual embedding model. Evaluation gives every question its best passages, a version keeps its own copy of the index, and the served assistant answers from the passages and names its sources (document and page) in the API and in Chat. |
+| Task templates | Start an assistant from a template (General Q&A, maintenance manual, SOC, course): it sets how answers from the documents are written, the "not found" answer, what generated questions ask about and how they are checked, and suggests model sizes and a preset. Recorded by ID and version in the assistant and its versions. See [Task templates](#task-templates). |
 | Answering and feedback | The Hub answers with published versions through an OpenAI-compatible API and Tunehive Chat (a small web page); users rate answers, and the team reads the rated questions and answers to improve the next version. |
 | Remote training | Train on a team GPU server: `tunehive-worker` takes queued runs from the Hub (outgoing connections only), streams progress back and returns the adapter. Choose the server in Studio or with `tunehive train --remote`. Without a Hub, train on your own GPU server over SSH: Studio lists the hosts of `~/.ssh/config`, or use `tunehive train --ssh HOST`. |
 | Studio | Desktop app: new-run wizard with data preview and memory check, live training view with loss and validation curves, evaluation screen with answers side by side and version creation, export as a merged model or an adapter, a team panel with your teammates' live training progress, English and Turkish UI. |
@@ -194,6 +195,33 @@ It runs in its own process like training (progress, Ctrl+C keeps what was writte
 In Studio, the **Questions** tab (Prepare, next to Documents) does the same with a progress bar, then lists the pairs with their source and status. Select pairs to approve or reject them, or rewrite one ("Save and approve" keeps what the model wrote and who changed it); the checks' rejects are hidden unless asked for, and can still be approved. **Use approved pairs** writes the approved training pairs as an instruction dataset and the approved evaluation pairs as an eval set into the project's `data/` folder, and picks them for the next run and evaluation. An eval answer with numbers is checked by its numbers (a regex that accepts a decimal comma or point); other answers by ROUGE-L.
 
 On the 31 lab reports, Qwen2.5-1.5B wrote 45 pairs from 26 passages; the checks kept 20 (20 too vague, 4 about sources, 1 not in the passage). Most of the 20 ask about the reports' content (laws, error sources, measured values), a few are trivial ("How many mL at step 8?"), which is what the review is for. A larger model on a team server will need less of it.
+
+### Task templates
+
+A task template is a ready starting point for a common kind of assistant, chosen when the assistant is created:
+
+| Template | ID | Answers | Base models | Preset | Eval checks for generated questions |
+|---|---|---|---|---|---|
+| General Q&A over documents | `general-qa` | Tunehive's defaults: only from the passages, names them, says when they don't cover it | 0.5B–8B | Balanced | numbers by regex, else ROUGE-L |
+| Maintenance manual assistant | `maintenance-manual` | short, numbered steps, values and part numbers copied exactly, safety warnings repeated | 1.5B–8B | Balanced | numbers by regex, else ROUGE-L |
+| Security operations (SOC) assistant | `soc-assistant` | short, follows the runbook's order, never invents indicators, commands or hosts, names severity and escalation | 3B–14B | Best quality | numbers by regex, else meaning (`semantic`) |
+| Course assistant | `course-assistant` | plain language for students, names the lecture or page | 0.5B–4B | Balanced | numbers by regex, else meaning (`semantic`) |
+
+```bash
+uv run tunehive assistant templates                                  # what each one sets
+uv run tunehive assistant create "Pump manual" --template maintenance-manual
+```
+
+In Studio, **New assistant** has a template list (General Q&A is preselected; "No template" starts empty). The overview then shows the template's guide and example questions, and the training setup starts with its preset and says which model sizes it suggests.
+
+What a template changes, and where it is recorded:
+
+- *Answers from the documents:* the template's answer style becomes the instruction in front of the passages, and its not-found answer ("The manuals don't cover this. Ask the maintenance supervisor before going ahead.") replaces Tunehive's. Both are stored with the search index when the documents are indexed, so every version made from it keeps its own copy and answers the way it was evaluated, even after the template changes. They apply to answers with documents; a fine-tuned version without documents answers as it was trained.
+- *Questions from the documents:* the template's focus ("Prefer questions a technician asks on the job: procedures, intervals, torque values ...") is added to the question-writing prompt, which otherwise stays the same (`qa-v2`). The generation record stores the prompt ID, the focus and the template.
+- *Eval sets from approved questions:* the template picks the check types (`regex` or `rouge_l` for answers with numbers, `rouge_l` or `semantic` for others).
+- *Training:* only advice. The preset and model sizes are a starting point; the run records the settings it really used.
+
+`assistant.json` records the template as an ID and a version (`{"template_id": "maintenance-manual", "version": 1}`), and so does every version record. Templates are JSON files in `src/tunehive/core/templates/builtin/`, one per template version (`<id>-v<version>.json`): a change is a new file with the next version number, and old versions stay, so an assistant keeps the template it was made with. Assistants made without a template, or before templates existed, work as before, and their files don't change. Texts people read (title, summary, guide, examples, the not-found answer) are English and translated in Studio (`--sync-core` lists them for the translation tool); texts the model reads (answer rules, question focus) stay in English like Tunehive's other prompts. Like before, Studio writes the not-found answer in its UI language and the CLI in English (or `--not-found-answer`).
 
 ### Training on a team server
 

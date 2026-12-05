@@ -544,128 +544,128 @@
 <context>
     <name>DatasetStep</name>
     <message>
-        <location filename="../wizard.py" line="80"/>
+        <location filename="../wizard.py" line="81"/>
         <source>Dataset</source>
         <translation>Veri seti</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="82"/>
+        <location filename="../wizard.py" line="83"/>
         <source>A JSONL, CSV or Parquet file in instruction format or chat (messages) format, or a dataset from Hugging Face.</source>
         <translation>Instruction ya da chat (messages) formatında bir JSONL, CSV veya Parquet dosyası, ya da Hugging Face&apos;ten bir veri seti.</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="90"/>
+        <location filename="../wizard.py" line="91"/>
         <source>No file chosen</source>
         <translation>Dosya seçilmedi</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="92"/>
+        <location filename="../wizard.py" line="93"/>
         <source>Choose file…</source>
         <translation>Dosya seç…</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="93"/>
+        <location filename="../wizard.py" line="94"/>
         <source>From Hugging Face…</source>
         <translation>Hugging Face&apos;ten…</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="105"/>
+        <location filename="../wizard.py" line="106"/>
         <source>Rows</source>
         <translation>Satır</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="106"/>
+        <location filename="../wizard.py" line="107"/>
         <source>Format</source>
         <translation>Format</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="107"/>
+        <location filename="../wizard.py" line="108"/>
         <source>Training / validation</source>
         <translation>Eğitim / doğrulama</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="115"/>
+        <location filename="../wizard.py" line="116"/>
         <source>First rows</source>
         <translation>İlk satırlar</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="122"/>
+        <location filename="../wizard.py" line="123"/>
         <source>Review and fix…</source>
         <translation>Gözden geçir ve düzelt…</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="124"/>
+        <location filename="../wizard.py" line="125"/>
         <source>See every row, find likely problems, fix them and save a new file.</source>
         <translation>Her satırı görün, olası sorunları bulun, düzeltin ve yeni bir dosya olarak kaydedin.</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="128"/>
+        <location filename="../wizard.py" line="129"/>
         <source>Continue to model</source>
         <translation>Modele geç</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="146"/>
+        <location filename="../wizard.py" line="147"/>
         <source>Choose a dataset</source>
         <translation>Bir veri seti seçin</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="148"/>
+        <location filename="../wizard.py" line="149"/>
         <source>Datasets (*.jsonl *.csv *.parquet);;All files (*)</source>
         <translation>Veri setleri (*.jsonl *.csv *.parquet);;Tüm dosyalar (*)</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="162"/>
+        <location filename="../wizard.py" line="163"/>
         <source>Downloading %1 from Hugging Face…</source>
         <translation>%1, Hugging Face&apos;ten indiriliyor…</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="182"/>
+        <location filename="../wizard.py" line="183"/>
         <source>Checking the dataset…</source>
         <translation>Veri seti kontrol ediliyor…</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="203"/>
+        <location filename="../wizard.py" line="204"/>
         <source>Use Review and fix to correct these rows.</source>
         <translation>Bu satırları düzeltmek için Gözden geçir ve düzelt&apos;i kullanın.</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="220"/>
-        <location filename="../wizard.py" line="258"/>
+        <location filename="../wizard.py" line="221"/>
+        <location filename="../wizard.py" line="259"/>
         <source>Instruction</source>
         <translation>Talimat</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="220"/>
+        <location filename="../wizard.py" line="221"/>
         <source>Chat</source>
         <translation>Sohbet</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="224"/>
+        <location filename="../wizard.py" line="225"/>
         <source>From Hugging Face: %1 (%2), license %3</source>
         <translation>Hugging Face&apos;ten: %1 (%2), lisans %3</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="227"/>
+        <location filename="../wizard.py" line="228"/>
         <source>unknown</source>
         <translation>bilinmiyor</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="236"/>
+        <location filename="../wizard.py" line="237"/>
         <source>%1 duplicate rows will be skipped.</source>
         <translation>%1 tekrar eden satır atlanacak.</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="247"/>
+        <location filename="../wizard.py" line="248"/>
         <source>Conversation</source>
         <translation>Konuşma</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="258"/>
+        <location filename="../wizard.py" line="259"/>
         <source>Input</source>
         <translation>Girdi</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="258"/>
+        <location filename="../wizard.py" line="259"/>
         <source>Output</source>
         <translation>Çıktı</translation>
     </message>
@@ -1250,47 +1250,47 @@
 <context>
     <name>HubDatasetDialog</name>
     <message>
-        <location filename="../wizard.py" line="1398"/>
+        <location filename="../wizard.py" line="1435"/>
         <source>Dataset from Hugging Face</source>
         <translation>Hugging Face&apos;ten veri seti</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1405"/>
+        <location filename="../wizard.py" line="1442"/>
         <source>The dataset is downloaded from huggingface.co into this project&apos;s data folder, with a note of its exact version and license. Training then uses that local copy.</source>
         <translation>Veri seti huggingface.co&apos;dan bu projenin data klasörüne, tam sürümü ve lisansıyla birlikte indirilir. Eğitim bu yerel kopyayı kullanır.</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1418"/>
+        <location filename="../wizard.py" line="1455"/>
         <source>optional</source>
         <translation>isteğe bağlı</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1419"/>
+        <location filename="../wizard.py" line="1456"/>
         <source>Dataset</source>
         <translation>Veri seti</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1420"/>
+        <location filename="../wizard.py" line="1457"/>
         <source>Split</source>
         <translation>Bölüm</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1421"/>
+        <location filename="../wizard.py" line="1458"/>
         <source>Subset</source>
         <translation>Alt küme</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1428"/>
+        <location filename="../wizard.py" line="1465"/>
         <source>Cancel</source>
         <translation>İptal</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1429"/>
+        <location filename="../wizard.py" line="1466"/>
         <source>Download</source>
         <translation>İndir</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1448"/>
+        <location filename="../wizard.py" line="1485"/>
         <source>Enter a dataset ID like org/name, and a split such as train.</source>
         <translation>org/ad biçiminde bir veri seti ID&apos;si ve train gibi bir bölüm girin.</translation>
     </message>
@@ -1618,52 +1618,52 @@
 <context>
     <name>LatestRunCard</name>
     <message>
-        <location filename="../pages.py" line="197"/>
+        <location filename="../pages.py" line="201"/>
         <source>Latest run</source>
         <translation>Son eğitim</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="201"/>
+        <location filename="../pages.py" line="205"/>
         <source>Try it</source>
         <translation>Dene</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="202"/>
+        <location filename="../pages.py" line="206"/>
         <source>Evaluate</source>
         <translation>Değerlendir</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="203"/>
+        <location filename="../pages.py" line="207"/>
         <source>Run again</source>
         <translation>Tekrar eğit</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="204"/>
+        <location filename="../pages.py" line="208"/>
         <source>A new run with this run&apos;s dataset, model and settings</source>
         <translation>Bu eğitimin veri seti, modeli ve ayarlarıyla yeni bir eğitim</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="205"/>
+        <location filename="../pages.py" line="209"/>
         <source>Open</source>
         <translation>Aç</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="246"/>
+        <location filename="../pages.py" line="250"/>
         <source>started %1</source>
         <translation>%1 başladı</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="251"/>
+        <location filename="../pages.py" line="255"/>
         <source>loss %1</source>
         <translation>loss %1</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="260"/>
+        <location filename="../pages.py" line="264"/>
         <source>%1% · step %2 / %3</source>
         <translation>%%1 · adım %2 / %3</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="268"/>
+        <location filename="../pages.py" line="272"/>
         <source>about %1 left</source>
         <translation>yaklaşık %1 kaldı</translation>
     </message>
@@ -1694,393 +1694,393 @@
 <context>
     <name>MainWindow</name>
     <message>
-        <location filename="../main_window.py" line="434"/>
+        <location filename="../main_window.py" line="435"/>
         <source>That project name can&apos;t be used.</source>
         <translation>Bu proje adı kullanılamaz.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="481"/>
+        <location filename="../main_window.py" line="488"/>
         <source>Create your first assistant</source>
         <translation>İlk asistanınızı oluşturun</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="483"/>
+        <location filename="../main_window.py" line="490"/>
         <source>An assistant groups the runs and versions for one job.</source>
         <translation>Bir asistan, tek bir iş için yapılan çalışmaları ve sürümleri bir arada tutar.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="666"/>
+        <location filename="../main_window.py" line="678"/>
         <source>The settings of this run could not be read.</source>
         <translation>Bu eğitimin ayarları okunamadı.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="687"/>
+        <location filename="../main_window.py" line="699"/>
         <source>The settings of run %1 are loaded. Change what you want to try, then start.</source>
         <translation>%1 eğitiminin ayarları yüklendi. Denemek istediğinizi değiştirip başlatın.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="744"/>
+        <location filename="../main_window.py" line="756"/>
         <source>Create an assistant first.</source>
         <translation>Önce bir asistan oluşturun.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="785"/>
+        <location filename="../main_window.py" line="797"/>
         <source>estimated</source>
         <translation>tahmini</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="801"/>
+        <location filename="../main_window.py" line="813"/>
         <source>Opening the dataset…</source>
         <translation>Veri seti açılıyor…</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="816"/>
+        <location filename="../main_window.py" line="828"/>
         <source>Leave without saving?</source>
         <translation>Kaydetmeden çıkılsın mı?</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="817"/>
+        <location filename="../main_window.py" line="829"/>
         <source>Your changes to the dataset are not saved. The original file is unchanged.</source>
         <translation>Veri setindeki değişiklikleriniz kaydedilmedi. Orijinal dosya değişmedi.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="832"/>
+        <location filename="../main_window.py" line="844"/>
         <source>Saved %1 rows to %2. Training will use the fixed file.</source>
         <translation>%1 satır %2 dosyasına kaydedildi. Eğitim düzeltilmiş dosyayı kullanacak.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="861"/>
+        <location filename="../main_window.py" line="873"/>
         <source>Rated 👎 in Chat by %1 (%2).</source>
         <translation>Chat&apos;te %1 tarafından 👎 verildi (%2).</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="866"/>
+        <location filename="../main_window.py" line="878"/>
         <source>Comment: %1</source>
         <translation>Yorum: %1</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="873"/>
+        <location filename="../main_window.py" line="885"/>
         <source>%1 answers rated 👎 were added as rows to fix.</source>
         <translation>👎 alan %1 cevap düzeltilecek satır olarak eklendi.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="877"/>
+        <location filename="../main_window.py" line="889"/>
         <source>No new answers rated 👎 for this assistant.</source>
         <translation>Bu asistan için 👎 alan yeni bir cevap yok.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1088"/>
+        <location filename="../main_window.py" line="1109"/>
         <source>Reading the documents…</source>
         <translation>Belgeler okunuyor…</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1125"/>
+        <location filename="../main_window.py" line="1146"/>
         <source>Remove %1?</source>
         <translation>%1 kaldırılsın mı?</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1127"/>
+        <location filename="../main_window.py" line="1148"/>
         <source>The assistant will no longer answer from this document. Versions made before keep their own copy of the index.</source>
         <translation>Asistan artık bu belgeden cevap vermeyecek. Daha önce oluşturulan versiyonlar dizinin kendi kopyalarını korur.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1143"/>
+        <location filename="../main_window.py" line="1169"/>
         <source>Loading the embedding model (downloaded once, about 470 MB)…</source>
         <translation>Gömme modeli yükleniyor (bir kez indirilir, yaklaşık 470 MB)…</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1145"/>
+        <location filename="../main_window.py" line="1174"/>
         <source>I couldn&apos;t find the answer to this in the documents.</source>
         <translation>Bu sorunun cevabını belgelerde bulamadım.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1176"/>
+        <location filename="../main_window.py" line="1208"/>
         <source>Indexed %1 documents, %2 passages.</source>
         <translation>%1 belge, %2 bölüm dizinlendi.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1226"/>
+        <location filename="../main_window.py" line="1258"/>
         <source>Searching…</source>
         <translation>Aranıyor…</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1271"/>
+        <location filename="../main_window.py" line="1305"/>
         <source>Publish %1?</source>
         <translation>%1 yayınlansın mı?</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1273"/>
+        <location filename="../main_window.py" line="1307"/>
         <source>The team will use %1 from now on. The version published now is retired and can be published again later.</source>
         <translation>Takım bundan sonra %1 kullanacak. Şu an yayında olan versiyon emekliye ayrılır ve daha sonra yeniden yayınlanabilir.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1296"/>
+        <location filename="../main_window.py" line="1330"/>
         <source>%1 was sent to the team server.</source>
         <translation>%1 takım sunucusuna gönderildi.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1297"/>
+        <location filename="../main_window.py" line="1331"/>
         <source>%1 is approved.</source>
         <translation>%1 onaylandı.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1298"/>
+        <location filename="../main_window.py" line="1332"/>
         <source>%1 is rejected.</source>
         <translation>%1 reddedildi.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1299"/>
+        <location filename="../main_window.py" line="1333"/>
         <source>%1 is published.</source>
         <translation>%1 yayınlandı.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1300"/>
+        <location filename="../main_window.py" line="1334"/>
         <source>%1 is published again.</source>
         <translation>%1 yeniden yayınlandı.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1336"/>
+        <location filename="../main_window.py" line="1370"/>
         <source>Sending the run to the training server…</source>
         <translation>Run eğitim sunucusuna gönderiliyor…</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1345"/>
+        <location filename="../main_window.py" line="1379"/>
         <source>The run is queued on the training server.</source>
         <translation>Run eğitim sunucusunda sıraya alındı.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1453"/>
+        <location filename="../main_window.py" line="1487"/>
         <source>Run %1 finished on the training server; its result is here.</source>
         <translation>%1 run&apos;ı eğitim sunucusunda bitti; sonucu bu bilgisayarda.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1450"/>
-        <location filename="../main_window.py" line="1470"/>
+        <location filename="../main_window.py" line="1484"/>
+        <location filename="../main_window.py" line="1504"/>
         <source>a server</source>
         <translation>bir sunucu</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="266"/>
-        <location filename="../main_window.py" line="2161"/>
+        <location filename="../main_window.py" line="267"/>
+        <location filename="../main_window.py" line="2195"/>
         <source>Dataset</source>
         <translation>Veri seti</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="267"/>
-        <location filename="../main_window.py" line="2162"/>
+        <location filename="../main_window.py" line="268"/>
+        <location filename="../main_window.py" line="2196"/>
         <source>Documents</source>
         <translation>Belgeler</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="268"/>
+        <location filename="../main_window.py" line="269"/>
         <source>Questions</source>
         <translation>Sorular</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="269"/>
-        <location filename="../main_window.py" line="2163"/>
+        <location filename="../main_window.py" line="270"/>
+        <location filename="../main_window.py" line="2197"/>
         <source>Base model</source>
         <translation>Temel model</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="270"/>
+        <location filename="../main_window.py" line="271"/>
         <source>Settings</source>
         <translation>Ayarlar</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="275"/>
-        <location filename="../main_window.py" line="2165"/>
+        <location filename="../main_window.py" line="276"/>
+        <location filename="../main_window.py" line="2199"/>
         <source>Training</source>
         <translation>Eğitim</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="276"/>
-        <location filename="../main_window.py" line="2166"/>
+        <location filename="../main_window.py" line="277"/>
+        <location filename="../main_window.py" line="2200"/>
         <source>Evaluation</source>
         <translation>Değerlendirme</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="277"/>
-        <location filename="../main_window.py" line="2167"/>
+        <location filename="../main_window.py" line="278"/>
+        <location filename="../main_window.py" line="2201"/>
         <source>Export</source>
         <translation>Dışa aktar</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="278"/>
-        <location filename="../main_window.py" line="2168"/>
+        <location filename="../main_window.py" line="279"/>
+        <location filename="../main_window.py" line="2202"/>
         <source>Publish</source>
         <translation>Yayınla</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="959"/>
+        <location filename="../main_window.py" line="980"/>
         <source>Loading the model (downloaded once)…</source>
         <translation>Model yükleniyor (bir kez indirilir)…</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="974"/>
+        <location filename="../main_window.py" line="995"/>
         <source>Writing questions failed: %1</source>
         <translation>Soru yazma başarısız oldu: %1</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="976"/>
+        <location filename="../main_window.py" line="997"/>
         <source>Writing questions failed</source>
         <translation>Soru yazma başarısız oldu</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="978"/>
+        <location filename="../main_window.py" line="999"/>
         <source>Stopped. The questions written so far are kept.</source>
         <translation>Durduruldu. O ana kadar yazılan sorular saklandı.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="980"/>
+        <location filename="../main_window.py" line="1001"/>
         <source>Done. Review the questions below.</source>
         <translation>Bitti. Soruları aşağıda inceleyin.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="982"/>
+        <location filename="../main_window.py" line="1003"/>
         <source>Questions written</source>
         <translation>Sorular yazıldı</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="983"/>
+        <location filename="../main_window.py" line="1004"/>
         <source>Review them: only approved questions are used.</source>
         <translation>İnceleyin: yalnızca onaylanan sorular kullanılır.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1048"/>
+        <location filename="../main_window.py" line="1069"/>
         <source>Saved %1 training pairs and %2 evaluation questions in the project&apos;s data folder. They are chosen as the dataset and the eval set.</source>
         <translation>%1 eğitim çifti ve %2 değerlendirme sorusu projenin data klasörüne kaydedildi. Veri seti ve değerlendirme seti olarak seçildiler.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1472"/>
+        <location filename="../main_window.py" line="1506"/>
         <source>Queued on the training server; it starts when a server is free.</source>
         <translation>Eğitim sunucusunda sırada; bir sunucu boşalınca başlayacak.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1474"/>
-        <location filename="../main_window.py" line="1727"/>
+        <location filename="../main_window.py" line="1508"/>
+        <location filename="../main_window.py" line="1761"/>
         <source>Finished on %1. Downloading the result…</source>
         <translation>%1 üzerinde bitti. Sonuç indiriliyor…</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1476"/>
-        <location filename="../main_window.py" line="1729"/>
+        <location filename="../main_window.py" line="1510"/>
+        <location filename="../main_window.py" line="1763"/>
         <source>Cancelling on %1…</source>
         <translation>%1 üzerinde iptal ediliyor…</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1477"/>
+        <location filename="../main_window.py" line="1511"/>
         <source>Training on %1. Studio can be closed; the run continues.</source>
         <translation>%1 üzerinde eğitiliyor. Studio kapatılabilir; run devam eder.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1539"/>
+        <location filename="../main_window.py" line="1573"/>
         <source>Tunehive is installed on %1</source>
         <translation>Tunehive %1 üzerine kuruldu</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1540"/>
+        <location filename="../main_window.py" line="1574"/>
         <source>Choose it under Train on in the training settings.</source>
         <translation>Eğitim ayarlarında Eğitim yeri&apos;nden seçin.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1605"/>
+        <location filename="../main_window.py" line="1639"/>
         <source>Sending the run to %1…</source>
         <translation>Çalıştırma %1 sunucusuna gönderiliyor…</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1613"/>
+        <location filename="../main_window.py" line="1647"/>
         <source>The run is training on %1.</source>
         <translation>Çalıştırma %1 üzerinde eğitiliyor.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1693"/>
+        <location filename="../main_window.py" line="1727"/>
         <source>Run %1 stopped on %2</source>
         <translation>%1 eğitimi %2 üzerinde durdu</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1696"/>
+        <location filename="../main_window.py" line="1730"/>
         <source>The training process on the server ended without a result.</source>
         <translation>Sunucudaki eğitim süreci sonuç vermeden bitti.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1703"/>
+        <location filename="../main_window.py" line="1737"/>
         <source>Run %1 finished on %2; its result is here.</source>
         <translation>%1 çalıştırması %2 üzerinde bitti; sonucu burada.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1724"/>
+        <location filename="../main_window.py" line="1758"/>
         <source>Can&apos;t reach %1 right now; trying again. The run continues on the server.</source>
         <translation>%1 şu anda erişilemiyor; yeniden deneniyor. Çalıştırma sunucuda sürüyor.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1730"/>
+        <location filename="../main_window.py" line="1764"/>
         <source>Training on %1 over SSH. Studio can be closed; the run continues.</source>
         <translation>SSH ile %1 üzerinde eğitiliyor. Studio kapatılabilir; çalıştırma sürer.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1772"/>
+        <location filename="../main_window.py" line="1806"/>
         <source>Run %1 finished on %2</source>
         <translation>%1 eğitimi %2 üzerinde bitti</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1774"/>
+        <location filename="../main_window.py" line="1808"/>
         <source>Run %1 finished</source>
         <translation>%1 eğitimi bitti</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1778"/>
+        <location filename="../main_window.py" line="1812"/>
         <source>Train loss %1. Try it or evaluate it in Studio.</source>
         <translation>Eğitim loss&apos;u %1. Studio&apos;da deneyin ya da değerlendirin.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1782"/>
+        <location filename="../main_window.py" line="1816"/>
         <source>Try it or evaluate it in Studio.</source>
         <translation>Studio&apos;da deneyin ya da değerlendirin.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1787"/>
+        <location filename="../main_window.py" line="1821"/>
         <source>Run %1 failed</source>
         <translation>%1 eğitimi başarısız oldu</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1806"/>
-        <location filename="../main_window.py" line="1841"/>
+        <location filename="../main_window.py" line="1840"/>
+        <location filename="../main_window.py" line="1875"/>
         <source>peak during training</source>
         <translation>eğitim sırasındaki en yüksek</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1926"/>
+        <location filename="../main_window.py" line="1960"/>
         <source>Evaluation failed: %1</source>
         <translation>Değerlendirme başarısız: %1</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1928"/>
+        <location filename="../main_window.py" line="1962"/>
         <source>Evaluation failed</source>
         <translation>Değerlendirme başarısız oldu</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1930"/>
+        <location filename="../main_window.py" line="1964"/>
         <source>Evaluation was cancelled.</source>
         <translation>Değerlendirme iptal edildi.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1932"/>
+        <location filename="../main_window.py" line="1966"/>
         <source>Evaluation finished.</source>
         <translation>Değerlendirme bitti.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1934"/>
+        <location filename="../main_window.py" line="1968"/>
         <source>Evaluation finished</source>
         <translation>Değerlendirme bitti</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1935"/>
+        <location filename="../main_window.py" line="1969"/>
         <source>See which questions improved and which regressed.</source>
         <translation>Hangi soruların iyileştiğine, hangilerinin gerilediğine bakın.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1955"/>
+        <location filename="../main_window.py" line="1989"/>
         <source>Create %1 without training? The base model %2 will answer only from the assistant&apos;s documents. A version can&apos;t be changed or deleted later.
 
 Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
@@ -2089,7 +2089,7 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
 %3 ile karşılaştırma: %4 iyileşen, %5 gerileyen, %6 değişmeyen.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1962"/>
+        <location filename="../main_window.py" line="1996"/>
         <source>Create %1 from run %2? A version can&apos;t be changed or deleted later.
 
 Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
@@ -2098,274 +2098,274 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
 %3 ile karşılaştırma: %4 iyileşen, %5 gerileyen, %6 değişmeyen.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1975"/>
+        <location filename="../main_window.py" line="2009"/>
         <source>Create version</source>
         <translation>Versiyon oluştur</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="1990"/>
+        <location filename="../main_window.py" line="2024"/>
         <source>Version %1 created.</source>
         <translation>%1 versiyonu oluşturuldu.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="2043"/>
+        <location filename="../main_window.py" line="2077"/>
         <source>Export failed: %1</source>
         <translation>Dışa aktarma başarısız: %1</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="2045"/>
+        <location filename="../main_window.py" line="2079"/>
         <source>Export failed</source>
         <translation>Dışa aktarma başarısız oldu</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="2047"/>
+        <location filename="../main_window.py" line="2081"/>
         <source>Export was cancelled.</source>
         <translation>Dışa aktarma iptal edildi.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="2049"/>
+        <location filename="../main_window.py" line="2083"/>
         <source>Export finished.</source>
         <translation>Dışa aktarma bitti.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="2051"/>
+        <location filename="../main_window.py" line="2085"/>
         <source>Export finished</source>
         <translation>Dışa aktarma bitti</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="2051"/>
+        <location filename="../main_window.py" line="2085"/>
         <source>The model files are ready.</source>
         <translation>Model dosyaları hazır.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="2071"/>
+        <location filename="../main_window.py" line="2105"/>
         <source>A training run is in progress. Wait for it to finish first.</source>
         <translation>Bir eğitim sürüyor. Önce bitmesini bekleyin.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="2073"/>
+        <location filename="../main_window.py" line="2107"/>
         <source>An evaluation is running. Wait for it to finish first.</source>
         <translation>Bir değerlendirme sürüyor. Önce bitmesini bekleyin.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="2075"/>
+        <location filename="../main_window.py" line="2109"/>
         <source>An export is running. Wait for it to finish first.</source>
         <translation>Bir dışa aktarma sürüyor. Önce bitmesini bekleyin.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="2077"/>
+        <location filename="../main_window.py" line="2111"/>
         <source>Questions are being written. Wait for it to finish first.</source>
         <translation>Sorular yazılıyor. Önce bitmesini bekleyin.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="2110"/>
+        <location filename="../main_window.py" line="2144"/>
         <source>This assistant has no finished run yet.</source>
         <translation>Bu asistanın henüz bitmiş bir eğitimi yok.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="2112"/>
+        <location filename="../main_window.py" line="2146"/>
         <source>This assistant has no runs yet.</source>
         <translation>Bu asistanın henüz eğitimi yok.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="2150"/>
-        <location filename="../main_window.py" line="2251"/>
+        <location filename="../main_window.py" line="2184"/>
+        <location filename="../main_window.py" line="2285"/>
         <source>Open project…</source>
         <translation>Proje aç…</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="2151"/>
-        <location filename="../main_window.py" line="2231"/>
+        <location filename="../main_window.py" line="2185"/>
+        <location filename="../main_window.py" line="2265"/>
         <source>Switch light / dark theme</source>
         <translation>Açık / koyu temaya geç</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="2154"/>
+        <location filename="../main_window.py" line="2188"/>
         <source>Create project…</source>
         <translation>Proje oluştur…</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="2157"/>
+        <location filename="../main_window.py" line="2191"/>
         <source>Go to</source>
         <translation>Git</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="2158"/>
+        <location filename="../main_window.py" line="2192"/>
         <source>Run</source>
         <translation>Eğitim</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="2159"/>
+        <location filename="../main_window.py" line="2193"/>
         <source>Tools</source>
         <translation>Araçlar</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="2164"/>
+        <location filename="../main_window.py" line="2198"/>
         <source>Training settings</source>
         <translation>Eğitim ayarları</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="2171"/>
+        <location filename="../main_window.py" line="2205"/>
         <source>New run</source>
         <translation>Yeni eğitim</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="2172"/>
+        <location filename="../main_window.py" line="2206"/>
         <source>Open the latest run</source>
         <translation>Son eğitimi aç</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="2174"/>
+        <location filename="../main_window.py" line="2208"/>
         <source>Try the latest finished run</source>
         <translation>Son bitmiş eğitimi dene</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="2177"/>
+        <location filename="../main_window.py" line="2211"/>
         <source>Evaluate the latest finished run</source>
         <translation>Son bitmiş eğitimi değerlendir</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="2183"/>
+        <location filename="../main_window.py" line="2217"/>
         <source>Run again with the latest run&apos;s settings</source>
         <translation>Son eğitimin ayarlarıyla tekrar eğit</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="2188"/>
+        <location filename="../main_window.py" line="2222"/>
         <source>Compare runs</source>
         <translation>Eğitimleri karşılaştır</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="2189"/>
+        <location filename="../main_window.py" line="2223"/>
         <source>Home</source>
         <translation>Ana sayfa</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="2191"/>
+        <location filename="../main_window.py" line="2225"/>
         <source>Prepare</source>
         <translation>Hazırla</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="2194"/>
+        <location filename="../main_window.py" line="2228"/>
         <source>Results</source>
         <translation>Sonuçlar</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="2199"/>
+        <location filename="../main_window.py" line="2233"/>
         <source>Cancel training</source>
         <translation>Eğitimi iptal et</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="2204"/>
+        <location filename="../main_window.py" line="2238"/>
         <source>Open run %1 (%2)</source>
         <translation>%1 eğitimini aç (%2)</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="2212"/>
+        <location filename="../main_window.py" line="2246"/>
         <source>Assistant</source>
         <translation>Asistan</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="2217"/>
+        <location filename="../main_window.py" line="2251"/>
         <source>Switch to %1</source>
         <translation>%1 asistanına geç</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="2223"/>
+        <location filename="../main_window.py" line="2257"/>
         <source>New assistant…</source>
         <translation>Yeni asistan…</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="2227"/>
+        <location filename="../main_window.py" line="2261"/>
         <source>Connect a server…</source>
         <translation>Sunucu bağla…</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="2228"/>
+        <location filename="../main_window.py" line="2262"/>
         <source>Team server (Hub)…</source>
         <translation>Takım sunucusu (Hub)…</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="2229"/>
+        <location filename="../main_window.py" line="2263"/>
         <source>System info</source>
         <translation>Sistem bilgileri</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="2234"/>
+        <location filename="../main_window.py" line="2268"/>
         <source>Turn off developer mode</source>
         <translation>Geliştirici modunu kapat</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="2236"/>
+        <location filename="../main_window.py" line="2270"/>
         <source>Turn on developer mode</source>
         <translation>Geliştirici modunu aç</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="2242"/>
+        <location filename="../main_window.py" line="2276"/>
         <source>Turn off desktop notifications</source>
         <translation>Masaüstü bildirimlerini kapat</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="2244"/>
+        <location filename="../main_window.py" line="2278"/>
         <source>Turn on desktop notifications</source>
         <translation>Masaüstü bildirimlerini aç</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="2249"/>
+        <location filename="../main_window.py" line="2283"/>
         <source>Reload the project</source>
         <translation>Projeyi yeniden yükle</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="2255"/>
+        <location filename="../main_window.py" line="2289"/>
         <source>Look at the tokens</source>
         <translation>Token&apos;lara bak</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="2370"/>
+        <location filename="../main_window.py" line="2404"/>
         <source>Connected to %1. Choose it under &quot;Train on&quot; in a new run.</source>
         <translation>%1 bağlandı. Yeni bir eğitimde &quot;Eğitim yeri&quot; altından seçin.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="2421"/>
+        <location filename="../main_window.py" line="2456"/>
         <source>That name can&apos;t be used. Avoid slashes and leading dots.</source>
         <translation>Bu ad kullanılamaz. Eğik çizgi ve baştaki noktadan kaçının.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="2431"/>
+        <location filename="../main_window.py" line="2466"/>
         <source>Training is running</source>
         <translation>Eğitim devam ediyor</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="2433"/>
+        <location filename="../main_window.py" line="2468"/>
         <source>Training stops when Studio closes. Cancel the run and quit? The run is kept as cancelled.</source>
         <translation>Studio kapanınca eğitim durur. Çalışma iptal edilip çıkılsın mı? Çalışma, iptal edildi olarak saklanır.</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="2437"/>
+        <location filename="../main_window.py" line="2472"/>
         <source>Evaluation is running</source>
         <translation>Değerlendirme sürüyor</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="2438"/>
+        <location filename="../main_window.py" line="2473"/>
         <source>Evaluation stops when Studio closes. Cancel it and quit?</source>
         <translation>Studio kapanınca değerlendirme durur. İptal edip çıkılsın mı?</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="2440"/>
+        <location filename="../main_window.py" line="2475"/>
         <source>Questions are being written</source>
         <translation>Sorular yazılıyor</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="2442"/>
+        <location filename="../main_window.py" line="2477"/>
         <source>Writing stops when Studio closes; the questions written so far are kept. Stop it and quit?</source>
         <translation>Studio kapanınca yazma durur; o ana kadar yazılan sorular saklanır. Durdurup çıkılsın mı?</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="2446"/>
+        <location filename="../main_window.py" line="2481"/>
         <source>Export is running</source>
         <translation>Dışa aktarma sürüyor</translation>
     </message>
     <message>
-        <location filename="../main_window.py" line="2448"/>
+        <location filename="../main_window.py" line="2483"/>
         <source>The export stops when Studio closes and its folder is removed. Cancel it and quit?</source>
         <translation>Studio kapanınca dışa aktarma durur ve klasörü silinir. İptal edip çıkılsın mı?</translation>
     </message>
@@ -2406,97 +2406,97 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
 <context>
     <name>ModelStep</name>
     <message>
-        <location filename="../wizard.py" line="286"/>
+        <location filename="../wizard.py" line="287"/>
         <source>Model</source>
         <translation>Model</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="287"/>
+        <location filename="../wizard.py" line="288"/>
         <source>The base model to fine-tune. Only its configuration and size are read now.</source>
         <translation>İnce ayar yapılacak temel model. Şimdilik yalnızca yapılandırması ve boyutu okunur.</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="292"/>
+        <location filename="../wizard.py" line="293"/>
         <source>Suggested for small GPUs</source>
         <translation>Küçük GPU&apos;lar için öneriler</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="296"/>
+        <location filename="../wizard.py" line="297"/>
         <source>needs Hugging Face access</source>
         <translation>Hugging Face erişimi gerekir</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="305"/>
+        <location filename="../wizard.py" line="306"/>
         <source>Or enter a model</source>
         <translation>Ya da bir model girin</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="308"/>
+        <location filename="../wizard.py" line="309"/>
         <source>org/model-name</source>
         <translation>kurum/model-adi</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="309"/>
+        <location filename="../wizard.py" line="310"/>
         <source>Local folder…</source>
         <translation>Yerel klasör…</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="310"/>
+        <location filename="../wizard.py" line="311"/>
         <source>Check</source>
         <translation>Kontrol et</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="322"/>
+        <location filename="../wizard.py" line="323"/>
         <source>Base model</source>
         <translation>Temel model</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="323"/>
+        <location filename="../wizard.py" line="324"/>
         <source>Parameters</source>
         <translation>Parametre</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="324"/>
+        <location filename="../wizard.py" line="325"/>
         <source>License</source>
         <translation>Lisans</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="334"/>
+        <location filename="../wizard.py" line="335"/>
         <source>Continue to training</source>
         <translation>Eğitime geç</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="352"/>
+        <location filename="../wizard.py" line="353"/>
         <source>Detecting the GPU…</source>
         <translation>GPU algılanıyor…</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="358"/>
+        <location filename="../wizard.py" line="359"/>
         <source>Enter a model ID or choose a folder.</source>
         <translation>Bir model kimliği girin ya da bir klasör seçin.</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="364"/>
+        <location filename="../wizard.py" line="365"/>
         <source>Choose a model folder</source>
         <translation>Bir model klasörü seçin</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="371"/>
+        <location filename="../wizard.py" line="372"/>
         <source>Reading %1…</source>
         <translation>%1 okunuyor…</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="408"/>
+        <location filename="../wizard.py" line="409"/>
         <source>%1 billion</source>
         <translation>%1 milyar</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="409"/>
+        <location filename="../wizard.py" line="410"/>
         <source>%1 layers</source>
         <translation>%1 katman</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="411"/>
+        <location filename="../wizard.py" line="412"/>
         <source>Unknown</source>
         <translation>Bilinmiyor</translation>
     </message>
@@ -2504,42 +2504,57 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
 <context>
     <name>NewAssistantDialog</name>
     <message>
-        <location filename="../pages.py" line="475"/>
+        <location filename="../pages.py" line="541"/>
         <source>New assistant</source>
         <translation>Yeni asistan</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="479"/>
+        <location filename="../pages.py" line="545"/>
+        <source>Task template</source>
+        <translation>Görev şablonu</translation>
+    </message>
+    <message>
+        <location filename="../pages.py" line="550"/>
+        <source>No template</source>
+        <translation>Şablon yok</translation>
+    </message>
+    <message>
+        <location filename="../pages.py" line="554"/>
         <source>Name</source>
         <translation>Ad</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="481"/>
+        <location filename="../pages.py" line="556"/>
         <source>Maintenance manual assistant</source>
         <translation>Bakım el kitabı asistanı</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="483"/>
+        <location filename="../pages.py" line="558"/>
         <source>Description (optional)</source>
         <translation>Açıklama (isteğe bağlı)</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="486"/>
+        <location filename="../pages.py" line="561"/>
         <source>Answers technicians&apos; questions about compressor maintenance.</source>
         <translation>Teknisyenlerin kompresör bakımıyla ilgili sorularını yanıtlar.</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="496"/>
+        <location filename="../pages.py" line="571"/>
         <source>Cancel</source>
         <translation>İptal</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="497"/>
+        <location filename="../pages.py" line="572"/>
         <source>Create assistant</source>
         <translation>Asistan oluştur</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="511"/>
+        <location filename="../pages.py" line="593"/>
+        <source>Start empty: set up the documents, training and evaluation yourself.</source>
+        <translation>Boş başla: belgeleri, eğitimi ve değerlendirmeyi kendin ayarla.</translation>
+    </message>
+    <message>
+        <location filename="../pages.py" line="603"/>
         <source>Enter a name for the assistant.</source>
         <translation>Asistan için bir ad girin.</translation>
     </message>
@@ -2547,166 +2562,166 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
 <context>
     <name>OverviewPage</name>
     <message>
-        <location filename="../pages.py" line="297"/>
+        <location filename="../pages.py" line="301"/>
         <source>New run</source>
         <translation>Yeni çalışma</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="309"/>
+        <location filename="../pages.py" line="317"/>
         <source>Latest version</source>
         <translation>Son sürüm</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="310"/>
-        <location filename="../pages.py" line="355"/>
+        <location filename="../pages.py" line="318"/>
+        <location filename="../pages.py" line="363"/>
         <source>Base model</source>
         <translation>Temel model</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="311"/>
-        <location filename="../pages.py" line="348"/>
+        <location filename="../pages.py" line="319"/>
+        <location filename="../pages.py" line="356"/>
         <source>Runs</source>
         <translation>Çalışmalar</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="317"/>
+        <location filename="../pages.py" line="325"/>
         <source>Versions</source>
         <translation>Sürümler</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="320"/>
+        <location filename="../pages.py" line="328"/>
         <source>Version</source>
         <translation>Sürüm</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="321"/>
+        <location filename="../pages.py" line="329"/>
         <source>Created</source>
         <translation>Oluşturulma</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="322"/>
-        <location filename="../pages.py" line="351"/>
+        <location filename="../pages.py" line="330"/>
+        <location filename="../pages.py" line="359"/>
         <source>Run</source>
         <translation>Çalışma</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="323"/>
+        <location filename="../pages.py" line="331"/>
         <source>Val loss</source>
         <translation>Doğrulama kaybı</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="324"/>
+        <location filename="../pages.py" line="332"/>
         <source>Compared with</source>
         <translation>Karşılaştırılan</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="325"/>
+        <location filename="../pages.py" line="333"/>
         <source>Improved</source>
         <translation>İyileşen</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="326"/>
+        <location filename="../pages.py" line="334"/>
         <source>Regressed</source>
         <translation>Gerileyen</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="327"/>
+        <location filename="../pages.py" line="335"/>
         <source>Unchanged</source>
         <translation>Değişmeyen</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="332"/>
+        <location filename="../pages.py" line="340"/>
         <source>No versions yet</source>
         <translation>Henüz sürüm yok</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="334"/>
+        <location filename="../pages.py" line="342"/>
         <source>Train a run and evaluate it, or evaluate a base model with the assistant&apos;s documents. Then turn the evaluation into a version.</source>
         <translation>Bir run eğitip değerlendirin ya da bir temel modeli asistanın belgeleriyle değerlendirin. Sonra değerlendirmeyi bir versiyona dönüştürün.</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="338"/>
+        <location filename="../pages.py" line="346"/>
         <source>Double-click a version to see its evaluation</source>
         <translation>Değerlendirmesini görmek için bir versiyona çift tıklayın</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="352"/>
+        <location filename="../pages.py" line="360"/>
         <source>Started</source>
         <translation>Başlangıç</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="353"/>
+        <location filename="../pages.py" line="361"/>
         <source>Status</source>
         <translation>Durum</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="354"/>
+        <location filename="../pages.py" line="362"/>
         <source>Method</source>
         <translation>Yöntem</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="356"/>
+        <location filename="../pages.py" line="364"/>
         <source>Steps</source>
         <translation>Adımlar</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="357"/>
+        <location filename="../pages.py" line="365"/>
         <source>Final loss</source>
         <translation>Son kayıp</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="362"/>
+        <location filename="../pages.py" line="370"/>
         <source>Start your first run</source>
         <translation>İlk çalışmanızı başlatın</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="363"/>
+        <location filename="../pages.py" line="371"/>
         <source>Pick a dataset and a base model to fine-tune this assistant.</source>
         <translation>Bu asistanı ince ayarlamak için bir veri seti ve bir temel model seçin.</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="365"/>
+        <location filename="../pages.py" line="373"/>
         <source>Double-click a run to open it</source>
         <translation>Açmak için bir çalışmaya çift tıklayın</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="384"/>
+        <location filename="../pages.py" line="392"/>
         <source>Created %1</source>
         <translation>%1 oluşturuldu</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="391"/>
+        <location filename="../pages.py" line="400"/>
         <source>val loss %1</source>
         <translation>doğrulama kaybı %1</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="393"/>
+        <location filename="../pages.py" line="402"/>
         <source>no validation</source>
         <translation>doğrulama yok</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="398"/>
-        <location filename="../pages.py" line="423"/>
+        <location filename="../pages.py" line="407"/>
+        <location filename="../pages.py" line="432"/>
         <source>Documents only</source>
         <translation>Yalnızca belgeler</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="401"/>
+        <location filename="../pages.py" line="410"/>
         <source>None yet</source>
         <translation>Henüz yok</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="407"/>
+        <location filename="../pages.py" line="416"/>
         <source>%1 finished</source>
         <translation>%1 tamamlandı</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="416"/>
+        <location filename="../pages.py" line="425"/>
         <source>previous version</source>
         <translation>önceki sürüm</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="418"/>
+        <location filename="../pages.py" line="427"/>
         <source>base model</source>
         <translation>temel model</translation>
     </message>
@@ -3628,6 +3643,11 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
         <translation>Çevrimdışı oldu</translation>
     </message>
     <message>
+        <location filename="../text.py" line="287"/>
+        <source>%1B</source>
+        <translation>%1B</translation>
+    </message>
+    <message>
         <location filename="../core_messages.py" line="12"/>
         <source>The dataset file could not be found.</source>
         <translation>Veri seti dosyası bulunamadı.</translation>
@@ -4229,113 +4249,143 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
     </message>
     <message>
         <location filename="../core_messages.py" line="321"/>
+        <source>There is no task template &apos;{template_id}&apos;.</source>
+        <translation>&apos;{template_id}&apos; adlı bir görev şablonu yok.</translation>
+    </message>
+    <message>
+        <location filename="../core_messages.py" line="322"/>
+        <source>This assistant uses version {version} of the task template &apos;{template_id}&apos;, which this Tunehive doesn&apos;t have. Update Tunehive.</source>
+        <translation>Bu asistan &apos;{template_id}&apos; görev şablonunun {version}. sürümünü kullanıyor; bu Tunehive&apos;da o sürüm yok. Tunehive&apos;ı güncelleyin.</translation>
+    </message>
+    <message>
+        <location filename="../core_messages.py" line="326"/>
         <source>Save the fixed dataset as a new file; the original stays unchanged so earlier runs can still be traced to it.</source>
         <translation>Düzeltilmiş veri setini yeni bir dosya olarak kaydedin; orijinal değişmeden kalır, böylece önceki run&apos;lar hâlâ ona bağlanabilir.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="325"/>
+        <location filename="../core_messages.py" line="330"/>
         <source>The assistant&apos;s documents changed since they were indexed. Index them again first.</source>
         <translation>Asistanın belgeleri dizinlendikten sonra değişti. Önce yeniden dizinleyin.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="329"/>
+        <location filename="../core_messages.py" line="334"/>
         <source>The assistant&apos;s documents changed after the evaluation. Evaluate again so the version is tested with the documents it will use.</source>
         <translation>Asistanın belgeleri değerlendirmeden sonra değişti. Sürümün kullanacağı belgelerle sınanması için yeniden değerlendirin.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="333"/>
+        <location filename="../core_messages.py" line="338"/>
         <source>Version {version_id} answers from the assistant&apos;s documents with the base model; it has no trained adapter.</source>
         <translation>{version_id} sürümü asistanın belgelerinden temel modelle cevap verir; eğitilmiş bir adaptörü yoktur.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="337"/>
+        <location filename="../core_messages.py" line="342"/>
         <source>Evaluate the base model with the assistant&apos;s documents before creating a documents-only version.</source>
         <translation>Yalnızca belgelerle bir sürüm oluşturmadan önce temel modeli asistanın belgeleriyle değerlendirin.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="341"/>
+        <location filename="../core_messages.py" line="346"/>
         <source>This evaluation is already version {version_id}. Evaluate again to make a new version.</source>
         <translation>Bu değerlendirme zaten {version_id} sürümü. Yeni bir sürüm için yeniden değerlendirin.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="345"/>
+        <location filename="../core_messages.py" line="350"/>
         <source>This model has no chat template. Answering from documents without training needs a chat (instruct) model.</source>
         <translation>Bu modelin sohbet şablonu yok. Eğitim olmadan belgelerden cevap vermek için bir sohbet (instruct) modeli gerekir.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="349"/>
+        <location filename="../core_messages.py" line="354"/>
         <source>The base model could not be found.</source>
         <translation>Temel model bulunamadı.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="350"/>
+        <location filename="../core_messages.py" line="355"/>
         <source>This model has no safetensors weights. Tunehive does not load pickle-based weight files, because they can run code.</source>
         <translation>Bu modelin safetensors ağırlıkları yok. Tunehive, kod çalıştırabildikleri için pickle tabanlı ağırlık dosyalarını yüklemez.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="354"/>
+        <location filename="../core_messages.py" line="359"/>
         <source>The size of this model could not be read, so its memory use cannot be estimated.</source>
         <translation>Bu modelin boyutu okunamadı, bu yüzden bellek kullanımı tahmin edilemiyor.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="358"/>
+        <location filename="../core_messages.py" line="363"/>
         <source>No Tunehive project found here. Run &apos;tunehive init&apos; first.</source>
         <translation>Burada bir Tunehive projesi bulunamadı. Önce &apos;tunehive init&apos; çalıştırın.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="359"/>
+        <location filename="../core_messages.py" line="364"/>
         <source>There is already a Tunehive project in this folder.</source>
         <translation>Bu klasörde zaten bir Tunehive projesi var.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="360"/>
+        <location filename="../core_messages.py" line="365"/>
         <source>There is no assistant &apos;{assistant_id}&apos; in this project.</source>
         <translation>Bu projede &apos;{assistant_id}&apos; adlı bir asistan yok.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="361"/>
+        <location filename="../core_messages.py" line="366"/>
         <source>An assistant with the ID &apos;{assistant_id}&apos; already exists.</source>
         <translation>&apos;{assistant_id}&apos; kimlikli bir asistan zaten var.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="362"/>
+        <location filename="../core_messages.py" line="367"/>
         <source>&apos;{field}&apos; is set by the project. Remove it from the recipe.</source>
         <translation>&apos;{field}&apos; alanını proje belirler. Tariften çıkarın.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="363"/>
+        <location filename="../core_messages.py" line="368"/>
         <source>The recipe is for a different assistant than &apos;{assistant_id}&apos;. Remove its &apos;assistant_id&apos; or use the matching assistant.</source>
         <translation>Bu tarif &apos;{assistant_id}&apos; dışında bir asistan için. &apos;assistant_id&apos; alanını çıkarın ya da eşleşen asistanı kullanın.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="367"/>
+        <location filename="../core_messages.py" line="372"/>
         <source>A run with the ID &apos;{run_id}&apos; already exists.</source>
         <translation>&apos;{run_id}&apos; kimlikli bir çalışma zaten var.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="368"/>
+        <location filename="../core_messages.py" line="373"/>
         <source>QLoRA needs an NVIDIA GPU with CUDA.</source>
         <translation>QLoRA, CUDA destekli bir NVIDIA GPU gerektirir.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="369"/>
+        <location filename="../core_messages.py" line="374"/>
         <source>The selected device &apos;{device}&apos; is not available.</source>
         <translation>Seçilen &apos;{device}&apos; cihazı kullanılamıyor.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="370"/>
+        <location filename="../core_messages.py" line="375"/>
         <source>The device ran out of memory. Try a smaller batch size, a shorter maximum length or QLoRA.</source>
         <translation>Cihazın belleği yetmedi. Daha küçük bir batch boyutu, daha kısa bir maksimum uzunluk ya da QLoRA deneyin.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="374"/>
+        <location filename="../core_messages.py" line="379"/>
         <source>The training process stopped unexpectedly.</source>
         <translation>Eğitim işlemi beklenmedik şekilde durdu.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="375"/>
+        <location filename="../core_messages.py" line="380"/>
         <source>Training failed because of an unexpected error. See the log file for details.</source>
         <translation>Eğitim beklenmeyen bir hata nedeniyle başarısız oldu. Ayrıntılar için günlük dosyasına bakın.</translation>
+    </message>
+    <message>
+        <location filename="../pages.py" line="479"/>
+        <source>Fast</source>
+        <translation>Hızlı</translation>
+    </message>
+    <message>
+        <location filename="../pages.py" line="480"/>
+        <source>Balanced</source>
+        <translation>Dengeli</translation>
+    </message>
+    <message>
+        <location filename="../pages.py" line="481"/>
+        <source>Best quality</source>
+        <translation>En iyi kalite</translation>
+    </message>
+    <message>
+        <location filename="../pages.py" line="484"/>
+        <source>Suggested base models: %1 to %2 parameters; preset: %3.</source>
+        <translation>Önerilen temel modeller: %1 ile %2 parametre arası; ön ayar: %3.</translation>
     </message>
 </context>
 <context>
@@ -4359,6 +4409,149 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
         <location filename="../system_info.py" line="336"/>
         <source>Close</source>
         <translation>Kapat</translation>
+    </message>
+</context>
+<context>
+    <name>TaskTemplate</name>
+    <message>
+        <location filename="../template_texts.py" line="14"/>
+        <source>Course assistant</source>
+        <translation>Ders asistanı</translation>
+    </message>
+    <message>
+        <location filename="../template_texts.py" line="15"/>
+        <source>Answers students&apos; questions from the syllabus, lecture notes and lab handouts.</source>
+        <translation>Öğrencilerin sorularını ders izlencesi, ders notları ve laboratuvar föylerinden cevaplar.</translation>
+    </message>
+    <message>
+        <location filename="../template_texts.py" line="19"/>
+        <source>Add the syllabus, lecture notes, lab handouts and announcements. Answers explain in plain language and name the lecture or page, so students can read on. The assistant says so when the course material doesn&apos;t cover a question.</source>
+        <translation>Ders izlencesini, ders notlarını, laboratuvar föylerini ve duyuruları ekleyin. Cevaplar sade bir dille açıklar ve dersi ya da sayfayı belirtir, böylece öğrenciler okumaya devam edebilir. Ders materyali bir soruyu kapsamıyorsa asistan bunu söyler.</translation>
+    </message>
+    <message>
+        <location filename="../template_texts.py" line="23"/>
+        <source>The course material doesn&apos;t cover this. Please ask the instructor or a teaching assistant.</source>
+        <translation>Ders materyali bunu kapsamıyor. Lütfen dersin hocasına ya da bir araştırma görevlisine sorun.</translation>
+    </message>
+    <message>
+        <location filename="../template_texts.py" line="27"/>
+        <source>How is the final grade calculated?</source>
+        <translation>Dönem sonu notu nasıl hesaplanıyor?</translation>
+    </message>
+    <message>
+        <location filename="../template_texts.py" line="28"/>
+        <source>What does activation energy mean?</source>
+        <translation>Aktivasyon enerjisi ne demektir?</translation>
+    </message>
+    <message>
+        <location filename="../template_texts.py" line="29"/>
+        <source>Which safety rules apply in the lab?</source>
+        <translation>Laboratuvarda hangi güvenlik kuralları geçerli?</translation>
+    </message>
+    <message>
+        <location filename="../template_texts.py" line="30"/>
+        <source>General Q&amp;A over documents</source>
+        <translation>Belgeler üzerinden genel soru-cevap</translation>
+    </message>
+    <message>
+        <location filename="../template_texts.py" line="31"/>
+        <source>Answers questions from any set of documents and names the passages it used.</source>
+        <translation>Herhangi bir belge setinden soruları cevaplar ve kullandığı bölümleri belirtir.</translation>
+    </message>
+    <message>
+        <location filename="../template_texts.py" line="35"/>
+        <source>A good start when no other template fits. Add the documents the assistant should know. It answers only from them, names the passages it used and says so when they don&apos;t cover a question.</source>
+        <translation>Başka bir şablon uymadığında iyi bir başlangıç. Asistanın bilmesi gereken belgeleri ekleyin. Yalnızca onlardan cevap verir, kullandığı bölümleri belirtir ve belgeler bir soruyu kapsamıyorsa bunu söyler.</translation>
+    </message>
+    <message>
+        <location filename="../template_texts.py" line="39"/>
+        <source>I couldn&apos;t find the answer to this in the documents.</source>
+        <translation>Bu sorunun cevabını belgelerde bulamadım.</translation>
+    </message>
+    <message>
+        <location filename="../template_texts.py" line="40"/>
+        <source>Who approves purchase requests?</source>
+        <translation>Satın alma taleplerini kim onaylıyor?</translation>
+    </message>
+    <message>
+        <location filename="../template_texts.py" line="41"/>
+        <source>How long is the warranty period?</source>
+        <translation>Garanti süresi ne kadar?</translation>
+    </message>
+    <message>
+        <location filename="../template_texts.py" line="42"/>
+        <source>What is the deadline for the annual report?</source>
+        <translation>Yıllık raporun son teslim tarihi ne?</translation>
+    </message>
+    <message>
+        <location filename="../template_texts.py" line="43"/>
+        <source>Maintenance manual assistant</source>
+        <translation>Bakım el kitabı asistanı</translation>
+    </message>
+    <message>
+        <location filename="../template_texts.py" line="44"/>
+        <source>Answers technicians&apos; questions from maintenance manuals, procedures and service bulletins.</source>
+        <translation>Teknisyenlerin sorularını bakım el kitapları, prosedürler ve servis bültenlerinden cevaplar.</translation>
+    </message>
+    <message>
+        <location filename="../template_texts.py" line="48"/>
+        <source>Add the manuals, procedures and service bulletins of the equipment. Answers are short, give procedures as numbered steps, name the manual page and repeat the safety warnings that apply. Evaluation checks values such as torques, intervals and part numbers exactly.</source>
+        <translation>Ekipmanın el kitaplarını, prosedürlerini ve servis bültenlerini ekleyin. Cevaplar kısadır, prosedürleri numaralı adımlarla verir, el kitabının sayfasını belirtir ve geçerli güvenlik uyarılarını tekrarlar. Değerlendirme tork, periyot ve parça numarası gibi değerleri birebir kontrol eder.</translation>
+    </message>
+    <message>
+        <location filename="../template_texts.py" line="52"/>
+        <source>The manuals don&apos;t cover this. Ask the maintenance supervisor before going ahead.</source>
+        <translation>El kitapları bunu kapsamıyor. Devam etmeden önce bakım sorumlusuna danışın.</translation>
+    </message>
+    <message>
+        <location filename="../template_texts.py" line="56"/>
+        <source>How often is the compressor oil changed?</source>
+        <translation>Kompresör yağı ne sıklıkla değiştirilir?</translation>
+    </message>
+    <message>
+        <location filename="../template_texts.py" line="57"/>
+        <source>Which torque is specified for the cylinder head bolts?</source>
+        <translation>Silindir kapağı cıvataları için hangi tork belirtilmiş?</translation>
+    </message>
+    <message>
+        <location filename="../template_texts.py" line="58"/>
+        <source>What does fault code E04 mean, and how is it cleared?</source>
+        <translation>E04 arıza kodu ne anlama gelir ve nasıl giderilir?</translation>
+    </message>
+    <message>
+        <location filename="../template_texts.py" line="59"/>
+        <source>Security operations (SOC) assistant</source>
+        <translation>Güvenlik operasyonları (SOC) asistanı</translation>
+    </message>
+    <message>
+        <location filename="../template_texts.py" line="60"/>
+        <source>Helps analysts with the team&apos;s runbooks, playbooks and alert descriptions.</source>
+        <translation>Analistlere ekibin runbook&apos;ları, playbook&apos;ları ve alarm açıklamalarıyla yardım eder.</translation>
+    </message>
+    <message>
+        <location filename="../template_texts.py" line="63"/>
+        <source>Add incident response runbooks, playbooks, alert descriptions and escalation policies. Answers follow the runbook&apos;s steps and name their sources; when the documents don&apos;t cover a case, the assistant says so instead of guessing. Keep logs with personal data out of the documents unless your policy allows it.</source>
+        <translation>Olay müdahale runbook&apos;larını, playbook&apos;ları, alarm açıklamalarını ve eskalasyon politikalarını ekleyin. Cevaplar runbook&apos;un adımlarını izler ve kaynaklarını belirtir; belgeler bir durumu kapsamıyorsa asistan tahmin etmek yerine bunu söyler. Politikanız izin vermedikçe kişisel veri içeren kayıtları belgelere koymayın.</translation>
+    </message>
+    <message>
+        <location filename="../template_texts.py" line="67"/>
+        <source>The runbooks don&apos;t cover this. Escalate as your incident response policy says.</source>
+        <translation>Runbook&apos;lar bunu kapsamıyor. Olay müdahale politikanızın dediği gibi eskale edin.</translation>
+    </message>
+    <message>
+        <location filename="../template_texts.py" line="71"/>
+        <source>What are the first steps when a phishing email is reported?</source>
+        <translation>Bir oltalama e-postası bildirildiğinde ilk adımlar neler?</translation>
+    </message>
+    <message>
+        <location filename="../template_texts.py" line="74"/>
+        <source>When is an incident raised to severity 1?</source>
+        <translation>Bir olay ne zaman 1. önem derecesine yükseltilir?</translation>
+    </message>
+    <message>
+        <location filename="../template_texts.py" line="75"/>
+        <source>How is a compromised account contained?</source>
+        <translation>Ele geçirilmiş bir hesap nasıl sınırlandırılır?</translation>
     </message>
 </context>
 <context>
@@ -4440,6 +4633,24 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
         <location filename="../chrome.py" line="408"/>
         <source>Nothing yet</source>
         <translation>Henüz bir şey yok</translation>
+    </message>
+</context>
+<context>
+    <name>TemplateCard</name>
+    <message>
+        <location filename="../pages.py" line="507"/>
+        <source>Task template</source>
+        <translation>Görev şablonu</translation>
+    </message>
+    <message>
+        <location filename="../pages.py" line="517"/>
+        <source>Task template: %1</source>
+        <translation>Görev şablonu: %1</translation>
+    </message>
+    <message>
+        <location filename="../pages.py" line="523"/>
+        <source>Questions to try: %1</source>
+        <translation>Denenecek sorular: %1</translation>
     </message>
 </context>
 <context>
@@ -4667,350 +4878,360 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
 <context>
     <name>TrainingSetup</name>
     <message>
-        <location filename="../wizard.py" line="450"/>
+        <location filename="../wizard.py" line="454"/>
         <source>Training</source>
         <translation>Eğitim</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="451"/>
+        <location filename="../wizard.py" line="455"/>
         <source>Check the settings, then start. Training runs in the background.</source>
         <translation>Ayarları kontrol edip başlatın. Eğitim arka planda çalışır.</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="457"/>
+        <location filename="../wizard.py" line="461"/>
         <source>Dataset</source>
         <translation>Veri seti</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="458"/>
+        <location filename="../wizard.py" line="462"/>
         <source>Base model</source>
         <translation>Temel model</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="466"/>
+        <location filename="../wizard.py" line="470"/>
         <source>Settings</source>
         <translation>Ayarlar</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="468"/>
+        <location filename="../wizard.py" line="472"/>
         <source>Developer mode</source>
         <translation>Geliştirici modu</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="470"/>
+        <location filename="../wizard.py" line="474"/>
         <source>Show and edit every training setting instead of choosing a preset.</source>
         <translation>Hazır ayar seçmek yerine tüm eğitim ayarlarını göster ve düzenle.</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="481"/>
+        <location filename="../wizard.py" line="485"/>
         <source>Fast</source>
         <translation>Hızlı</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="482"/>
+        <location filename="../wizard.py" line="486"/>
         <source>Balanced</source>
         <translation>Dengeli</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="483"/>
+        <location filename="../wizard.py" line="487"/>
         <source>Best quality</source>
         <translation>En iyi kalite</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="500"/>
-        <location filename="../wizard.py" line="708"/>
+        <location filename="../wizard.py" line="507"/>
+        <location filename="../wizard.py" line="744"/>
         <source>This computer</source>
         <translation>Bu bilgisayar</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="501"/>
+        <location filename="../wizard.py" line="508"/>
         <source>Train on</source>
         <translation>Eğitim yeri</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="507"/>
+        <location filename="../wizard.py" line="514"/>
         <source>Check again</source>
         <translation>Yeniden kontrol et</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="508"/>
-        <location filename="../wizard.py" line="908"/>
+        <location filename="../wizard.py" line="515"/>
+        <location filename="../wizard.py" line="944"/>
         <source>Set up Tunehive there</source>
         <translation>Tunehive&apos;ı oraya kur</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="518"/>
+        <location filename="../wizard.py" line="525"/>
         <source>Download it on the server</source>
         <translation>Sunucu indirsin</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="519"/>
+        <location filename="../wizard.py" line="526"/>
         <source>Send from this computer</source>
         <translation>Bu bilgisayardan gönder</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="541"/>
+        <location filename="../wizard.py" line="548"/>
         <source>QLoRA (4-bit, needs an NVIDIA GPU)</source>
         <translation>QLoRA (4-bit, NVIDIA GPU gerekir)</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="542"/>
+        <location filename="../wizard.py" line="549"/>
         <source>LoRA</source>
         <translation>LoRA</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="558"/>
+        <location filename="../wizard.py" line="565"/>
         <source>Use less memory, about 30% slower</source>
         <translation>Daha az bellek kullanır, yaklaşık %30 daha yavaş</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="559"/>
+        <location filename="../wizard.py" line="566"/>
         <source>Method</source>
         <translation>Yöntem</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="560"/>
+        <location filename="../wizard.py" line="567"/>
         <source>Epochs</source>
         <translation>Epoch</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="561"/>
+        <location filename="../wizard.py" line="568"/>
         <source>Batch size</source>
         <translation>Batch boyutu</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="562"/>
+        <location filename="../wizard.py" line="569"/>
         <source>Max length (tokens)</source>
         <translation>Maks. uzunluk (token)</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="563"/>
+        <location filename="../wizard.py" line="570"/>
         <source>Learning rate</source>
         <translation>Öğrenme oranı</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="564"/>
+        <location filename="../wizard.py" line="571"/>
         <source>LoRA rank</source>
         <translation>LoRA rank (r)</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="565"/>
+        <location filename="../wizard.py" line="572"/>
         <source>Gradient checkpointing</source>
         <translation>Gradient checkpointing</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="577"/>
+        <location filename="../wizard.py" line="584"/>
         <source>Look at the tokens</source>
         <translation>Token&apos;lara bak</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="586"/>
+        <location filename="../wizard.py" line="593"/>
         <source>Start training</source>
         <translation>Eğitimi başlat</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="658"/>
+        <location filename="../wizard.py" line="671"/>
+        <source>The %1 template suggests base models of %2 to %3 parameters.</source>
+        <translation>%1 şablonu %2 ile %3 parametre arası temel modeller öneriyor.</translation>
+    </message>
+    <message>
+        <location filename="../wizard.py" line="678"/>
+        <source>The chosen model is outside this range.</source>
+        <translation>Seçilen model bu aralığın dışında.</translation>
+    </message>
+    <message>
+        <location filename="../wizard.py" line="694"/>
         <source>A quick first try: one pass over the data, a small adapter.</source>
         <translation>Hızlı bir ilk deneme: veri üzerinden tek tur, küçük bir adaptör.</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="659"/>
+        <location filename="../wizard.py" line="695"/>
         <source>A good default: two passes, a medium adapter.</source>
         <translation>İyi bir varsayılan: iki tur, orta boy bir adaptör.</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="661"/>
+        <location filename="../wizard.py" line="697"/>
         <source>More passes and a larger adapter; stops early when the validation loss stops improving. Takes longest.</source>
         <translation>Daha fazla tur ve daha büyük bir adaptör; doğrulama loss&apos;u iyileşmeyi bırakınca erken durur. En uzun süren seçenek.</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="667"/>
+        <location filename="../wizard.py" line="703"/>
         <source>%1 · %2 epochs · batch %3 · max length %4 · LoRA rank %5</source>
         <translation>%1 · %2 epoch · batch %3 · max length %4 · LoRA rank %5</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="682"/>
+        <location filename="../wizard.py" line="718"/>
         <source>Advanced settings</source>
         <translation>Gelişmiş ayarlar</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="685"/>
+        <location filename="../wizard.py" line="721"/>
         <source>(%1 changed)</source>
         <translation>(%1 değişti)</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="711"/>
+        <location filename="../wizard.py" line="747"/>
         <source>online</source>
         <translation>çevrimiçi</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="711"/>
+        <location filename="../wizard.py" line="747"/>
         <source>offline</source>
         <translation>çevrimdışı</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="714"/>
+        <location filename="../wizard.py" line="750"/>
         <source>Server: %1 (%2)</source>
         <translation>Sunucu: %1 (%2)</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="722"/>
+        <location filename="../wizard.py" line="758"/>
         <source>My server over SSH: %1</source>
         <translation>SSH ile kendi sunucum: %1</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="802"/>
+        <location filename="../wizard.py" line="838"/>
         <source>Looking for %1 on the server…</source>
         <translation>%1 sunucuda aranıyor…</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="805"/>
+        <location filename="../wizard.py" line="841"/>
         <source>The server is downloading %1 from Hugging Face. Large models take a while…</source>
         <translation>Sunucu %1 modelini Hugging Face&apos;ten indiriyor. Büyük modeller biraz sürer…</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="808"/>
+        <location filename="../wizard.py" line="844"/>
         <source>Sending %1 to the server…</source>
         <translation>%1 sunucuya gönderiliyor…</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="814"/>
+        <location filename="../wizard.py" line="850"/>
         <source>The base model is on the server.</source>
         <translation>Temel model sunucuda hazır.</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="817"/>
+        <location filename="../wizard.py" line="853"/>
         <source>The server has another revision of the base model. Send it again to train on exactly the chosen one.</source>
         <translation>Sunucuda temel modelin başka bir revizyonu var. Tam olarak seçilen revizyonla eğitmek için tekrar gönderin.</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="822"/>
+        <location filename="../wizard.py" line="858"/>
         <source>The base model is in the server&apos;s Hugging Face cache.</source>
         <translation>Temel model sunucunun Hugging Face önbelleğinde var.</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="824"/>
+        <location filename="../wizard.py" line="860"/>
         <source>The server does not have %1 yet.</source>
         <translation>Sunucuda henüz %1 yok.</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="826"/>
+        <location filename="../wizard.py" line="862"/>
         <source>Free disk space there: %1.</source>
         <translation>Oradaki boş disk alanı: %1.</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="885"/>
+        <location filename="../wizard.py" line="921"/>
         <source>Connecting to %1…</source>
         <translation>%1 sunucusuna bağlanılıyor…</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="888"/>
+        <location filename="../wizard.py" line="924"/>
         <source>Installing uv on %1, then Tunehive. The first time, the server downloads PyTorch and the other dependencies; this can take several minutes…</source>
         <translation>%1 üzerine önce uv, sonra Tunehive kuruluyor. İlk seferde sunucu PyTorch&apos;u ve diğer bağımlılıkları indirir; bu birkaç dakika sürebilir…</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="893"/>
+        <location filename="../wizard.py" line="929"/>
         <source>Installing Tunehive on %1. The first time, the server downloads PyTorch and the other dependencies; this can take several minutes…</source>
         <translation>Tunehive %1 üzerine kuruluyor. İlk seferde sunucu PyTorch&apos;u ve diğer bağımlılıkları indirir; bu birkaç dakika sürebilir…</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="908"/>
+        <location filename="../wizard.py" line="944"/>
         <source>Install uv and Tunehive</source>
         <translation>uv ve Tunehive&apos;ı kur</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="918"/>
+        <location filename="../wizard.py" line="954"/>
         <source>Ready: %1, Tunehive %2.</source>
         <translation>Hazır: %1, Tunehive %2.</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="920"/>
+        <location filename="../wizard.py" line="956"/>
         <source>Ready, but without an NVIDIA GPU: only LoRA, and slowly. Tunehive %2.</source>
         <translation>Hazır, ama NVIDIA GPU yok: yalnızca LoRA, o da yavaş. Tunehive %2.</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="924"/>
+        <location filename="../wizard.py" line="960"/>
         <source>The server runs other code of this version; set it up again to update it.</source>
         <translation>Sunucu bu sürümün farklı bir kodunu çalıştırıyor; güncellemek için yeniden kurun.</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="997"/>
+        <location filename="../wizard.py" line="1034"/>
         <source>%1 rows</source>
         <translation>%1 satır</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1000"/>
-        <location filename="../wizard.py" line="1004"/>
+        <location filename="../wizard.py" line="1037"/>
+        <location filename="../wizard.py" line="1041"/>
         <source>Not chosen</source>
         <translation>Seçilmedi</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1007"/>
+        <location filename="../wizard.py" line="1044"/>
         <source>Choose a model to see the estimate.</source>
         <translation>Tahmini görmek için bir model seçin.</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1013"/>
+        <location filename="../wizard.py" line="1050"/>
         <source>choose a dataset</source>
         <translation>bir veri seti seçin</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1014"/>
+        <location filename="../wizard.py" line="1051"/>
         <source>choose a base model</source>
         <translation>bir temel model seçin</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1015"/>
+        <location filename="../wizard.py" line="1052"/>
         <source>create an assistant</source>
         <translation>bir asistan oluşturun</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1017"/>
+        <location filename="../wizard.py" line="1054"/>
         <source>choose a model from Hugging Face (a server can&apos;t see this computer&apos;s folders)</source>
         <translation>Hugging Face&apos;ten bir model seçin (sunucu bu bilgisayarın klasörlerini göremez)</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1019"/>
+        <location filename="../wizard.py" line="1056"/>
         <source>wait until the server is checked and ready</source>
         <translation>sunucunun kontrol edilip hazır olmasını bekleyin</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1020"/>
+        <location filename="../wizard.py" line="1057"/>
         <source>get the base model onto the server</source>
         <translation>temel modeli sunucuya aktarın</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1027"/>
+        <location filename="../wizard.py" line="1064"/>
         <source>Before you start: %1.</source>
         <translation>Başlamadan önce: %1.</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1058"/>
+        <location filename="../wizard.py" line="1095"/>
         <source>Counting the tokens in each example…</source>
         <translation>Her örnekteki token sayısı hesaplanıyor…</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1060"/>
+        <location filename="../wizard.py" line="1097"/>
         <source>The examples could not be measured with this model&apos;s tokenizer.</source>
         <translation>Örnekler bu modelin tokenizer&apos;ı ile ölçülemedi.</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1065"/>
+        <location filename="../wizard.py" line="1102"/>
         <source>All %1 examples fit in %2 tokens.</source>
         <translation>%1 örneğin tamamı %2 tokena sığıyor.</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1072"/>
+        <location filename="../wizard.py" line="1109"/>
         <source>%1 of %2 examples (%3%) are longer than %4 tokens: the end of their answer is cut off in training.</source>
         <translation>%2 örneğin %1 tanesi (%%3) %4 tokendan uzun: eğitimde cevaplarının sonu kesilir.</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1083"/>
+        <location filename="../wizard.py" line="1120"/>
         <source>In %1 of them the question alone fills the limit, so the model learns nothing from them.</source>
         <translation>Bunların %1 tanesinde soru tek başına sınırı dolduruyor; model bunlardan hiçbir şey öğrenmez.</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1086"/>
+        <location filename="../wizard.py" line="1123"/>
         <source>%1 tokens would keep 95% of the examples whole.</source>
         <translation>%1 token, örneklerin %95&apos;ini eksiksiz tutar.</translation>
     </message>
@@ -5018,218 +5239,218 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
 <context>
     <name>TrainingView</name>
     <message>
-        <location filename="../wizard.py" line="1133"/>
+        <location filename="../wizard.py" line="1170"/>
         <source>Training</source>
         <translation>Eğitim</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1134"/>
+        <location filename="../wizard.py" line="1171"/>
         <source>No run is open. Start one on the Prepare screen, or open a recent run.</source>
         <translation>Açık bir eğitim yok. Hazırla ekranından başlatın ya da son eğitimlerden birini açın.</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1136"/>
-        <location filename="../wizard.py" line="1257"/>
+        <location filename="../wizard.py" line="1173"/>
+        <location filename="../wizard.py" line="1294"/>
         <source>Cancel training</source>
         <translation>Eğitimi iptal et</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1138"/>
+        <location filename="../wizard.py" line="1175"/>
         <source>New run</source>
         <translation>Yeni çalışma</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1139"/>
+        <location filename="../wizard.py" line="1176"/>
         <source>Run again with these settings</source>
         <translation>Bu ayarlarla tekrar eğit</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1142"/>
+        <location filename="../wizard.py" line="1179"/>
         <source>A new run with the same dataset, base model and settings, to change one thing.</source>
         <translation>Aynı veri seti, temel model ve ayarlarla yeni bir eğitim; tek bir şeyi değiştirip denemek için.</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1145"/>
+        <location filename="../wizard.py" line="1182"/>
         <source>Evaluate this run</source>
         <translation>Bu run&apos;ı değerlendir</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1147"/>
+        <location filename="../wizard.py" line="1184"/>
         <source>Try it</source>
         <translation>Dene</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1148"/>
+        <location filename="../wizard.py" line="1185"/>
         <source>Ask your own questions and compare with the base model.</source>
         <translation>Kendi sorularınızı sorun ve temel modelle karşılaştırın.</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1164"/>
+        <location filename="../wizard.py" line="1201"/>
         <source>Dataset</source>
         <translation>Veri seti</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1165"/>
+        <location filename="../wizard.py" line="1202"/>
         <source>Base model</source>
         <translation>Temel model</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1166"/>
+        <location filename="../wizard.py" line="1203"/>
         <source>GPU memory</source>
         <translation>GPU belleği</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1195"/>
+        <location filename="../wizard.py" line="1232"/>
         <source>Hyperparameters</source>
         <translation>Hiperparametreler</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1196"/>
+        <location filename="../wizard.py" line="1233"/>
         <source>Name</source>
         <translation>Ad</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1196"/>
+        <location filename="../wizard.py" line="1233"/>
         <source>Value</source>
         <translation>Değer</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1247"/>
+        <location filename="../wizard.py" line="1284"/>
         <source>Cancelling…</source>
         <translation>İptal ediliyor…</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1263"/>
+        <location filename="../wizard.py" line="1300"/>
         <source>Run %1</source>
         <translation>Çalışma %1</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1266"/>
+        <location filename="../wizard.py" line="1303"/>
         <source>Loading the dataset and the model…</source>
         <translation>Veri seti ve model yükleniyor…</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1267"/>
+        <location filename="../wizard.py" line="1304"/>
         <source>Training finished.</source>
         <translation>Eğitim tamamlandı.</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1268"/>
+        <location filename="../wizard.py" line="1305"/>
         <source>Training was cancelled.</source>
         <translation>Eğitim iptal edildi.</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1274"/>
+        <location filename="../wizard.py" line="1311"/>
         <source>Training failed: %1</source>
         <translation>Eğitim başarısız oldu: %1</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1281"/>
+        <location filename="../wizard.py" line="1318"/>
         <source>instruction</source>
         <translation>talimat</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1281"/>
+        <location filename="../wizard.py" line="1318"/>
         <source>chat</source>
         <translation>sohbet</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1284"/>
+        <location filename="../wizard.py" line="1321"/>
         <source>%1 rows · %2 format</source>
         <translation>%1 satır · %2 formatı</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1299"/>
+        <location filename="../wizard.py" line="1336"/>
         <source>Step %1 / %2</source>
         <translation>Adım %1 / %2</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1305"/>
+        <location filename="../wizard.py" line="1342"/>
         <source>Epoch %1</source>
         <translation>Epoch %1</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1309"/>
+        <location filename="../wizard.py" line="1346"/>
         <source>About %1 left</source>
         <translation>Kalan süre ≈ %1</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1313"/>
+        <location filename="../wizard.py" line="1350"/>
         <source>Took %1</source>
         <translation>Süre: %1</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1323"/>
+        <location filename="../wizard.py" line="1360"/>
         <source>Train loss %1</source>
         <translation>Train loss %1</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1333"/>
+        <location filename="../wizard.py" line="1370"/>
         <source>LoRA rank</source>
         <translation>LoRA rank (r)</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1334"/>
+        <location filename="../wizard.py" line="1371"/>
         <source>LoRA alpha</source>
         <translation>LoRA alpha</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1335"/>
+        <location filename="../wizard.py" line="1372"/>
         <source>Dropout</source>
         <translation>Dropout</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1336"/>
+        <location filename="../wizard.py" line="1373"/>
         <source>Learning rate</source>
         <translation>Öğrenme oranı</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1337"/>
+        <location filename="../wizard.py" line="1374"/>
         <source>Epochs</source>
         <translation>Epoch</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1338"/>
+        <location filename="../wizard.py" line="1375"/>
         <source>Batch size</source>
         <translation>Batch boyutu</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1339"/>
+        <location filename="../wizard.py" line="1376"/>
         <source>Gradient accumulation</source>
         <translation>Gradyan biriktirme</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1340"/>
+        <location filename="../wizard.py" line="1377"/>
         <source>Max length</source>
         <translation>Maks. uzunluk</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1341"/>
+        <location filename="../wizard.py" line="1378"/>
         <source>Seed</source>
         <translation>Seed</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1342"/>
+        <location filename="../wizard.py" line="1379"/>
         <source>Gradient checkpointing</source>
         <translation>Gradient checkpointing</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1343"/>
+        <location filename="../wizard.py" line="1380"/>
         <source>Max steps</source>
         <translation>Maks. adım</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1344"/>
+        <location filename="../wizard.py" line="1381"/>
         <source>LoRA targets</source>
         <translation>LoRA hedefleri</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1350"/>
+        <location filename="../wizard.py" line="1387"/>
         <source>on</source>
         <translation>açık</translation>
     </message>
     <message>
-        <location filename="../wizard.py" line="1350"/>
+        <location filename="../wizard.py" line="1387"/>
         <source>off</source>
         <translation>kapalı</translation>
     </message>
@@ -5305,42 +5526,42 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
 <context>
     <name>WelcomePage</name>
     <message>
-        <location filename="../pages.py" line="129"/>
+        <location filename="../pages.py" line="133"/>
         <source>Welcome to Tunehive Studio</source>
         <translation>Tunehive Studio&apos;ya hoş geldiniz</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="133"/>
+        <location filename="../pages.py" line="137"/>
         <source>A project holds your assistants, their training runs and versions. Open an existing project folder or create a new one.</source>
         <translation>Bir proje; asistanlarınızı, eğitim çalışmalarını ve sürümlerini bir arada tutar. Var olan bir proje klasörünü açın ya da yeni bir proje oluşturun.</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="141"/>
+        <location filename="../pages.py" line="145"/>
         <source>Open project…</source>
         <translation>Proje aç…</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="142"/>
+        <location filename="../pages.py" line="146"/>
         <source>Create project…</source>
         <translation>Proje oluştur…</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="166"/>
+        <location filename="../pages.py" line="170"/>
         <source>Open project folder</source>
         <translation>Proje klasörünü aç</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="171"/>
+        <location filename="../pages.py" line="175"/>
         <source>Choose a folder for the project</source>
         <translation>Proje için bir klasör seçin</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="175"/>
+        <location filename="../pages.py" line="179"/>
         <source>Create project</source>
         <translation>Proje oluştur</translation>
     </message>
     <message>
-        <location filename="../pages.py" line="175"/>
+        <location filename="../pages.py" line="179"/>
         <source>Project name:</source>
         <translation>Proje adı:</translation>
     </message>

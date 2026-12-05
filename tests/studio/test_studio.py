@@ -13,6 +13,7 @@ from pytestqt.qtbot import QtBot
 
 from tunehive.core.assistants.project import Project, RunSummary
 from tunehive.core.identity import LocalIdentity
+from tunehive.core.templates import TemplateRef
 from tunehive.protocol.events import AssistantCreated, AssistantCreatedPayload
 from tunehive.studio import text
 from tunehive.studio.chrome import Sidebar, initials
@@ -228,10 +229,10 @@ def test_overview_shows_runs(english: None, qtbot: QtBot, project: Project) -> N
 
 
 def test_new_assistant_dialog(english: None, qtbot: QtBot, project: Project) -> None:
-    def create(name: str, description: str):  # type: ignore[no-untyped-def]
+    def create(name: str, description: str, template: TemplateRef | None):  # type: ignore[no-untyped-def]
         with project.event_log() as log:
             return project.create_assistant(
-                name, actor="u_test", sink=log.record, description=description
+                name, actor="u_test", sink=log.record, description=description, template=template
             )
 
     dialog = NewAssistantDialog(create)
