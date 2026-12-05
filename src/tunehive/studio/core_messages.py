@@ -376,4 +376,87 @@ CORE_MESSAGES = (
         "StudioText",
         "Training failed because of an unexpected error. See the log file for details.",
     ),
+    QT_TRANSLATE_NOOP("StudioText", "The assistant has no documents and no training data yet."),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "The assistant has {documents} documents ({pages} pages, {passages} passages) it can answer from without any training.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "With the documents, the base model answered {improved} questions better and {regressed} worse than without them.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "The documents did not make the base model's answers better: {improved} questions improved and {regressed} got worse.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "The documents changed after the documents-only evaluation, so its results may no longer hold.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "The answers need exact facts from the documents. Answering from the documents keeps them exact and up to date without training.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "The answers need a style, format or behavior. Fine-tuning teaches that; documents alone don't.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "{share}% of the test questions check a format (JSON or a pattern), which fine-tuning teaches better than documents.",
+    ),
+    QT_TRANSLATE_NOOP("StudioText", "There are {rows} training examples, enough to fine-tune."),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "There are only {rows} training examples; fine-tuning needs at least {minimum}.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "Fine-tuning helped: the newest evaluated run answered {improved} questions better and {regressed} worse.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "Fine-tuning has not helped yet: the newest evaluated run answered {improved} questions better and {regressed} worse.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "Pass rate with the documents only: {documents}%. Pass rate of the newest fine-tuned run: {trained}%.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "Answering from documents needs no training, so try it first. Fine-tune later if the evaluation shows gaps in style or format.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "{train} approved question pairs can be used for training and {eval} for testing.",
+    ),
+    QT_TRANSLATE_NOOP("StudioText", "{count} generated question pairs are waiting for review."),
+    QT_TRANSLATE_NOOP("StudioText", "Add the documents the assistant should answer from."),
+    QT_TRANSLATE_NOOP("StudioText", "Add a dataset with examples of the answers you want."),
+    QT_TRANSLATE_NOOP("StudioText", "Build the search index of the documents."),
+    QT_TRANSLATE_NOOP(
+        "StudioText", "Check the documents: they may not hold the answers to the test questions."
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText", "Review the generated question pairs and approve the good ones."
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText", "Write question pairs from the documents and approve them, or add a dataset."
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText", "Evaluate the base model with the documents to see how well it answers."
+    ),
+    QT_TRANSLATE_NOOP("StudioText", "Turn the documents-only evaluation into a version."),
+    QT_TRANSLATE_NOOP("StudioText", "Submit the newest version for publishing."),
+    QT_TRANSLATE_NOOP(
+        "StudioText", "Choose a dataset for training: your own file or the approved question pairs."
+    ),
+    QT_TRANSLATE_NOOP("StudioText", "Pick a base model and start a training run."),
+    QT_TRANSLATE_NOOP(
+        "StudioText", "Evaluate the newest finished run to see if fine-tuning helps."
+    ),
+    QT_TRANSLATE_NOOP("StudioText", "Turn the evaluated run into a version."),
+    QT_TRANSLATE_NOOP(
+        "StudioText", "Improve the training data: more or better examples of the answers you want."
+    ),
 )
