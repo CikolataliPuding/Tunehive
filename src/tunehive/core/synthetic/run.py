@@ -8,6 +8,7 @@ Layout, inside ``assistants/<id>/questions/<generation_id>/``::
 Nothing here leaves the project: the ``questions.generated`` event carries counts only.
 """
 
+import re
 import secrets
 from collections import Counter
 from collections.abc import Callable, Sequence
@@ -25,12 +26,15 @@ from tunehive.core.evaluation.generation import GenerationSettings, plain_chat_m
 from tunehive.core.fileio import write_model_json
 from tunehive.core.jobs.child import JobCancelledError
 from tunehive.core.knowledge.base import KnowledgeBase, knowledge_folder
+from tunehive.core.knowledge.chunking import Chunk
 from tunehive.core.models.sources import ModelRef, ResolvedModel, resolve_model
 from tunehive.core.synthetic.questions import (
     PROMPT_ID,
     SYSTEM,
     Candidate,
+    Pair,
     QuestionSettings,
+    Split,
     check_pair,
     instructions,
     order_passages,
@@ -41,6 +45,8 @@ from tunehive.core.training.record import BaseModelRecord
 from tunehive.protocol.events import Event, QuestionsGenerated, QuestionsGeneratedPayload
 
 QUESTIONS_DIR = "questions"
+GENERATION_ID = re.compile(r"^\w[\w-]{0,63}$", re.ASCII)
+"""Generation IDs that are safe as a folder name (ASCII letters, digits, _ and -)."""
 RECORD_FILE = "generation.json"
 CANDIDATES_FILE = "candidates.jsonl"
 
@@ -159,35 +165,12 @@ def generate_questions(
                 if cancel_requested():
                     raise JobCancelledError
                 batch = passages[start : start + settings.batch_size]
-                replies = ask(
-                    [
-                        EvalItem(
-                            id=chunk.chunk_id,
-                            system=SYSTEM,
-                            prompt=instructions(chunk, settings.per_passage),
-                            check="json",
-                        )
-                        for chunk, _ in batch
-                    ]
-                )
+                replies = ask([_request(chunk, settings) for chunk, _ in batch])
                 asked += len(batch)
                 for (chunk, split), reply in zip(batch, replies, strict=True):
                     pairs = parse_pairs(reply)[: settings.per_passage]
                     unreadable += not pairs
-                    for pair in pairs:
-                        candidates.append(
-                            Candidate(
-                                id=f"c{len(candidates) + 1}",
-                                split=split,
-                                question=pair.question,
-                                answer=pair.answer,
-                                document=chunk.document_name,
-                                page=chunk.page,
-                                chunk_id=chunk.chunk_id,
-                                # What the model saw: the heading and the passage.
-                                rejected=check_pair(pair, f"{chunk.heading}\n{chunk.text}"),
-                            )
-                        )
+                    candidates += _candidates(chunk, split, pairs, first=len(candidates) + 1)
                 candidates = remove_overlaps(candidates)
                 kept = sum(c.rejected is None for c in candidates)
                 if progress is not None:
@@ -214,6 +197,34 @@ def generate_questions(
         )
     )
     return record
+
+
+def _request(chunk: Chunk, settings: QuestionSettings) -> EvalItem:
+    return EvalItem(
+        id=chunk.chunk_id,
+        system=SYSTEM,
+        prompt=instructions(chunk, settings.per_passage),
+        check="json",
+    )
+
+
+def _candidates(chunk: Chunk, split: Split, pairs: list[Pair], first: int) -> list[Candidate]:
+    """The model's pairs for one passage, numbered from ``first`` and checked against
+    what the model saw: the heading and the passage."""
+    shown = f"{chunk.heading}\n{chunk.text}"
+    return [
+        Candidate(
+            id=f"c{first + n}",
+            split=split,
+            question=pair.question,
+            answer=pair.answer,
+            document=chunk.document_name,
+            page=chunk.page,
+            chunk_id=chunk.chunk_id,
+            rejected=check_pair(pair, shown),
+        )
+        for n, pair in enumerate(pairs)
+    ]
 
 
 def _write(folder: Path, record: GenerationRecord, candidates: list[Candidate]) -> GenerationRecord:

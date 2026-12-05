@@ -16,7 +16,7 @@ from typing import Any
 
 from pydantic import ValidationError
 
-from tunehive.core.jobs.child import EVENT_PREFIX, RESULT_PREFIX, JobResult
+from tunehive.core.jobs.child import EVENT_PREFIX, PROCESS_CRASHED, RESULT_PREFIX, JobResult
 from tunehive.protocol.events import Event, parse_event
 
 
@@ -132,7 +132,7 @@ class JobProcess:
         if self._cancel_requested:
             return JobResult(status="cancelled")
         self._on_log(f"job exited with code {returncode} without reporting a result")
-        return JobResult(status="failed", error_code="job.process_crashed")
+        return JobResult(status="failed", error_code=PROCESS_CRASHED)
 
     def _read_stdout(self, stream: Any) -> None:
         for raw in stream:

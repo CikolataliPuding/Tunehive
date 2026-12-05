@@ -152,7 +152,8 @@ def test_replies_are_read_with_or_without_extra_text() -> None:
 def test_the_instructions_name_the_document_and_heading() -> None:
     text = instructions(chunk(1), 3)
     assert 'document "d1.docx" (EXPERIMENT NUMBER: 4)' in text
-    assert "Write 3 questions" in text and PASSAGE in text
+    assert "Write 3 questions" in text
+    assert PASSAGE in text
     assert '[{"question": "...", "answer": "..."}]' in text
 
 
@@ -287,14 +288,17 @@ def test_a_generation_keeps_checked_pairs_with_their_source(project: Project) ->
         load_model=model,
         progress=lambda *p: progress.append(p),
     )
-    assert model.loaded == 1 and model.asked[0].system
-    assert record.status == "finished" and record.model.model_id == "test/model"
+    assert model.loaded == 1
+    assert model.asked[0].system
+    assert record.status == "finished"
+    assert record.model.model_id == "test/model"
     assert sum(record.kept.values()) >= 3  # stopped once enough pairs passed
     assert record.passages_asked < record.passages_available
     assert record.rejected == {
         "number_not_in_passage": record.generated - sum(record.kept.values())
     }
-    assert progress[-1][0] >= 3 and progress[-1][1] == 3
+    assert progress[-1][0] >= 3
+    assert progress[-1][1] == 3
 
     saved, candidates = read_generation(questions_dir(project, "lab") / "q-test")
     assert saved == record
@@ -307,7 +311,8 @@ def test_a_generation_keeps_checked_pairs_with_their_source(project: Project) ->
     assert isinstance(event, QuestionsGenerated)
     assert event.payload.kept_train + event.payload.kept_eval == sum(record.kept.values())
     dumped = event.model_dump_json()
-    assert "piknometre" not in dumped and "rapor" not in dumped  # counts only
+    assert "piknometre" not in dumped
+    assert "rapor" not in dumped  # counts only
     assert parse_event(dumped) == event
 
 
@@ -327,7 +332,9 @@ def test_cancelling_keeps_what_was_written(project: Project) -> None:
             cancel_requested=lambda: next(asked, True),
         )
     record, candidates = read_generation(questions_dir(project, "lab") / "q-stop")
-    assert record.status == "cancelled" and record.passages_asked == 2 and candidates
+    assert record.status == "cancelled"
+    assert record.passages_asked == 2
+    assert candidates
 
 
 def test_no_documents_or_no_usable_passages(project: Project, tmp_path: Path) -> None:
@@ -335,6 +342,8 @@ def test_no_documents_or_no_usable_passages(project: Project, tmp_path: Path) ->
     with pytest.raises(TunehiveError) as empty:
         generate_questions(project, "bos", MODEL, actor=ACTOR, sink=lambda e: None)
     assert empty.value.key == "knowledge.no_documents"
+    long_only = QuestionSettings(min_passage_chars=5000)
+    model = StandIn()
     with pytest.raises(TunehiveError) as short:
         generate_questions(
             project,
@@ -342,8 +351,8 @@ def test_no_documents_or_no_usable_passages(project: Project, tmp_path: Path) ->
             MODEL,
             actor=ACTOR,
             sink=lambda e: None,
-            settings=QuestionSettings(min_passage_chars=5000),
-            load_model=StandIn(),
+            settings=long_only,
+            load_model=model,
         )
     assert short.value.key == "questions.no_passages"
     assert not questions_dir(project, "lab").exists()

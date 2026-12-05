@@ -102,7 +102,7 @@ _ABOUT_SOURCES = re.compile(
 ("Who wrote the book 'Physical chemistry'?"). Small models write many of these despite
 being told not to: 4 of 21 kept pairs from 1.5B on lab reports."""
 _NUMBER = re.compile(r"\d+(?:[.,]\d+)*")
-_FENCE = re.compile(r"^```(?:json)?\s*|\s*```$", re.MULTILINE)
+FENCE = "```"
 _OBJECT = re.compile(r"\{[^{}]*\}", re.DOTALL)
 
 
@@ -209,7 +209,7 @@ def instructions(chunk: Chunk, count: int) -> str:
 def parse_pairs(reply: str) -> list[Pair]:
     """The pairs in a model's reply: a JSON list, possibly in a code fence or with text
     around it; failing that, every JSON object in it. Unusable entries are skipped."""
-    text = _FENCE.sub("", reply.strip())
+    text = _without_fence(reply.strip())
     start, end = text.find("["), text.rfind("]")
     items: list[object] = []
     if 0 <= start < end:
@@ -232,6 +232,16 @@ def parse_pairs(reply: str) -> list[Pair]:
             continue
         pairs.append(Pair(question=pair.question.strip(), answer=pair.answer.strip()))
     return pairs
+
+
+def _without_fence(text: str) -> str:
+    """A reply without a Markdown code fence around it (```json ... ```)."""
+    if text.startswith(FENCE):
+        first_line_end = text.find("\n")
+        text = text[first_line_end + 1 :] if first_line_end >= 0 else ""
+    if text.endswith(FENCE):
+        text = text[: -len(FENCE)]
+    return text.strip()
 
 
 # --- checks ----------------------------------------------------------------------------

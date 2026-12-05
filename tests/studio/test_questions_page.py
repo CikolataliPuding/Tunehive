@@ -105,9 +105,8 @@ class InProcessJob:
 
 
 @pytest.fixture(autouse=True)
-def english(qapp: QApplication) -> Iterator[None]:
+def english(qapp: QApplication) -> None:
     install_language(qapp, "en")
-    yield
 
 
 @pytest.fixture
@@ -126,7 +125,8 @@ def window(qtbot: QtBot, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Mai
 
 
 def add_reports(window: MainWindow, tmp_path: Path) -> None:
-    assert window.project is not None and window.assistant_id is not None
+    assert window.project is not None
+    assert window.assistant_id is not None
     base = KnowledgeBase(knowledge_folder(window.project.assistant_dir(window.assistant_id)))
     for n in range(8):
         path = tmp_path / f"rapor{n}.txt"
@@ -143,7 +143,8 @@ def test_write_review_and_use_questions(qtbot: QtBot, window: MainWindow, tmp_pa
     add_reports(window, tmp_path)
     window.show_step("questions")
     qtbot.waitUntil(lambda: page.snapshot.documents == 8, timeout=10_000)
-    assert page.generate.isEnabled() and page.review_card.isHidden()
+    assert page.generate.isEnabled()
+    assert page.review_card.isHidden()
 
     page.model.setText("test/m")
     page.count.setValue(4)
@@ -153,12 +154,14 @@ def test_write_review_and_use_questions(qtbot: QtBot, window: MainWindow, tmp_pa
     assert window.settings.value("questions/model") == "test/m"
     candidates = page.snapshot.candidates
     kept = [c for c in candidates if c.rejected is None]
-    assert len(kept) >= 4 and any(c.rejected == "needs_context" for c in candidates)
+    assert len(kept) >= 4
+    assert any(c.rejected == "needs_context" for c in candidates)
     assert page.table.rowCount() == len(kept)  # what the checks kept out is hidden...
     page.show_kept_out.setChecked(True)
     assert page.table.rowCount() == len(candidates)  # ...until asked for
     reason = page.table.item(1, 0)
-    assert reason is not None and reason.text() == "Kept out: unclear without its passage"
+    assert reason is not None
+    assert reason.text() == "Kept out: unclear without its passage"
     page.show_kept_out.setChecked(False)
     assert not page.export.isEnabled()  # nothing approved yet
 
@@ -178,7 +181,8 @@ def test_write_review_and_use_questions(qtbot: QtBot, window: MainWindow, tmp_pa
         if page.table.item(r, 2).text() == train.question  # type: ignore[union-attr]
     )
     page.table.selectRow(row)
-    assert page.question.text() == train.question and page.save_edit.isEnabled()
+    assert page.question.text() == train.question
+    assert page.save_edit.isEnabled()
     page.question.setText("Deney 4'te kuru piknometre kaç gramdı?")
     page.save_edit.click()
     qtbot.waitUntil(lambda: not page.original.isHidden(), timeout=10_000)

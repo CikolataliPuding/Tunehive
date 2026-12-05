@@ -38,7 +38,7 @@ from tunehive.core.eventlog.store import EventLog
 from tunehive.core.export.export import EXPORT_RECORD, ExportRecord
 from tunehive.core.export.process import ExportJob, ExportProcess
 from tunehive.core.identity import LocalIdentity
-from tunehive.core.jobs.child import JobResult
+from tunehive.core.jobs.child import PROCESS_CRASHED, JobResult
 from tunehive.core.knowledge.base import Hit, IndexInfo, KnowledgeBase, knowledge_folder
 from tunehive.core.models.hardware import HardwareInfo
 from tunehive.core.models.sources import ModelRef
@@ -900,8 +900,12 @@ class MainWindow(QMainWindow):
             base = KnowledgeBase(knowledge_folder(project.assistant_dir(assistant_id)))
             records = list_generations(project, assistant_id)
             ids = [r.generation_id for r in records]
-            chosen = wanted if wanted in ids else (ids[0] if ids else None)
-            candidates = load_generation(project, assistant_id, chosen)[1] if chosen else []
+            chosen = wanted if wanted in ids else None
+            if chosen is None and ids:
+                chosen = ids[0]  # the newest
+            candidates = []
+            if chosen is not None:
+                candidates = load_generation(project, assistant_id, chosen)[1]
             return QuestionsSnapshot(len(base.documents()), records, chosen, candidates)
 
         def show(snapshot: QuestionsSnapshot) -> None:
@@ -969,7 +973,7 @@ class MainWindow(QMainWindow):
         page.set_busy(False)
         outcome = result if isinstance(result, JobResult) else JobResult(status="failed")
         if outcome.status == "failed":
-            message = text.error_message(outcome.error_code or "job.process_crashed")
+            message = text.error_message(outcome.error_code or PROCESS_CRASHED)
             page.show_status(
                 self.tr("Writing questions failed: %1").replace("%1", message), error=True
             )
@@ -1923,7 +1927,7 @@ class MainWindow(QMainWindow):
         self.evaluation_page.set_busy(False)
         outcome = result if isinstance(result, JobResult) else JobResult(status="failed")
         if outcome.status == "failed":
-            message = text.error_message(outcome.error_code or "job.process_crashed")
+            message = text.error_message(outcome.error_code or PROCESS_CRASHED)
             self.evaluation_page.show_status(
                 self.tr("Evaluation failed: %1").replace("%1", message), error=True
             )
@@ -2040,7 +2044,7 @@ class MainWindow(QMainWindow):
         outcome = result if isinstance(result, JobResult) else JobResult(status="failed")
         out_dir = active.process.job.out_dir
         if outcome.status == "failed":
-            message = text.error_message(outcome.error_code or "job.process_crashed")
+            message = text.error_message(outcome.error_code or PROCESS_CRASHED)
             self.export_page.show_status(
                 self.tr("Export failed: %1").replace("%1", message), error=True
             )

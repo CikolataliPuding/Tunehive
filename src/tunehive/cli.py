@@ -51,7 +51,6 @@ full config with ``assistant_id`` and ``output_dir``, for scripts.
 import argparse
 import getpass
 import json
-import re
 import shutil
 import subprocess
 import sys
@@ -66,6 +65,7 @@ from tunehive.core.assistants.project import EVENT_LOG, Project
 from tunehive.core.errors import TunehiveError, render_message
 from tunehive.core.eventlog.store import EventLog
 from tunehive.core.identity import load_or_create_identity, set_display_name
+from tunehive.core.jobs.child import PROCESS_CRASHED
 from tunehive.core.knowledge.base import DEFAULT_MIN_SCORE, NOT_FOUND_ANSWER
 from tunehive.core.training.config import TrainingConfig
 from tunehive.core.training.process import TrainingProcess
@@ -99,7 +99,6 @@ if TYPE_CHECKING:
 
 EXIT_ERROR = 1
 EXIT_BAD_INPUT = 2
-GENERATION_ID = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1298,6 +1297,8 @@ def _print_run_warnings(run_dir: Path) -> None:
 
 
 class _Cancellable[T](Protocol):
+    """A job process: training, evaluation or question writing."""
+
     @property
     def running(self) -> bool: ...
     @property
@@ -1383,9 +1384,11 @@ def _questions_generate(args: argparse.Namespace) -> int:
 
         process = QuestionProcess(job, _print_and_store(log), on_log)
         process.start()
-        result = _wait_with_cancel(process)
+        # mypy checks this against the _Cancellable protocol; Sonar misreads the generic
+        # (it flags the same call for training on main).
+        result = _wait_with_cancel(process)  # NOSONAR
     if result.status == "failed":
-        print(render_message(result.error_code or "job.process_crashed"), file=sys.stderr)
+        print(render_message(result.error_code or PROCESS_CRASHED), file=sys.stderr)
         print(f"Details: {folder / LOG_FILE}", file=sys.stderr)
         return EXIT_ERROR
     if result.status == "cancelled":
@@ -1421,7 +1424,12 @@ def _questions_list(args: argparse.Namespace) -> int:
 
 
 def _questions_show(args: argparse.Namespace) -> int:
-    from tunehive.core.synthetic.run import list_generations, questions_dir, read_generation
+    from tunehive.core.synthetic.run import (
+        GENERATION_ID,
+        list_generations,
+        questions_dir,
+        read_generation,
+    )
 
     project = Project.open(args.project)
     project.get_assistant(args.assistant_id)
@@ -1529,7 +1537,7 @@ def _run_evaluation(project: Project, args: argparse.Namespace) -> bool:
         print("Evaluation cancelled.")
         return False
     if result.status == "failed":
-        print(render_message(result.error_code or "job.process_crashed"), file=sys.stderr)
+        print(render_message(result.error_code or PROCESS_CRASHED), file=sys.stderr)
         print(f"Details: {folder / EVAL_LOG}", file=sys.stderr)
         return False
     report = read_report(folder)

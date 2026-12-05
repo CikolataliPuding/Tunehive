@@ -125,7 +125,8 @@ def test_only_approved_pairs_are_exported(project: Project) -> None:
 
     set_review(project, "lab", "q1", {"c3", "c4"}, "pending", ACTOR)
     again = export_approved(project, "lab", "q1")
-    assert again.eval_path is None and not (project.root / "data" / "lab-q1-eval.jsonl").exists()
+    assert again.eval_path is None
+    assert not (project.root / "data" / "lab-q1-eval.jsonl").exists()
 
 
 def test_answers_with_numbers_are_checked_by_their_numbers() -> None:
@@ -141,7 +142,8 @@ def test_answers_with_numbers_are_checked_by_their_numbers() -> None:
     ):
         assert run_check(item, answer).passed is passed, answer
     words = EvalItem.model_validate(eval_row(pair(2, "eval", "Kf nedir?", "Bir sabit.")))
-    assert words.check == "rouge_l" and words.reference == "Bir sabit."
+    assert words.check == "rouge_l"
+    assert words.reference == "Bir sabit."
 
 
 def test_unknown_or_unsafe_generations_are_refused(project: Project) -> None:

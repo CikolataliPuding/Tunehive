@@ -19,13 +19,12 @@ from tunehive.core.errors import TunehiveError
 from tunehive.core.synthetic.questions import Candidate, Review, numbers
 from tunehive.core.synthetic.run import (
     CANDIDATES_FILE,
+    GENERATION_ID,
     RECORD_FILE,
     GenerationRecord,
     questions_dir,
     read_generation,
 )
-
-GENERATION_ID = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$")
 
 
 class ExportedQuestions(BaseModel):
