@@ -12,6 +12,7 @@ from PySide6.QtCore import QSettings
 from PySide6.QtWidgets import QApplication
 from pytestqt.qtbot import QtBot
 
+from tunehive.core.advice.data import eval_set_advice
 from tunehive.core.assistants.project import Project, RunSummary
 from tunehive.core.evaluation.generation import GenerationSettings
 from tunehive.core.evaluation.report import (
@@ -149,6 +150,7 @@ def test_page_shows_a_report_question_by_question(qtbot: QtBot) -> None:
         version_id=None,
         latest_version_id="v1",
         next_version_id="v2",
+        advice=eval_set_advice(3),
     )
     page.show_details(details)
 
@@ -165,6 +167,7 @@ def test_page_shows_a_report_question_by_question(qtbot: QtBot) -> None:
         and hasattr(w, "text")
     )
     assert "also appear in the training data" in banners
+    assert "With 3 questions, each one is worth 33.3% of the pass rate" in banners
 
     # Regressions come first; the first question is selected and compared.
     assert cell(page, 0, 0) == "q1"

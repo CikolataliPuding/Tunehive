@@ -25,6 +25,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from tunehive.core.advice import AdviceAction
+from tunehive.core.advice.training import run_advice
 from tunehive.core.datasets.preview import DatasetPreview, preview_dataset
 from tunehive.core.datasets.sources import DatasetRef
 from tunehive.core.errors import TunehiveError
@@ -38,6 +40,7 @@ from tunehive.core.training.presets import PRESETS
 from tunehive.protocol.jobs import WorkerInfo
 from tunehive.studio import text
 from tunehive.studio.advanced import AdvancedPanel
+from tunehive.studio.advice import AdviceList
 from tunehive.studio.charts import LossChart, MemoryPanel
 from tunehive.studio.draft import RunDraft, ssh_host, ssh_target
 from tunehive.studio.pages import fit_height, make_table, page_header, page_layout
@@ -578,6 +581,8 @@ class TrainingSetup(QWidget):
         self.tokens_button.setObjectName("LinkButton")
         self.tokens_button.hide()
         settings.body.addWidget(self.tokens_button, 0, Qt.AlignmentFlag.AlignLeft)
+        self.advice = AdviceList()
+        settings.body.addWidget(self.advice)
         layout.addWidget(settings)
 
         footer = QHBoxLayout()
@@ -602,6 +607,7 @@ class TrainingSetup(QWidget):
             button.clicked.connect(lambda _=False, n=name: self._choose_preset(n))
         self.advanced_toggle.toggled.connect(self._show_advanced)
         self.tokens_button.clicked.connect(self.tokens_requested)
+        self.advice.action_requested.connect(self._apply_advice)
         self.target.currentIndexChanged.connect(self._on_target)
         self.server_check.clicked.connect(self._check_server)
         self.server_setup.clicked.connect(self._setup_server)
@@ -1032,6 +1038,7 @@ class TrainingSetup(QWidget):
             self.missing.setText("")
         self.start.setEnabled(not needed)
         self.show_lengths()
+        self.show_advice()
 
     def _read_form(self) -> None:
         draft = self.draft
@@ -1048,6 +1055,18 @@ class TrainingSetup(QWidget):
         if draft.model is not None:
             self.model.set(draft.model.resolved.model_id, draft.method.upper())
         self.show_lengths()
+        self.show_advice()
+
+    def show_advice(self) -> None:
+        """The advisors' notes on these settings. Changes are offered in developer mode,
+        where the settings are shown; in simple mode the preset picks them."""
+        draft = self.draft
+        advice = draft.advice(draft.training_hardware(self.hardware))
+        self.advice.set_advice(advice, actions=draft.preset is None)
+
+    def _apply_advice(self, action: AdviceAction) -> None:
+        self.draft.apply(action)
+        self.refresh()
 
     def show_lengths(self) -> None:
         """How many examples the max length cuts, with the chosen model's tokenizer."""
@@ -1119,6 +1138,8 @@ class TrainingView(QWidget):
     try_requested = Signal(str)
     """Ask the finished run's model your own questions."""
     """Start a new run with this run's dataset, model and settings."""
+    rerun_requested = Signal(str, float)
+    """Run again with these settings but this many epochs (an advisor's suggestion)."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -1158,6 +1179,8 @@ class TrainingView(QWidget):
         self.banner = label("", "Secondary", word_wrap=True)
         self.banner.hide()
         layout.addWidget(self.banner)
+        self.advice = AdviceList(rerun=True)
+        layout.addWidget(self.advice)
 
         cards = QHBoxLayout()
         cards.setSpacing(12)
@@ -1210,6 +1233,7 @@ class TrainingView(QWidget):
             lambda: self.reuse_requested.emit(self.history.run_id) if self.history else None
         )
         self.evaluate.clicked.connect(self._on_evaluate)
+        self.advice.action_requested.connect(self._on_advice)
 
     def _on_evaluate(self) -> None:
         if self.history is not None:
@@ -1241,6 +1265,10 @@ class TrainingView(QWidget):
 
     def apply_colors(self) -> None:
         self.refresh()
+
+    def _on_advice(self, action: AdviceAction) -> None:
+        if self.history is not None and action.kind == "set_epochs":
+            self.rerun_requested.emit(self.history.run_id, float(action.value))
 
     def _on_cancel(self) -> None:
         self.cancel.setEnabled(False)
@@ -1323,6 +1351,10 @@ class TrainingView(QWidget):
             self.tr("Train loss %1").replace("%1", text.number(loss)) if loss is not None else ""
         )
         self.chart.set_data(history.train_loss, history.validation_loss, total)
+        # A new run can be set up from a finished one (like "Run again"), not a live one.
+        self.advice.set_advice(
+            run_advice(history), actions=not running and self.remote_note is None
+        )
 
     def _banner(self, color: str, message: str) -> None:
         set_rich(self.banner, dot(color, message))
