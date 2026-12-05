@@ -4,6 +4,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal
 
+from tunehive.core.advice import Advice, AdviceAction
+from tunehive.core.advice.training import TrainingPlan, settings_advice
 from tunehive.core.datasets.lengths import LengthStats
 from tunehive.core.datasets.preview import DatasetPreview
 from tunehive.core.models.catalog import ModelInfo
@@ -134,6 +136,49 @@ class RunDraft:
             hardware=hardware,
             optimizer=self.advanced.optimizer,
         )
+
+    def plan(self) -> TrainingPlan:
+        """The settings, as the advisors see them."""
+        validates = self.preview is None or self.preview.validation_rows > 0
+        return TrainingPlan(
+            method=self.method,
+            num_epochs=self.num_epochs,
+            learning_rate=self.learning_rate,
+            lora_r=self.lora_r,
+            batch_size=self.batch_size,
+            max_length=self.max_length,
+            gradient_checkpointing=self.gradient_checkpointing,
+            early_stopping=validates and self.advanced.early_stopping_patience is not None,
+        )
+
+    def advice(self, hardware: HardwareInfo | None) -> list[Advice]:
+        """What the rule-based advisors say about these settings, on this hardware."""
+        return settings_advice(
+            self.plan(),
+            self.preview,
+            self.estimate(hardware),
+            self.lengths,
+            cuda=hardware is not None and hardware.device == "cuda",
+        )
+
+    def apply(self, action: AdviceAction) -> None:
+        """Make the change an advisor suggested."""
+        value = action.value
+        match action.kind:
+            case "set_method":
+                self.method = "qlora" if value == "qlora" else "lora"
+            case "set_epochs":
+                self.num_epochs = float(value)
+            case "set_learning_rate":
+                self.learning_rate = float(value)
+            case "set_lora_rank":
+                self.lora_r = int(value)
+            case "set_batch_size":
+                self.batch_size = int(value)
+            case "set_max_length":
+                self.max_length = int(value)
+            case "enable_checkpointing":
+                self.gradient_checkpointing = True
 
     def recipe(self) -> dict[str, Any]:
         """A recipe for ``Project.prepare_run`` (the project adds the run-specific fields)."""

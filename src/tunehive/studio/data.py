@@ -4,6 +4,9 @@ import hashlib
 from dataclasses import dataclass, field
 from typing import Literal
 
+from tunehive.core.advice import Advice
+from tunehive.core.advice.data import eval_set_advice
+from tunehive.core.advice.training import run_advice
 from tunehive.core.assistants.project import Assistant, Project, RunSummary
 from tunehive.core.assistants.versions import (
     VersionRecord,
@@ -127,6 +130,8 @@ class EvaluationDetails:
     next_version_id: str
     knowledge_changed: bool = False
     """The documents changed after the evaluation: evaluate again before versioning."""
+    advice: list[Advice] = field(default_factory=list)
+    """The rule-based advisors' notes on the evaluation and the run behind it."""
 
     @property
     def documents_only(self) -> bool:
@@ -156,6 +161,10 @@ def load_evaluation(project: Project, assistant_id: str, run_id: str) -> Evaluat
     latest = versions[-1] if versions else None
     compared = latest_trained_version(versions)
     report = read_report(project.runs_dir(assistant_id) / run_id)
+    advice: list[Advice] = []
+    if report is not None:
+        advice = run_advice(load_run(project, assistant_id, run_id).history)
+        advice += eval_set_advice(len(report.items))
     return EvaluationDetails(
         run_id=run_id,
         report=report,
@@ -163,6 +172,7 @@ def load_evaluation(project: Project, assistant_id: str, run_id: str) -> Evaluat
         latest_version_id=compared.version_id if compared else None,
         next_version_id=f"v{latest.number + 1 if latest else 1}",
         knowledge_changed=_knowledge_changed(project, assistant_id, report),
+        advice=advice,
     )
 
 
@@ -183,6 +193,7 @@ def load_documents_evaluation(project: Project, assistant_id: str) -> Evaluation
         latest_version_id=None,
         next_version_id=f"v{latest.number + 1 if latest else 1}",
         knowledge_changed=_knowledge_changed(project, assistant_id, report),
+        advice=eval_set_advice(len(report.items)) if report is not None else [],
     )
 
 

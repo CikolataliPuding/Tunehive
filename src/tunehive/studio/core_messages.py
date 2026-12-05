@@ -376,4 +376,48 @@ CORE_MESSAGES = (
         "StudioText",
         "Training failed because of an unexpected error. See the log file for details.",
     ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "Only {rows} training examples, each seen {epochs} times: the model will likely learn them by heart instead of the task. Try about 3 epochs, or add more examples.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "A LoRA rank of {rank} gives the adapter room to memorize {rows} training examples. A rank of 8 to 16 is enough for this much data.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "A learning rate of {learning_rate} is high for LoRA: the loss may jump or diverge. {suggested} is a common choice.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "A learning rate of {learning_rate} is very low for LoRA: the model will barely change. {suggested} is a common choice.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "The memory estimate is {percent}% of what the GPU can use, so training may run out of memory. QLoRA, a smaller batch or a shorter max length lowers it.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "The memory estimate is {percent}% of what the GPU can use: training will likely run out of memory. Use QLoRA, a smaller batch or a shorter max length.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "Validation loss has risen for {passes} validation passes ({rise}% above its lowest) while training loss kept falling: the model is memorizing the training data. It was best at about {epochs} epochs; train that long next time, or turn on early stopping.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "Validation loss has risen for {passes} validation passes ({rise}% above its lowest) while training loss kept falling: the model is memorizing the training data. Train for fewer steps next time, or turn on early stopping.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "{count} of {total} rows ({percent}%) repeat other rows and are skipped, so only {left} examples are left. Check how the file was exported or merged.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "The checks kept out {percent}% of what {model} wrote (answers not in the passage, questions that need it, unreadable replies). A larger model usually writes better pairs, if the GPU has room for it.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "With {count} questions, each one is worth {points}% of the pass rate, so small differences between runs may be chance. 50 or more questions compare more reliably.",
+    ),
 )
