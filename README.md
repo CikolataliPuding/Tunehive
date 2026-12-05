@@ -117,7 +117,37 @@ uv run tunehive-hub serve                             # http://127.0.0.1:8765
 
 Each user connects once, with the token their admin gave them: in Studio, click the team server status in the top bar; on the command line, `tunehive hub connect http://hub-host:8765`. From then on Studio sends the open project's events every few seconds and shows the team in the right panel. `tunehive sync` sends a project's events by hand, `tunehive hub status` shows who is online. Other admin commands: `tunehive-hub user list`, `user disable ID`, `user token ID` (a new token; the old one stops working).
 
-The Hub speaks plain HTTP. Beyond one machine, put it behind a reverse proxy with TLS so tokens don't travel in clear (it warns when you bind to a non-local address).
+#### HTTPS
+
+Beyond one machine, tokens must not travel in clear. Pick one of three ways; the Hub warns when it serves plain HTTP on a non-local address.
+
+- **The Hub's own TLS:** `tunehive-hub serve --host 0.0.0.0 --certfile hub.crt --keyfile hub.key` (PEM files; the key readable only by the Hub's user). The Hub checks that both fit together before it starts.
+- **Tailscale:** keep the Hub on `127.0.0.1` and run `tailscale serve --bg 8765` on the same machine. The team reaches it at `https://<machine>.<tailnet>.ts.net` with a certificate every device already trusts, and only from your tailnet.
+- **Caddy** (or another reverse proxy): keep the Hub on `127.0.0.1` and let Caddy handle TLS. With a public name, Caddy gets a certificate by itself; on an internal network, `tls internal` uses Caddy's own CA:
+
+  ```
+  hub.example.internal {
+      tls internal
+      reverse_proxy 127.0.0.1:8765
+  }
+  ```
+
+Clients accept `https://` addresses and always verify the certificate; there is no switch to turn that off. A certificate from your organization's own CA (for Caddy's `tls internal`, its root: `pki/authorities/local/root.crt` in Caddy's data folder) needs that CA on each client: `tunehive hub connect https://hub.example.internal --ca-bundle ca.pem`, `tunehive-worker connect URL --ca-bundle ca.pem`, or **CA certificate** in Studio's team server dialog. The file is copied next to the token (`~/.tunehive/hub-ca.pem`, `worker-ca.pem` for a worker), never into a project, and then it is the only CA trusted for the Hub. A certificate that doesn't verify stops the request with its own message.
+
+#### Limits per user
+
+Every user (and every worker) has request rates and a storage quota, so one runaway client can't slow the Hub down or fill its disk:
+
+| Requests | Default per user | Flag |
+|---|---|---|
+| Posting events (Studio, the CLI, workers) | 120 a minute, bursts of 60 | `--rate-events N` |
+| Uploads: datasets, version packages, training results | 20 a minute | `--rate-uploads N` |
+| Submitting and cancelling training jobs | 30 a minute | `--rate-jobs N` |
+| Answers (`/v1/chat/completions`, Tunehive Chat) and ratings | 30 a minute | `--rate-chat N` |
+
+Over the limit, the Hub answers `429` with `Retry-After` and the `hub.rate_limited` message key. Studio keeps the events in its offline queue and sends them when the wait is over, without showing an error; a worker waits and retries, so a result is not lost; the CLI says to try again in a moment. Reading (the team panel, the activity log, downloads) is not limited. `0` turns a limit off, and the Hub says so when it starts. Buckets live in memory: a restart forgets them.
+
+Uploaded files count against whoever uploaded them, a training result against the job's owner. The default quota is 50 GiB per user (`--quota 200GB`, `--quota 0` for none). An upload that would go over is refused before it is stored (`413`, `hub.quota_exceeded`), also when it doesn't announce its size. `tunehive-hub usage` shows what each user stores, and what in the files folder counts for nobody (files stored before quotas, for example). Every request body has a maximum: 2 MB, and 4 GiB for file uploads.
 
 ### Tunehive Panel: training on your phone
 
@@ -333,7 +363,7 @@ Local event log (SQLite) ── HubClient (httpx2) ──▶ Hub (FastAPI + SQLi
 - Failure events carry a message key, not raw error text, because tracebacks can contain paths.
 - Models are loaded only from `safetensors`. Pickle-based weights are refused, because they can run code.
 - Versions are written once (exclusive create, read-only files) and pin the adapter by SHA-256. Export refuses an adapter that changed afterwards.
-- The Hub receives events only, so metadata only. It stores tokens as SHA-256 hashes, never logs them, and Studio keeps its token in your user folder (`~/.tunehive/hub.json`), never in a project. Every request is validated against the same allow-listed schemas; errors are message keys that never echo the request; request bodies are capped at 2 MB; there are no interactive API docs to expose.
+- The Hub receives events only, so metadata only. It stores tokens as SHA-256 hashes, never logs them, and Studio keeps its token in your user folder (`~/.tunehive/hub.json`), never in a project. Every request is validated against the same allow-listed schemas; errors are message keys that never echo the request; request bodies are capped at 2 MB (uploads at 4 GiB and the user's storage quota); event posting, uploads, jobs and answers are rate-limited per user; clients verify the Hub's HTTPS certificate, optionally against your own CA; there are no interactive API docs to expose.
 - Remote training sends the dataset file to the team's own Hub and server, only when someone chooses a server, never elsewhere. Jobs carry settings and a content hash, never paths; a model must come from Hugging Face or the server's own models folder. Worker tokens are separate from user tokens (`thub_w_`), a worker can only report events of the run it was given, and those events are stored with the submitting user as actor. Uploads are capped (4 GiB), streamed and hash-checked; results are unpacked with an allow-list (the adapter folder, the run record, the log; no absolute paths, `..` or links).
 - Training over SSH sends the dataset only to the server you choose, over your own SSH connection. `ssh` runs with `BatchMode=yes`, so it never prompts for a password or accepts an unknown host key. Host names are allow-listed (an alias or `user@host`, never anything that looks like an option) and passed after `--`; every argument sent to the server is shell-quoted. The server picks every path itself from the run ID (allow-listed characters); the client never sends a path. Datasets are capped at 4 GiB and hash-checked, results are hash-checked and unpacked with the same allow-list as Hub results.
 - Tunehive Chat loads only the Hub's own files under a strict Content-Security-Policy (no inline scripts, no other origins, no framing); answers are shown as text, never as HTML. The token stays in the browser tab's session storage. The serving process listens on 127.0.0.1 with a per-start secret.

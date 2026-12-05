@@ -104,6 +104,22 @@ CORE_MESSAGES = (
     QT_TRANSLATE_NOOP("StudioText", "No team server is set up. Connect to one first."),
     QT_TRANSLATE_NOOP("StudioText", "The team server can't do that in the job's current state."),
     QT_TRANSLATE_NOOP(
+        "StudioText",
+        "The team server is getting too many requests from you. Try again in a moment.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "Your storage space on the team server is full. Ask your Hub admin for more space.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "The team server's certificate could not be verified, so nothing was sent. Check the address, or ask your Hub admin for the server's CA certificate.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "The CA certificate file can't be used. Choose the PEM file your Hub admin gave you.",
+    ),
+    QT_TRANSLATE_NOOP(
         "StudioText", "The training server stopped responding, so the run was stopped."
     ),
     QT_TRANSLATE_NOOP(

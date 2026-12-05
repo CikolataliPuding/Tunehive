@@ -378,6 +378,14 @@ def _parser() -> argparse.ArgumentParser:
         action="store_true",
         help="read the token from standard input instead of asking",
     )
+    connect.add_argument(
+        "--ca-bundle",
+        type=Path,
+        default=None,
+        metavar="FILE",
+        help="PEM file with your organization's CA, for a Hub whose https "
+        "certificate it signed (copied next to the connection, never into a project)",
+    )
     status = hub_commands.add_parser("status", help="show the connection and who is online")
     status.set_defaults(handler=_hub_status)
     disconnect = hub_commands.add_parser("disconnect", help="forget the Hub address and token")
@@ -678,15 +686,24 @@ def _knowledge_search(args: argparse.Namespace) -> int:
 
 def _hub_connect(args: argparse.Namespace) -> int:
     from tunehive.core.sync.client import HubClient
-    from tunehive.core.sync.connection import HubConnection, save_connection
+    from tunehive.core.sync.connection import (
+        HubConnection,
+        ca_context,
+        install_ca_bundle,
+        save_connection,
+    )
 
+    ca_bundle: Path | None = args.ca_bundle
+    if ca_bundle is not None:
+        ca_context(ca_bundle)  # a plain message now, before asking for the token
     token = (
         sys.stdin.readline().strip()
         if args.token_stdin
         else getpass.getpass("Token (from your Hub admin): ").strip()
     )
+    ca = str(ca_bundle.resolve()) if ca_bundle is not None else None
     try:
-        connection = HubConnection(url=args.url, token=token)
+        connection = HubConnection(url=args.url, token=token, ca_bundle=ca)
     except ValidationError:
         print(
             "That is not a valid Hub address (http://... or https://...) and token.",
@@ -695,6 +712,9 @@ def _hub_connect(args: argparse.Namespace) -> int:
         return EXIT_BAD_INPUT
     with HubClient(connection) as client:
         me = client.me()  # fails with a plain message if the Hub or the token is wrong
+    if ca_bundle is not None:
+        installed = install_ca_bundle(ca_bundle)
+        connection = connection.model_copy(update={"ca_bundle": str(installed)})
     save_connection(connection)
     print(f"Connected to {connection.url} as {me.display_name} ({me.user_id}).")
     if connection.url.startswith("http://") and not _is_local_url(connection.url):

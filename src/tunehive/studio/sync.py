@@ -2,19 +2,21 @@
 
 Every few seconds, on a background thread: say "I'm here" (which returns the team
 panel) and send the open project's unsent events. When the Hub can't be reached,
-events simply stay in the local log and go out on a later tick. The UI thread never
-waits for the network.
+events simply stay in the local log and go out on a later tick. When the Hub asks
+to slow down (a rate limit), the events wait as long as it says, without an error.
+The UI thread never waits for the network.
 """
 
 import contextlib
 import threading
+import time
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QTimer, Signal
 
 from tunehive.core.errors import TunehiveError
 from tunehive.core.eventlog.store import EventLog
-from tunehive.core.sync.client import HubClient, flush
+from tunehive.core.sync.client import HubClient, HubRateLimitedError, flush
 from tunehive.core.sync.connection import HubConnection
 from tunehive.protocol.hub_api import Team
 from tunehive.protocol.registry import Role
@@ -43,6 +45,8 @@ class SyncClient(QObject):
         self._client: HubClient | None = None
         self._event_log: Path | None = None
         self._busy = False
+        self._flush_after = 0.0
+        """``time.monotonic()`` before which events are not sent (the Hub's Retry-After)."""
         self._timer = QTimer(self)
         self._timer.setInterval(TICK_MS)
         self._timer.timeout.connect(self.tick)
@@ -55,6 +59,7 @@ class SyncClient(QObject):
         self.connection = connection
         self.user_id = None
         self.role = None
+        self._flush_after = 0.0
         self._client = HubClient(connection) if connection is not None else None
         if connection is None:
             self._timer.stop()
@@ -74,6 +79,7 @@ class SyncClient(QObject):
             return
         self._busy = True
         known = (self.user_id, self.role) if self.user_id and self.role else None
+        send = path if time.monotonic() >= self._flush_after else None
 
         def work() -> tuple[Team, str, Role]:
             if known is None:
@@ -82,9 +88,13 @@ class SyncClient(QObject):
             else:
                 user_id, role = known
             team = client.heartbeat()
-            if path is not None and path.exists():
-                with EventLog(path) as log:
-                    flush(log, client)
+            if send is not None and send.exists():
+                try:
+                    with EventLog(send) as log:
+                        flush(log, client)
+                except HubRateLimitedError as exc:
+                    # Not an error to show: the events stay queued and go out later.
+                    self._flush_after = time.monotonic() + exc.retry_after
             return team, user_id, role
 
         run_in_background(
@@ -105,6 +115,10 @@ class SyncClient(QObject):
     def _failed(self, client: HubClient, exc: Exception) -> None:
         self._busy = False
         if client is not self._client:
+            return
+        if isinstance(exc, HubRateLimitedError):
+            # The Hub is fine, it only asks us to wait: no error, try again later.
+            self._flush_after = time.monotonic() + exc.retry_after
             return
         key = exc.key if isinstance(exc, TunehiveError) else "hub.unexpected_response"
         self._set_state("error", key)
