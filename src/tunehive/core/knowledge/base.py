@@ -29,11 +29,20 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
 from tunehive.core.errors import TunehiveError
 from tunehive.core.fileio import write_model_json
-from tunehive.core.knowledge.chunking import CHUNKING_ID, Chunk, ChunkSettings, chunk_document
+from tunehive.core.knowledge.chunking import (
+    CHUNKING_ID,
+    LOG_CHUNKING_ID,
+    Chunk,
+    ChunkSettings,
+    chunk_document,
+)
 from tunehive.core.knowledge.documents import (
     Document,
+    DocumentKind,
     OcrMode,
     OcrRecord,
+    document_kind,
+    document_suffix,
     file_sha256,
     read_document,
 )
@@ -56,7 +65,8 @@ class DocumentEntry(BaseModel):
 
     sha256: str
     name: str
-    kind: Literal["pdf", "docx", "text"]
+    kind: DocumentKind
+    """Logs added before they were read as logs say "text" until the next indexing."""
     file: str
     """The copy's file name inside ``documents/``."""
     pages: int
@@ -144,17 +154,38 @@ def knowledge_version_id(
     chunking: ChunkSettings,
     embedding_model_id: str,
     embedding_model_revision: str | None,
+    *,
+    logs: bool = False,
 ) -> str:
+    """``logs``: some of the documents are logs, which are split their own way."""
+    splitting: list[object] = [CHUNKING_ID, chunking.model_dump()]
+    if logs:
+        splitting.append(LOG_CHUNKING_ID)
     canonical = json.dumps(
         {
             "documents": sorted(document_hashes),
-            "chunking": [CHUNKING_ID, chunking.model_dump()],
+            "chunking": splitting,
             "embedding": [embedding_model_id, embedding_model_revision],
         },
         sort_keys=True,
         separators=(",", ":"),
     )
     return "sha256:" + hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _has_logs(manifest: "KnowledgeManifest") -> bool:
+    """By the copies' names, so logs added when they were still read as text count."""
+    return any(document_kind(d.file) == "log" for d in manifest.documents)
+
+
+def _version_id(manifest: "KnowledgeManifest", model_id: str, revision: str | None) -> str:
+    return knowledge_version_id(
+        [d.sha256 for d in manifest.documents],
+        manifest.chunking,
+        model_id,
+        revision,
+        logs=_has_logs(manifest),
+    )
 
 
 class KnowledgeBase:
@@ -193,7 +224,7 @@ class KnowledgeBase:
                 return existing, False
         document = read_document(path, ocr, progress)
         chunks = chunk_document(document, manifest.chunking)
-        copy_name = f"{document.sha256}{path.suffix.lower()}"
+        copy_name = f"{document.sha256}{document_suffix(path.name)}"
         (self.folder / DOCUMENTS).mkdir(parents=True, exist_ok=True)
         shutil.copyfile(path, self.folder / DOCUMENTS / copy_name)
         if document.ocr is not None:
@@ -260,10 +291,7 @@ class KnowledgeBase:
     def is_current(self, model_id: str, revision: str | None) -> bool:
         """Whether the index matches the documents and the embedding model."""
         info = self.index_info()
-        manifest = self.manifest()
-        expected = knowledge_version_id(
-            [d.sha256 for d in manifest.documents], manifest.chunking, model_id, revision
-        )
+        expected = _version_id(self.manifest(), model_id, revision)
         return info is not None and info.knowledge_version_id == expected
 
     def build_index(
@@ -306,14 +334,16 @@ class KnowledgeBase:
         save_file({"vectors": matrix}, str(staging / VECTORS_FILE))
         with (staging / CHUNKS_FILE).open("w", encoding="utf-8", newline="\n") as handle:
             for chunk in chunks:
-                handle.write(chunk.model_dump_json() + "\n")
+                # Without logs the file is the same as before line ranges existed, so
+                # older versions of Tunehive can still read it.
+                skip = {"lines"} if chunk.lines is None else None
+                handle.write(chunk.model_dump_json(exclude=skip) + "\n")
+        logs = _has_logs(manifest)
         info = IndexInfo(
-            knowledge_version_id=knowledge_version_id(
-                [d.sha256 for d in manifest.documents], manifest.chunking, model_id, revision
-            ),
+            knowledge_version_id=_version_id(manifest, model_id, revision),
             embedding_model_id=model_id,
             embedding_model_revision=revision,
-            chunking_id=CHUNKING_ID,
+            chunking_id=f"{CHUNKING_ID}+{LOG_CHUNKING_ID}" if logs else CHUNKING_ID,
             documents=len(manifest.documents),
             chunks=len(chunks),
             dimensions=int(matrix.shape[1]),
@@ -326,12 +356,16 @@ class KnowledgeBase:
         target = self.folder / INDEX
         shutil.rmtree(target, ignore_errors=True)
         staging.replace(target)
-        # Passage counts follow the splitting the index was built with.
+        # Passage counts (and kinds: logs added as text) follow the splitting the index
+        # was built with.
         counts: dict[str, int] = {}
         for chunk in chunks:
             counts[chunk.document_sha256] = counts.get(chunk.document_sha256, 0) + 1
         documents = [
-            d.model_copy(update={"chunks": counts.get(d.sha256, 0)}) for d in manifest.documents
+            d.model_copy(
+                update={"chunks": counts.get(d.sha256, 0), "kind": document_kind(d.file) or d.kind}
+            )
+            for d in manifest.documents
         ]
         if documents != manifest.documents:
             self._save(manifest.model_copy(update={"documents": documents}))

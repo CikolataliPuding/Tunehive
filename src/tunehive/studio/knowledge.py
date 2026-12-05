@@ -20,7 +20,7 @@ from PySide6.QtWidgets import (
 )
 
 from tunehive.core.knowledge.base import Hit
-from tunehive.core.knowledge.documents import SUFFIXES
+from tunehive.core.knowledge.documents import FILE_PATTERNS
 from tunehive.studio import text
 from tunehive.studio.data import KnowledgeSnapshot
 from tunehive.studio.pages import fit_height, make_table, page_header, page_layout, section_layout
@@ -66,8 +66,8 @@ class KnowledgePage(QWidget):
         self.empty = EmptyState(
             self.tr("No documents yet"),
             self.tr(
-                "Add PDF, Word (.docx) or text files. The assistant will answer from them and "
-                "say where each answer comes from."
+                "Add PDF, Word (.docx), text files or logs (.log, .jsonl). The assistant will "
+                "answer from them and say where each answer comes from."
             ),
         )
         layout.addWidget(self.empty)
@@ -126,7 +126,7 @@ class KnowledgePage(QWidget):
             [
                 self.tr("#"),
                 self.tr("Document"),
-                self.tr("Page"),
+                self.tr("Page or lines"),
                 self.tr("Score"),
                 self.tr("Passage"),
             ],
@@ -174,7 +174,7 @@ class KnowledgePage(QWidget):
             )
         self.index_card.set(value, detail)
         self.table.setRowCount(len(documents))
-        kinds = {"pdf": "PDF", "docx": "Word", "text": self.tr("Text")}
+        kinds = {"pdf": "PDF", "docx": "Word", "text": self.tr("Text"), "log": self.tr("Log")}
         for row, doc in enumerate(documents):
             kind = kinds.get(doc.kind, doc.kind)
             if doc.ocr is not None:
@@ -255,7 +255,7 @@ class KnowledgePage(QWidget):
             cells = [
                 str(row + 1),
                 chunk.document_name,
-                text.integer(chunk.page),
+                self._location(chunk.page, chunk.lines),
                 text.number(hit.score, 2),
                 snippet,
             ]
@@ -269,6 +269,15 @@ class KnowledgePage(QWidget):
         self.results.setVisible(bool(hits))
 
     # --- helpers --------------------------------------------------------------------------
+
+    def _location(self, page: int, lines: tuple[int, int] | None) -> str:
+        """The page, or for a log the lines a passage comes from."""
+        if lines is None:
+            return text.integer(page)
+        first, last = (text.integer(n) for n in lines)
+        if first == last:
+            return self.tr("line %1").replace("%1", first)
+        return self.tr("lines %1-%2").replace("%1", first).replace("%2", last)
 
     def selected_document(self) -> str | None:
         rows = self.table.selectionModel().selectedRows()
@@ -287,7 +296,7 @@ class KnowledgePage(QWidget):
         self.query.setEnabled(ready)
 
     def _ask_files(self) -> None:
-        patterns = " ".join(f"*{suffix}" for suffix in sorted(SUFFIXES))
+        patterns = " ".join(FILE_PATTERNS)
         paths, _ = QFileDialog.getOpenFileNames(
             self,
             self.tr("Add documents"),
