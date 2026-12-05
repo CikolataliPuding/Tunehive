@@ -66,7 +66,8 @@ from tunehive.core.sync.registry import submit_version
 from tunehive.core.sync.remote import fetch_result, needs_follow, pull_events, submit_run
 from tunehive.core.synthetic.process import LOG_FILE as QUESTIONS_LOG
 from tunehive.core.synthetic.process import QuestionJob, QuestionProcess, parse_progress
-from tunehive.core.synthetic.questions import QuestionSettings, Review
+from tunehive.core.synthetic.questions import Review, template_settings
+from tunehive.core.templates import TaskTemplate, TemplateRef, answer_instruction, resolve
 from tunehive.core.training.config import TrainingConfig
 from tunehive.core.training.history import RunHistory
 from tunehive.core.training.process import CONFIG_FILE, TrainingProcess
@@ -455,6 +456,12 @@ class MainWindow(QMainWindow):
 
     # --- loading --------------------------------------------------------------------------
 
+    def assistant_template(self) -> TaskTemplate | None:
+        """The selected assistant's task template (None without one). Raises
+        TunehiveError for a template version this Tunehive doesn't have."""
+        assistant = next((a for a in self.assistants if a.assistant_id == self.assistant_id), None)
+        return resolve(assistant.template) if assistant is not None else None
+
     def refresh(self) -> None:
         """Reload the project (assistants, activity) and the selected assistant."""
         project = self.project
@@ -500,6 +507,11 @@ class MainWindow(QMainWindow):
         if snapshot.assistant.assistant_id != self.assistant_id:
             return  # the user picked another assistant meanwhile
         self.snapshot = snapshot
+        try:
+            advice = resolve(snapshot.assistant.template)
+        except TunehiveError:
+            advice = None  # the overview says why; training advice is optional
+        self.training_step.setup.set_template(advice)
         self.overview.set_snapshot(snapshot)
         self._show_latest_run(snapshot)
         self.sidebar.set_recent_runs(snapshot.runs)
@@ -924,6 +936,11 @@ class MainWindow(QMainWindow):
             return
         from tunehive.core.synthetic.run import new_generation_id
 
+        try:
+            template = self.assistant_template()
+        except TunehiveError as exc:
+            page.show_status(text.error_message(exc.key, exc.params), error=True)
+            return
         self.settings.setValue(QUESTIONS_MODEL_KEY, model)
         folder = Path(model)
         ref = (
@@ -937,7 +954,7 @@ class MainWindow(QMainWindow):
             generation_id=new_generation_id(),
             model=ref,
             actor=self.identity.user_id,
-            settings=QuestionSettings(count=count),
+            settings=template_settings(template, count=count),
         )
         bridge = JobBridge(self)
         process = QuestionProcess(job, bridge.emit_event, bridge.emit_log)
@@ -1144,9 +1161,19 @@ class MainWindow(QMainWindow):
             return
         page = self.knowledge_page
         actor = self.identity.user_id
+        try:
+            template = self.assistant_template()
+        except TunehiveError as exc:
+            page.show_status(text.error_message(exc.key, exc.params), error=True)
+            return
         page.set_busy(True, self.tr("Loading the embedding model (downloaded once, about 470 MB)…"))
         # What the assistant answers when its documents don't cover a question.
-        not_found = self.tr("I couldn't find the answer to this in the documents.")
+        not_found = (
+            text.template_text(template.not_found_answer)
+            if template is not None
+            else self.tr("I couldn't find the answer to this in the documents.")
+        )
+        instruction = answer_instruction(template.answer) if template is not None else None
 
         def build(report: Callable[[int, int], None]) -> IndexInfo:
             from tunehive.core.evaluation.embeddings import TransformerEmbedder
@@ -1159,6 +1186,7 @@ class MainWindow(QMainWindow):
                 embedder.revision,
                 report,
                 not_found_answer=not_found,
+                answer_instruction=instruction,
             )
             with project.event_log() as log:
                 log.record(
@@ -2411,7 +2439,7 @@ class MainWindow(QMainWindow):
         if project is None:
             return
 
-        def create(name: str, description: str) -> Assistant:
+        def create(name: str, description: str, template: TemplateRef | None) -> Assistant:
             try:
                 with project.event_log() as log:
                     return project.create_assistant(
@@ -2419,6 +2447,7 @@ class MainWindow(QMainWindow):
                         actor=self.identity.user_id,
                         sink=log.record,
                         description=description,
+                        template=template,
                     )
             except TunehiveError as exc:
                 raise ValueError(text.error_message(exc.key, exc.params)) from exc

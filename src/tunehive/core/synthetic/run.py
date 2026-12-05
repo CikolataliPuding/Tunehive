@@ -29,8 +29,6 @@ from tunehive.core.knowledge.base import KnowledgeBase, knowledge_folder
 from tunehive.core.knowledge.chunking import Chunk
 from tunehive.core.models.sources import ModelRef, ResolvedModel, resolve_model
 from tunehive.core.synthetic.questions import (
-    PROMPT_ID,
-    SYSTEM,
     Candidate,
     Pair,
     QuestionSettings,
@@ -40,7 +38,9 @@ from tunehive.core.synthetic.questions import (
     order_passages,
     parse_pairs,
     remove_overlaps,
+    system_message,
 )
+from tunehive.core.templates import TemplateRef
 from tunehive.core.training.record import BaseModelRecord
 from tunehive.protocol.events import Event, QuestionsGenerated, QuestionsGeneratedPayload
 
@@ -81,6 +81,8 @@ class GenerationRecord(BaseModel):
     """Pairs that passed the checks, by side (``train``, ``eval``)."""
     rejected: dict[str, int]
     """Pairs kept out by the checks, by reason."""
+    template: TemplateRef | None = None
+    """The assistant's task template; its focus rules are in ``settings``."""
 
 
 def questions_dir(project: Project, assistant_id: str) -> Path:
@@ -113,7 +115,7 @@ def generate_questions(
     ``JobCancelledError`` is raised again.
     """
     settings = settings or QuestionSettings()
-    project.get_assistant(assistant_id)
+    assistant = project.get_assistant(assistant_id)
     base = KnowledgeBase(knowledge_folder(project.assistant_dir(assistant_id)))
     documents = base.documents()
     if not documents:
@@ -146,7 +148,7 @@ def generate_questions(
                     revision=resolved.revision,
                     license=resolved.license,
                 ),
-                prompt_id=PROMPT_ID,
+                prompt_id=settings.prompt_id,
                 settings=settings,
                 document_hashes=sorted(d.sha256 for d in documents),
                 passages_available=len(passages),
@@ -155,6 +157,7 @@ def generate_questions(
                 generated=len(candidates),
                 kept=dict(Counter(c.split for c in candidates if c.rejected is None)),
                 rejected=dict(Counter(c.rejected for c in candidates if c.rejected)),
+                template=assistant.template,
             ),
             candidates,
         )
@@ -202,8 +205,8 @@ def generate_questions(
 def _request(chunk: Chunk, settings: QuestionSettings) -> EvalItem:
     return EvalItem(
         id=chunk.chunk_id,
-        system=SYSTEM,
-        prompt=instructions(chunk, settings.per_passage),
+        system=system_message(settings),
+        prompt=instructions(chunk, settings.per_passage, settings),
         check="json",
     )
 

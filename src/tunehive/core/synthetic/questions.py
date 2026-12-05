@@ -24,9 +24,10 @@ import re
 from collections.abc import Iterable, Sequence
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from tunehive.core.knowledge.chunking import Chunk
+from tunehive.core.templates import TaskTemplate
 from tunehive.core.text import normalize_text, words
 
 PROMPT_ID = "qa-v2"
@@ -48,7 +49,7 @@ INSTRUCTIONS = "\n".join(
         "- The answer must be stated in the passage. Copy names, numbers and units exactly. "
         "Keep it short: one or two sentences.",
         "- Ask about the content: results, values, methods, reasons, definitions. Never ask "
-        "about the document's name, the course, the authors, references or citations.",
+        "about the document's name, the course, the authors, references or citations.{focus}",
         "- Write the questions and answers in the language of the passage.",
         '- Reply with JSON only, a list like: [{{"question": "...", "answer": "..."}}]',
         "",
@@ -58,6 +59,10 @@ INSTRUCTIONS = "\n".join(
         '"""',
     ]
 )
+
+PROMPTS = {PROMPT_ID: (SYSTEM, INSTRUCTIONS)}
+"""Every question-writing prompt by ID: (system message, instructions). A task template
+names one; ``{focus}`` in the instructions is where its focus rules go."""
 
 Split = Literal["train", "eval"]
 Rejection = Literal[
@@ -119,6 +124,26 @@ class QuestionSettings(BaseModel):
     """Shorter passages (a title, a table header) rarely make good questions."""
     max_new_tokens: int = Field(default=600, ge=64, le=4096)
     batch_size: int = Field(default=4, ge=1, le=64)
+    prompt_id: str = PROMPT_ID
+    """Which of :data:`PROMPTS` asks the model."""
+    focus: tuple[str, ...] = Field(default=(), max_length=5)
+    """What to ask about, from the assistant's task template; added to the prompt's
+    rules."""
+
+    @field_validator("prompt_id")
+    @classmethod
+    def _known_prompt(cls, value: str) -> str:
+        if value not in PROMPTS:
+            raise ValueError(f"unknown question prompt {value!r}")
+        return value
+
+
+def template_settings(template: TaskTemplate | None, **values: object) -> QuestionSettings:
+    """Question settings with the prompt and focus of an assistant's task template."""
+    if template is not None:
+        values.setdefault("prompt_id", template.questions.prompt_id)
+        values.setdefault("focus", template.questions.focus)
+    return QuestionSettings.model_validate(values)
 
 
 class Pair(BaseModel):
@@ -199,11 +224,17 @@ def order_passages(
 # --- asking and reading ----------------------------------------------------------------
 
 
-def instructions(chunk: Chunk, count: int) -> str:
+def instructions(chunk: Chunk, count: int, settings: QuestionSettings | None = None) -> str:
+    settings = settings or QuestionSettings()
     heading = f" ({chunk.heading})" if chunk.heading else ""
-    return INSTRUCTIONS.format(
-        document=chunk.document_name, heading=heading, count=count, text=chunk.text
+    focus = "".join(f"\n- {rule}" for rule in settings.focus)
+    return PROMPTS[settings.prompt_id][1].format(
+        document=chunk.document_name, heading=heading, count=count, text=chunk.text, focus=focus
     )
+
+
+def system_message(settings: QuestionSettings) -> str:
+    return PROMPTS[settings.prompt_id][0]
 
 
 def parse_pairs(reply: str) -> list[Pair]:

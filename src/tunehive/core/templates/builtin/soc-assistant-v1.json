@@ -1,0 +1,39 @@
+{
+  "format_version": 1,
+  "template_id": "soc-assistant",
+  "version": 1,
+  "title": "Security operations (SOC) assistant",
+  "summary": "Helps analysts with the team's runbooks, playbooks and alert descriptions.",
+  "guide": "Add incident response runbooks, playbooks, alert descriptions and escalation policies. Answers follow the runbook's steps and name their sources; when the documents don't cover a case, the assistant says so instead of guessing. Keep logs with personal data out of the documents unless your policy allows it.",
+  "not_found_answer": "The runbooks don't cover this. Escalate as your incident response policy says.",
+  "answer": {
+    "say_unknown": true,
+    "cite_sources": true,
+    "concise": true,
+    "rules": [
+      "Follow the order of the runbook's steps.",
+      "Never invent indicators, commands, host names or IP addresses: use only those in the passages.",
+      "Name the severity and the escalation contact when the passages give them."
+    ]
+  },
+  "models": {
+    "min_params_b": 3,
+    "max_params_b": 14,
+    "preset": "best"
+  },
+  "evaluation": {
+    "text_check": "semantic",
+    "number_check": "regex"
+  },
+  "questions": {
+    "prompt_id": "qa-v2",
+    "focus": [
+      "Prefer questions an analyst asks during triage: what an alert means, the first response steps, severity, escalation and containment."
+    ]
+  },
+  "example_questions": [
+    "What are the first steps when a phishing email is reported?",
+    "When is an incident raised to severity 1?",
+    "How is a compromised account contained?"
+  ]
+}

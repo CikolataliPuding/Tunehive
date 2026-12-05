@@ -318,6 +318,11 @@ CORE_MESSAGES = (
     ),
     QT_TRANSLATE_NOOP("StudioText", "Write both a question and an answer."),
     QT_TRANSLATE_NOOP("StudioText", "Approve some questions first: only approved ones are saved."),
+    QT_TRANSLATE_NOOP("StudioText", "There is no task template '{template_id}'."),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "This assistant uses version {version} of the task template '{template_id}', which this Tunehive doesn't have. Update Tunehive.",
+    ),
     QT_TRANSLATE_NOOP(
         "StudioText",
         "Save the fixed dataset as a new file; the original stays unchanged so earlier runs can still be traced to it.",

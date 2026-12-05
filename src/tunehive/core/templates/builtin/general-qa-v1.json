@@ -1,0 +1,33 @@
+{
+  "format_version": 1,
+  "template_id": "general-qa",
+  "version": 1,
+  "title": "General Q&A over documents",
+  "summary": "Answers questions from any set of documents and names the passages it used.",
+  "guide": "A good start when no other template fits. Add the documents the assistant should know. It answers only from them, names the passages it used and says so when they don't cover a question.",
+  "not_found_answer": "I couldn't find the answer to this in the documents.",
+  "answer": {
+    "say_unknown": true,
+    "cite_sources": true,
+    "concise": false,
+    "rules": []
+  },
+  "models": {
+    "min_params_b": 0.5,
+    "max_params_b": 8,
+    "preset": "balanced"
+  },
+  "evaluation": {
+    "text_check": "rouge_l",
+    "number_check": "regex"
+  },
+  "questions": {
+    "prompt_id": "qa-v2",
+    "focus": []
+  },
+  "example_questions": [
+    "Who approves purchase requests?",
+    "How long is the warranty period?",
+    "What is the deadline for the annual report?"
+  ]
+}

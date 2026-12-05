@@ -269,6 +269,11 @@ MESSAGES: Mapping[str, str] = {
     "questions.not_found": "There are no generated questions '{generation_id}' for this assistant.",
     "questions.empty_pair": "Write both a question and an answer.",
     "questions.none_approved": "Approve some questions first: only approved ones are saved.",
+    "template.unknown": "There is no task template '{template_id}'.",
+    "template.not_found": (
+        "This assistant uses version {version} of the task template '{template_id}', which "
+        "this Tunehive doesn't have. Update Tunehive."
+    ),
     "editor.same_file": (
         "Save the fixed dataset as a new file; the original stays unchanged so earlier "
         "runs can still be traced to it."

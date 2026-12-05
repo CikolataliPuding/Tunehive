@@ -1,0 +1,39 @@
+{
+  "format_version": 1,
+  "template_id": "maintenance-manual",
+  "version": 1,
+  "title": "Maintenance manual assistant",
+  "summary": "Answers technicians' questions from maintenance manuals, procedures and service bulletins.",
+  "guide": "Add the manuals, procedures and service bulletins of the equipment. Answers are short, give procedures as numbered steps, name the manual page and repeat the safety warnings that apply. Evaluation checks values such as torques, intervals and part numbers exactly.",
+  "not_found_answer": "The manuals don't cover this. Ask the maintenance supervisor before going ahead.",
+  "answer": {
+    "say_unknown": true,
+    "cite_sources": true,
+    "concise": true,
+    "rules": [
+      "Give procedures as numbered steps.",
+      "Copy values, units and part numbers exactly as written.",
+      "Always repeat the safety warnings and cautions that apply to the task."
+    ]
+  },
+  "models": {
+    "min_params_b": 1.5,
+    "max_params_b": 8,
+    "preset": "balanced"
+  },
+  "evaluation": {
+    "text_check": "rouge_l",
+    "number_check": "regex"
+  },
+  "questions": {
+    "prompt_id": "qa-v2",
+    "focus": [
+      "Prefer questions a technician asks on the job: procedures, intervals, torque values, tolerances, part numbers, fault codes and safety warnings."
+    ]
+  },
+  "example_questions": [
+    "How often is the compressor oil changed?",
+    "Which torque is specified for the cylinder head bolts?",
+    "What does fault code E04 mean, and how is it cleared?"
+  ]
+}
