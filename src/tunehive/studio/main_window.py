@@ -21,6 +21,13 @@ from PySide6.QtWidgets import (
 )
 from shiboken6 import isValid
 
+from tunehive.core.advice.approach import (
+    DatasetFacts,
+    Goal,
+    Recommendation,
+    gather_facts,
+    recommend,
+)
 from tunehive.core.assistants.project import Assistant, Project
 from tunehive.core.assistants.versions import (
     VersionRecord,
@@ -75,6 +82,7 @@ from tunehive.protocol.hub_api import Team, TeamMember
 from tunehive.protocol.jobs import JobInfo, WorkerInfo
 from tunehive.protocol.registry import RegistryAssistant
 from tunehive.studio import text
+from tunehive.studio.advice import GOALS
 from tunehive.studio.chrome import Sidebar, TeamPanel, TopBar
 from tunehive.studio.compare_dialog import CompareDialog
 from tunehive.studio.data import (
@@ -130,6 +138,10 @@ def _as_tunehive_error(exc: Exception) -> TunehiveError:
 
 LAST_EVAL_SET_KEY = "last_eval_set"
 QUESTIONS_MODEL_KEY = "questions/model"
+ADVICE_GOAL_KEY = "advice/goal"
+DOCUMENTS_EVALUATION_STEPS = frozenset(
+    {"approach.next.evaluate_documents", "approach.next.create_documents_version"}
+)
 SHORTCUTS: dict[str, str] = {
     "palette": "Ctrl+K",
     "home": "Ctrl+1",
@@ -331,6 +343,8 @@ class MainWindow(QMainWindow):
         self.overview.latest_run.reuse_requested.connect(self.reuse_run)
         self.overview.run_opened.connect(self.open_run)
         self.overview.version_opened.connect(self.open_evaluation)
+        self.overview.approach.step_requested.connect(self.follow_advice)
+        self.overview.approach.goal_changed.connect(self._on_advice_goal_changed)
         self.sidebar.run_opened.connect(self.open_run)
         self.welcome.open_requested.connect(self.open_project)
         self.welcome.create_requested.connect(self.create_project)
@@ -501,6 +515,7 @@ class MainWindow(QMainWindow):
             return  # the user picked another assistant meanwhile
         self.snapshot = snapshot
         self.overview.set_snapshot(snapshot)
+        self.refresh_advice()
         self._show_latest_run(snapshot)
         self.sidebar.set_recent_runs(snapshot.runs)
         # The page wants versions oldest first; the snapshot lists them newest first.
@@ -568,6 +583,7 @@ class MainWindow(QMainWindow):
         if step == "overview":
             self.sidebar.select("overview")
             self.pages.setCurrentWidget(self.overview)
+            self.refresh_advice()
             return
         if step == "prepare":
             step = self.prepare.current_tab()
@@ -1851,6 +1867,57 @@ class MainWindow(QMainWindow):
         self.training_step.view.show_run(details.history, live=False, memory=memory)
         self.training_step.show_view()
         self.show_step("training")
+
+    # --- advice: documents only, fine-tuning or both --------------------------------------
+
+    def _advice_goal_key(self) -> str | None:
+        project, assistant_id = self.project, self.assistant_id
+        if project is None or assistant_id is None:
+            return None
+        return f"{ADVICE_GOAL_KEY}/{project.file.project_id}/{assistant_id}"
+
+    def refresh_advice(self) -> None:
+        """Recommend an approach for the assistant; the project is read in the background."""
+        project, assistant_id, key = self.project, self.assistant_id, self._advice_goal_key()
+        if project is None or assistant_id is None or key is None:
+            return
+        saved = str(self.settings.value(key, "unknown"))
+        goal: Goal = next((g for g in GOALS if g == saved), "unknown")
+        preview = self.draft.preview
+        dataset = DatasetFacts(rows=preview.num_rows, format=preview.format) if preview else None
+        card = self.overview.approach
+        card.set_goal(goal)
+
+        def advise() -> Recommendation:
+            return recommend(gather_facts(project, assistant_id, dataset, goal))
+
+        def show(recommendation: Recommendation) -> None:
+            # The window may be gone by now (closed while the project was read).
+            if isValid(card) and self.assistant_id == assistant_id:
+                card.set_recommendation(recommendation)
+                card.show()
+
+        def failed(_exc: Exception) -> None:
+            if isValid(card):
+                card.hide()
+
+        run_in_background(advise, show, failed)
+
+    def _on_advice_goal_changed(self, goal: str) -> None:
+        if (key := self._advice_goal_key()) is not None:
+            self.settings.setValue(key, goal)
+            self.refresh_advice()
+
+    def follow_advice(self, tab: str, next_key: str) -> None:
+        """Open the tab where the advice's next step happens."""
+        if next_key in DOCUMENTS_EVALUATION_STEPS:
+            self.open_evaluation(DOCUMENTS_ONLY)
+            return
+        run_id = self.latest_finished_run_id()
+        if tab == "evaluation" and run_id is not None:
+            self.open_evaluation(run_id)
+            return
+        self.show_tab(tab)
 
     # --- evaluation and versions ----------------------------------------------------------
 

@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
 from tunehive.core.assistants.project import Assistant, RunSummary
 from tunehive.core.training.history import RunHistory
 from tunehive.studio import text
+from tunehive.studio.advice import ApproachCard
 from tunehive.studio.charts import LossChart
 from tunehive.studio.data import DOCUMENTS_ONLY, AssistantSnapshot
 from tunehive.studio.widgets import Badge, Card, EmptyState, InfoCard, label
@@ -303,6 +304,10 @@ class OverviewPage(QWidget):
         self.latest_run = LatestRunCard()
         self.latest_run.hide()
         layout.addWidget(self.latest_run)
+
+        self.approach = ApproachCard()
+        self.approach.hide()  # until the advice is loaded
+        layout.addWidget(self.approach)
 
         cards = QHBoxLayout()
         cards.setSpacing(12)
