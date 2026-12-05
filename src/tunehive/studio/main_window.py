@@ -1892,11 +1892,16 @@ class MainWindow(QMainWindow):
             return recommend(gather_facts(project, assistant_id, dataset, goal))
 
         def show(recommendation: Recommendation) -> None:
-            if self.assistant_id == assistant_id:
+            # The window may be gone by now (closed while the project was read).
+            if isValid(card) and self.assistant_id == assistant_id:
                 card.set_recommendation(recommendation)
                 card.show()
 
-        run_in_background(advise, show, lambda _exc: card.hide())
+        def failed(_exc: Exception) -> None:
+            if isValid(card):
+                card.hide()
+
+        run_in_background(advise, show, failed)
 
     def _on_advice_goal_changed(self, goal: str) -> None:
         if (key := self._advice_goal_key()) is not None:
