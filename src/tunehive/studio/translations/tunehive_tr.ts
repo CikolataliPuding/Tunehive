@@ -3928,111 +3928,126 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
     </message>
     <message>
         <location filename="../core_messages.py" line="308"/>
+        <source>The documents have no passage of at least {min_chars} characters to write questions about.</source>
+        <translation>Belgelerde soru yazılabilecek en az {min_chars} karakterlik bir bölüm yok.</translation>
+    </message>
+    <message>
+        <location filename="../core_messages.py" line="312"/>
+        <source>Writing questions failed because of an unexpected error. See the log file for details.</source>
+        <translation>Sorular yazılırken beklenmeyen bir hata oluştu. Ayrıntılar için günlük dosyasına bakın.</translation>
+    </message>
+    <message>
+        <location filename="../core_messages.py" line="316"/>
+        <source>There are no generated questions &apos;{generation_id}&apos; for this assistant.</source>
+        <translation>Bu asistan için &apos;{generation_id}&apos; adlı üretilmiş soru yok.</translation>
+    </message>
+    <message>
+        <location filename="../core_messages.py" line="319"/>
         <source>Save the fixed dataset as a new file; the original stays unchanged so earlier runs can still be traced to it.</source>
         <translation>Düzeltilmiş veri setini yeni bir dosya olarak kaydedin; orijinal değişmeden kalır, böylece önceki run&apos;lar hâlâ ona bağlanabilir.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="312"/>
+        <location filename="../core_messages.py" line="323"/>
         <source>The assistant&apos;s documents changed since they were indexed. Index them again first.</source>
         <translation>Asistanın belgeleri dizinlendikten sonra değişti. Önce yeniden dizinleyin.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="316"/>
+        <location filename="../core_messages.py" line="327"/>
         <source>The assistant&apos;s documents changed after the evaluation. Evaluate again so the version is tested with the documents it will use.</source>
         <translation>Asistanın belgeleri değerlendirmeden sonra değişti. Sürümün kullanacağı belgelerle sınanması için yeniden değerlendirin.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="320"/>
+        <location filename="../core_messages.py" line="331"/>
         <source>Version {version_id} answers from the assistant&apos;s documents with the base model; it has no trained adapter.</source>
         <translation>{version_id} sürümü asistanın belgelerinden temel modelle cevap verir; eğitilmiş bir adaptörü yoktur.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="324"/>
+        <location filename="../core_messages.py" line="335"/>
         <source>Evaluate the base model with the assistant&apos;s documents before creating a documents-only version.</source>
         <translation>Yalnızca belgelerle bir sürüm oluşturmadan önce temel modeli asistanın belgeleriyle değerlendirin.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="328"/>
+        <location filename="../core_messages.py" line="339"/>
         <source>This evaluation is already version {version_id}. Evaluate again to make a new version.</source>
         <translation>Bu değerlendirme zaten {version_id} sürümü. Yeni bir sürüm için yeniden değerlendirin.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="332"/>
+        <location filename="../core_messages.py" line="343"/>
         <source>This model has no chat template. Answering from documents without training needs a chat (instruct) model.</source>
         <translation>Bu modelin sohbet şablonu yok. Eğitim olmadan belgelerden cevap vermek için bir sohbet (instruct) modeli gerekir.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="336"/>
+        <location filename="../core_messages.py" line="347"/>
         <source>The base model could not be found.</source>
         <translation>Temel model bulunamadı.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="337"/>
+        <location filename="../core_messages.py" line="348"/>
         <source>This model has no safetensors weights. Tunehive does not load pickle-based weight files, because they can run code.</source>
         <translation>Bu modelin safetensors ağırlıkları yok. Tunehive, kod çalıştırabildikleri için pickle tabanlı ağırlık dosyalarını yüklemez.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="341"/>
+        <location filename="../core_messages.py" line="352"/>
         <source>The size of this model could not be read, so its memory use cannot be estimated.</source>
         <translation>Bu modelin boyutu okunamadı, bu yüzden bellek kullanımı tahmin edilemiyor.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="345"/>
+        <location filename="../core_messages.py" line="356"/>
         <source>No Tunehive project found here. Run &apos;tunehive init&apos; first.</source>
         <translation>Burada bir Tunehive projesi bulunamadı. Önce &apos;tunehive init&apos; çalıştırın.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="346"/>
+        <location filename="../core_messages.py" line="357"/>
         <source>There is already a Tunehive project in this folder.</source>
         <translation>Bu klasörde zaten bir Tunehive projesi var.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="347"/>
+        <location filename="../core_messages.py" line="358"/>
         <source>There is no assistant &apos;{assistant_id}&apos; in this project.</source>
         <translation>Bu projede &apos;{assistant_id}&apos; adlı bir asistan yok.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="348"/>
+        <location filename="../core_messages.py" line="359"/>
         <source>An assistant with the ID &apos;{assistant_id}&apos; already exists.</source>
         <translation>&apos;{assistant_id}&apos; kimlikli bir asistan zaten var.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="349"/>
+        <location filename="../core_messages.py" line="360"/>
         <source>&apos;{field}&apos; is set by the project. Remove it from the recipe.</source>
         <translation>&apos;{field}&apos; alanını proje belirler. Tariften çıkarın.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="350"/>
+        <location filename="../core_messages.py" line="361"/>
         <source>The recipe is for a different assistant than &apos;{assistant_id}&apos;. Remove its &apos;assistant_id&apos; or use the matching assistant.</source>
         <translation>Bu tarif &apos;{assistant_id}&apos; dışında bir asistan için. &apos;assistant_id&apos; alanını çıkarın ya da eşleşen asistanı kullanın.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="354"/>
+        <location filename="../core_messages.py" line="365"/>
         <source>A run with the ID &apos;{run_id}&apos; already exists.</source>
         <translation>&apos;{run_id}&apos; kimlikli bir çalışma zaten var.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="355"/>
+        <location filename="../core_messages.py" line="366"/>
         <source>QLoRA needs an NVIDIA GPU with CUDA.</source>
         <translation>QLoRA, CUDA destekli bir NVIDIA GPU gerektirir.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="356"/>
+        <location filename="../core_messages.py" line="367"/>
         <source>The selected device &apos;{device}&apos; is not available.</source>
         <translation>Seçilen &apos;{device}&apos; cihazı kullanılamıyor.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="357"/>
+        <location filename="../core_messages.py" line="368"/>
         <source>The device ran out of memory. Try a smaller batch size, a shorter maximum length or QLoRA.</source>
         <translation>Cihazın belleği yetmedi. Daha küçük bir batch boyutu, daha kısa bir maksimum uzunluk ya da QLoRA deneyin.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="361"/>
+        <location filename="../core_messages.py" line="372"/>
         <source>The training process stopped unexpectedly.</source>
         <translation>Eğitim işlemi beklenmedik şekilde durdu.</translation>
     </message>
     <message>
-        <location filename="../core_messages.py" line="362"/>
+        <location filename="../core_messages.py" line="373"/>
         <source>Training failed because of an unexpected error. See the log file for details.</source>
         <translation>Eğitim beklenmeyen bir hata nedeniyle başarısız oldu. Ayrıntılar için günlük dosyasına bakın.</translation>
     </message>

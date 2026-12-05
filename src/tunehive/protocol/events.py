@@ -351,6 +351,26 @@ class KnowledgeIndexed(_EventBase):
     payload: KnowledgeIndexedPayload
 
 
+class QuestionsGeneratedPayload(_Model):
+    generation_id: Id
+    model_id: ModelId
+    passages: int = Field(ge=0)
+    """Passages the model was asked about."""
+    generated: int = Field(ge=0)
+    kept_train: int = Field(ge=0)
+    kept_eval: int = Field(ge=0)
+    """Pairs that passed the checks; a person still reviews them before use."""
+
+
+class QuestionsGenerated(_EventBase):
+    """A local model wrote question and answer pairs from the documents. Counts only:
+    never the questions, answers or document names."""
+
+    required_ids = ("assistant_id",)
+    type: Literal["questions.generated"] = "questions.generated"
+    payload: QuestionsGeneratedPayload
+
+
 # --- feedback from chat users (Phase 2) -------------------------------------------------
 
 
@@ -386,7 +406,8 @@ Event = Annotated[
     | VersionPublished
     | VersionRolledBack
     | FeedbackReceived
-    | KnowledgeIndexed,
+    | KnowledgeIndexed
+    | QuestionsGenerated,
     Field(discriminator="type"),
 ]
 

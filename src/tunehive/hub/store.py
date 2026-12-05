@@ -51,6 +51,7 @@ CLIENT_EVENT_TYPES = frozenset(
         "evaluation.done",
         "version.created",
         "knowledge.indexed",
+        "questions.generated",
     }
 )
 """What a client may send: what Studio and the CLI record themselves. The registry

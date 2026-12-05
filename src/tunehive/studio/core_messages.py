@@ -307,6 +307,17 @@ CORE_MESSAGES = (
     QT_TRANSLATE_NOOP("StudioText", "The search index is damaged. Index the documents again."),
     QT_TRANSLATE_NOOP(
         "StudioText",
+        "The documents have no passage of at least {min_chars} characters to write questions about.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "Writing questions failed because of an unexpected error. See the log file for details.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText", "There are no generated questions '{generation_id}' for this assistant."
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
         "Save the fixed dataset as a new file; the original stays unchanged so earlier runs can still be traced to it.",
     ),
     QT_TRANSLATE_NOOP(

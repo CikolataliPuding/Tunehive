@@ -260,6 +260,13 @@ MESSAGES: Mapping[str, str] = {
     "knowledge.no_documents": "Add documents to the assistant's knowledge first.",
     "knowledge.no_index": "The documents are not indexed yet. Index them first.",
     "knowledge.index_damaged": "The search index is damaged. Index the documents again.",
+    "questions.no_passages": (
+        "The documents have no passage of at least {min_chars} characters to write questions about."
+    ),
+    "questions.unexpected_error": (
+        "Writing questions failed because of an unexpected error. See the log file for details."
+    ),
+    "questions.not_found": "There are no generated questions '{generation_id}' for this assistant.",
     "editor.same_file": (
         "Save the fixed dataset as a new file; the original stays unchanged so earlier "
         "runs can still be traced to it."

@@ -51,6 +51,7 @@ full config with ``assistant_id`` and ``output_dir``, for scripts.
 import argparse
 import getpass
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -75,6 +76,7 @@ from tunehive.protocol.events import (
     Event,
     FeedbackReceived,
     KnowledgeIndexed,
+    QuestionsGenerated,
     TrainingCancelled,
     TrainingFailed,
     TrainingFinished,
@@ -97,6 +99,7 @@ if TYPE_CHECKING:
 
 EXIT_ERROR = 1
 EXIT_BAD_INPUT = 2
+GENERATION_ID = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_-]{0,63}$")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -192,6 +195,34 @@ def _parser() -> argparse.ArgumentParser:
     kremove.add_argument("assistant_id")
     kremove.add_argument("document", help="its file name or hash")
     project_option(kremove)
+    questions = commands.add_parser(
+        "questions", help="question and answer pairs written from the documents by a local model"
+    )
+    question_commands = questions.add_subparsers(dest="questions_command", required=True)
+    qgen = question_commands.add_parser("generate", help="write pairs from the documents")
+    qgen.set_defaults(handler=_questions_generate)
+    qgen.add_argument("assistant_id")
+    qgen.add_argument("--base", required=True, help="a local chat model: Hugging Face ID or folder")
+    qgen.add_argument("--revision", default=None, help="the model's commit or tag")
+    qgen.add_argument("--count", type=int, default=50, help="pairs to keep (default 50)")
+    qgen.add_argument("--per-passage", type=int, default=3)
+    qgen.add_argument(
+        "--eval-share", type=float, default=0.2, help="share of passages for evaluation questions"
+    )
+    qgen.add_argument("--seed", type=int, default=0)
+    qgen.add_argument("--device", choices=["auto", "cuda", "mps", "cpu"], default="auto")
+    qgen.add_argument("--batch-size", type=int, default=4)
+    project_option(qgen)
+    qlist = question_commands.add_parser("list", help="list an assistant's generations")
+    qlist.set_defaults(handler=_questions_list)
+    qlist.add_argument("assistant_id")
+    project_option(qlist)
+    qshow = question_commands.add_parser("show", help="print a generation's pairs")
+    qshow.set_defaults(handler=_questions_show)
+    qshow.add_argument("assistant_id")
+    qshow.add_argument("generation_id", nargs="?", help="default: the latest")
+    qshow.add_argument("--all", action="store_true", help="also the pairs the checks kept out")
+    project_option(qshow)
     ksearch = knowledge_commands.add_parser("search", help="find passages for a question")
     ksearch.set_defaults(handler=_knowledge_search)
     ksearch.add_argument("assistant_id")
@@ -1306,6 +1337,115 @@ class LogWriter:
 # --- evaluation and versions ----------------------------------------------------------
 
 
+# --- generated questions --------------------------------------------------------------
+
+
+def _questions_generate(args: argparse.Namespace) -> int:
+    from tunehive.core.synthetic.process import (
+        LOG_FILE,
+        QuestionJob,
+        QuestionProcess,
+        parse_progress,
+    )
+    from tunehive.core.synthetic.questions import QuestionSettings
+    from tunehive.core.synthetic.run import new_generation_id, read_generation
+
+    project = Project.open(args.project)
+    project.get_assistant(args.assistant_id)
+    job = QuestionJob(
+        project_root=project.root,
+        assistant_id=args.assistant_id,
+        generation_id=new_generation_id(),
+        model=_model_ref(args.base, args.revision),
+        device=args.device,
+        actor=load_or_create_identity().user_id,
+        settings=QuestionSettings(
+            count=args.count,
+            per_passage=args.per_passage,
+            eval_share=args.eval_share,
+            seed=args.seed,
+            batch_size=args.batch_size,
+        ),
+    )
+    folder = job.folder(project)
+    folder.mkdir(parents=True, exist_ok=True)
+    print(f"Writing {args.count} question and answer pairs with {args.base}...", flush=True)
+
+    with project.event_log() as log, (folder / LOG_FILE).open("a", encoding="utf-8") as log_file:
+        write_log = LogWriter(log_file)
+
+        def on_log(line: str) -> None:
+            write_log(line)
+            progress = parse_progress(line)
+            if progress is not None:
+                kept, wanted, asked, available = progress
+                print(f"  {kept}/{wanted} pairs kept, {asked}/{available} passages", flush=True)
+
+        process = QuestionProcess(job, _print_and_store(log), on_log)
+        process.start()
+        result = _wait_with_cancel(process)
+    if result.status == "failed":
+        print(render_message(result.error_code or "job.process_crashed"), file=sys.stderr)
+        print(f"Details: {folder / LOG_FILE}", file=sys.stderr)
+        return EXIT_ERROR
+    if result.status == "cancelled":
+        print(
+            "Cancelled; the pairs written so far are kept."
+            if any(folder.glob("*.jsonl"))
+            else "Cancelled."
+        )
+        return EXIT_ERROR
+    record, _ = read_generation(folder)
+    if record.rejected:
+        reasons = ", ".join(f"{count} {reason}" for reason, count in record.rejected.items())
+        print(f"Kept out by the checks: {reasons}")
+    print(f"Review them with: tunehive questions show {args.assistant_id} {job.generation_id}")
+    return 0
+
+
+def _questions_list(args: argparse.Namespace) -> int:
+    from tunehive.core.synthetic.run import list_generations
+
+    project = Project.open(args.project)
+    project.get_assistant(args.assistant_id)
+    records = list_generations(project, args.assistant_id)
+    if not records:
+        print("No generated questions yet.")
+    for r in records:
+        print(
+            f"{r.generation_id}  {r.model.model_id}  {r.status}  "
+            f"train {r.kept.get('train', 0)}, eval {r.kept.get('eval', 0)}, "
+            f"kept out {sum(r.rejected.values())}"
+        )
+    return 0
+
+
+def _questions_show(args: argparse.Namespace) -> int:
+    from tunehive.core.synthetic.run import list_generations, questions_dir, read_generation
+
+    project = Project.open(args.project)
+    project.get_assistant(args.assistant_id)
+    generation_id = args.generation_id
+    if generation_id is None:
+        records = list_generations(project, args.assistant_id)
+        if not records:
+            print("No generated questions yet.")
+            return 0
+        generation_id = records[0].generation_id
+    folder = questions_dir(project, args.assistant_id) / generation_id
+    if not GENERATION_ID.fullmatch(generation_id) or not folder.is_dir():
+        raise TunehiveError("questions.not_found", generation_id=generation_id)
+    _, candidates = read_generation(folder)
+    for c in candidates:
+        if c.rejected is not None and not args.all:
+            continue
+        mark = f"  [kept out: {c.rejected}]" if c.rejected else ""
+        print(f"{c.id} [{c.split}] {c.document}, p. {c.page}{mark}")
+        print(f"  Q: {c.question}")
+        print(f"  A: {c.answer}")
+    return 0
+
+
 def _evaluate(args: argparse.Namespace) -> int:
     if _evaluation_subject(args) is None:
         return EXIT_BAD_INPUT
@@ -1586,6 +1726,11 @@ def format_event(event: Event) -> str:
             return f"Rolled back from {p.from_version_id} to {event.version_id}"
         case KnowledgeIndexed(payload=p):
             return f"Knowledge indexed: {p.documents} documents, {p.chunks} passages"
+        case QuestionsGenerated(payload=p):
+            return (
+                f"Questions generated with {p.model_id}: {p.generated} written, "
+                f"{p.kept_train} kept for training, {p.kept_eval} for evaluation"
+            )
         case FeedbackReceived(payload=p):
             comment = " with a comment" if p.has_comment else ""
             return f"Answer of {event.version_id} rated {p.rating}{comment}"

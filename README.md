@@ -181,6 +181,18 @@ Like a dataset version, a **knowledge version** is derived from the documents' h
 
 On 40 Turkish passages from WikiRAG-TR, the right document was in the top 5 results for 35 of 40 questions (top 1: 27). On 31 real lab reports (Turkish and English, many on similar experiments), headings, more room and skipping repeats put the passage with the answer in the context for 5 of 9 questions instead of 2.
 
+**Questions from the documents.** With no dataset or eval set yet, a local chat model can write question and answer pairs from the documents:
+
+```bash
+uv run tunehive questions generate ID --base Qwen/Qwen2.5-1.5B-Instruct --count 50
+uv run tunehive questions show ID          # the kept pairs; --all also shows the ones kept out
+uv run tunehive questions list ID
+```
+
+It runs in its own process like training (progress, Ctrl+C keeps what was written) and stops once `--count` pairs pass the checks. Passages come in a fixed order spread over the documents; each passage's pairs go either to training or to evaluation (`--eval-share`, default 20%), so an eval question never tests a passage that was trained on, and a training passage that repeats an evaluation one (the same report as DOCX and PDF) is not used. A pair is kept out, with the reason recorded, when a number in its answer or most of its words are not in what the model was shown (`number_not_in_passage`, `not_in_passage`), when the question only makes sense next to its passage ("this experiment", `needs_context`), when it asks about references, authors or names (`about_sources`), or when it repeats another question or a training question repeats an eval one. Every pair keeps its document, page and passage, and starts as `pending`: nothing is used for training or evaluation until a person approves it (the review screen in Studio comes next). Pairs stay in `assistants/ID/questions/`; the `questions.generated` event carries counts only.
+
+On the 31 lab reports, Qwen2.5-1.5B wrote 45 pairs from 26 passages; the checks kept 20 (20 too vague, 4 about sources, 1 not in the passage). Most of the 20 ask about the reports' content (laws, error sources, measured values), a few are trivial ("How many mL at step 8?"), which is what the review is for. A larger model on a team server will need less of it.
+
 ### Training on a team server
 
 A GPU server runs `tunehive-worker`. It only connects **out** to the Hub, so the server needs no open ports:
