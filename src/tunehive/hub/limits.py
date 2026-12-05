@@ -88,10 +88,16 @@ class RateLimiter:
         return None
 
     def _forget_full(self, now: float) -> None:
-        for (principal, group), (tokens, since) in list(self._buckets.items()):
-            rate = self.limits.rate(group)
-            if tokens + (now - since) * rate.per_minute / 60 >= rate.burst:
-                del self._buckets[(principal, group)]
+        full = [key for key, bucket in self._buckets.items() if self._is_full(key, bucket, now)]
+        for key in full:
+            del self._buckets[key]
+
+    def _is_full(
+        self, key: tuple[str, RouteGroup], bucket: tuple[float, float], now: float
+    ) -> bool:
+        rate = self.limits.rate(key[1])
+        tokens, since = bucket
+        return tokens + (now - since) * rate.per_minute / 60 >= rate.burst
 
 
 def parse_size(text: str) -> int:

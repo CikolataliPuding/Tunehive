@@ -30,10 +30,14 @@ from tunehive.core.errors import TunehiveError
 from tunehive.core.fileio import write_model_json
 from tunehive.core.identity import tunehive_home
 from tunehive.core.sync.client import WorkerClient
-from tunehive.core.sync.connection import HubConnection, ca_context, install_ca_bundle
+from tunehive.core.sync.connection import (
+    WORKER_CA_FILE,
+    HubConnection,
+    ca_context,
+    install_ca_bundle,
+)
 
 WORKER_FILE = "worker.json"
-WORKER_CA_FILE = "worker-ca.pem"
 EXIT_ERROR = 1
 EXIT_BAD_INPUT = 2
 

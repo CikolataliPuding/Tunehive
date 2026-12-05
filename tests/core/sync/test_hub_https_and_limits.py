@@ -183,7 +183,8 @@ def test_a_custom_ca_is_the_only_one_trusted(monkeypatch: pytest.MonkeyPatch) ->
     HubClient(connection).close()
     context = seen["verify"]
     assert isinstance(context, ssl.SSLContext)
-    assert context.verify_mode == ssl.CERT_REQUIRED and context.check_hostname
+    assert context.verify_mode == ssl.CERT_REQUIRED
+    assert context.check_hostname
     subjects = [str(ca["subject"]) for ca in context.get_ca_certs()]
     assert len(subjects) == 1
     assert "Tunehive Test CA" in subjects[0]
@@ -203,7 +204,7 @@ def test_the_ca_is_kept_next_to_the_token(tmp_path: Path) -> None:
     home = tmp_path / "home"
     installed = install_ca_bundle(TEST_CA, home)
     assert installed == home / CA_FILE
-    assert installed.read_bytes() == TEST_CA.read_bytes()
+    assert ca_context(installed).get_ca_certs() == ca_context(TEST_CA).get_ca_certs()
     assert ca_context(installed).get_ca_certs()
     if sys.platform != "win32":
         assert stat.S_IMODE(os.stat(installed).st_mode) & 0o077 == 0

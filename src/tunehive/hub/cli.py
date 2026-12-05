@@ -300,7 +300,7 @@ def _tls_files(certfile: Path | None, keyfile: Path | None) -> str | None:
     try:
         context = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
         context.load_cert_chain(certfile, keyfile)
-    except (OSError, ssl.SSLError):
+    except OSError:  # ssl.SSLError included
         # Never echo what the files hold: only that they don't fit.
         return "The certificate or key can't be read, or they don't belong together."
     if os.name == "posix" and keyfile.stat().st_mode & 0o077:

@@ -191,48 +191,58 @@ class BodyLimit:
         self.default_limit = limit
         self.upload_limit = upload_limit
 
+    def _limit(self, scope: Scope) -> int:
+        upload = scope.get("method") == "PUT" and str(scope.get("path", "")).startswith(
+            UPLOAD_PATHS
+        )
+        return self.upload_limit if upload else self.default_limit
+
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
-        upload = scope.get("method") == "PUT" and str(scope.get("path", "")).startswith(
-            UPLOAD_PATHS
-        )
-        limit = self.upload_limit if upload else self.default_limit
-        headers = dict(scope.get("headers") or [])
-        declared = headers.get(b"content-length")
+        limit = self._limit(scope)
+        declared = dict(scope.get("headers") or []).get(b"content-length")
         if declared is not None and (not declared.isdigit() or int(declared) > limit):
             await _error(413, TOO_LARGE)(scope, receive, send)
             return
-        seen = 0
-        too_large = False
-        answered = False
-
-        async def limited() -> Message:
-            nonlocal seen, too_large
-            message = await receive()
-            if message["type"] == "http.request":
-                seen += len(message.get("body", b""))
-                if seen > limit:
-                    too_large = True
-                    raise HubError(413, TOO_LARGE)
-            return message
-
-        async def answer(message: Message) -> None:
-            # FastAPI turns an error while reading a JSON body into its own 400: once the
-            # body was too large, the answer is our 413 whatever the app says.
-            nonlocal answered
-            if not too_large:
-                await send(message)
-            elif not answered:
-                answered = True
-                await _error(413, TOO_LARGE)(scope, receive, send)
-
+        exchange = _LimitedExchange(scope, receive, send, limit)
         try:
-            await self.app(scope, limited, answer)
+            await self.app(scope, exchange.receive, exchange.send)
         except HubError as exc:
-            if not answered:
+            if not exchange.answered:
                 await _error(exc.status, exc.key)(scope, receive, send)
+
+
+class _LimitedExchange:
+    """One request under :class:`BodyLimit`: counts the body as it arrives and, once it
+    is too large, answers 413 whatever the app says (FastAPI turns an error while reading
+    a JSON body into its own 400)."""
+
+    def __init__(self, scope: Scope, receive: Receive, send: Send, limit: int) -> None:
+        self._scope = scope
+        self._receive = receive
+        self._send = send
+        self._limit = limit
+        self._seen = 0
+        self.too_large = False
+        self.answered = False
+
+    async def receive(self) -> Message:
+        message = await self._receive()
+        if message["type"] == "http.request":
+            self._seen += len(message.get("body", b""))
+            if self._seen > self._limit:
+                self.too_large = True
+                raise HubError(413, TOO_LARGE)
+        return message
+
+    async def send(self, message: Message) -> None:
+        if not self.too_large:
+            await self._send(message)
+        elif not self.answered:
+            self.answered = True
+            await _error(413, TOO_LARGE)(self._scope, self._receive, self._send)
 
 
 def _static_file(

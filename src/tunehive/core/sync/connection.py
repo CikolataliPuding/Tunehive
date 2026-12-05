@@ -26,6 +26,9 @@ from tunehive.core.identity import tunehive_home
 
 CONNECTION_FILE = "hub.json"
 CA_FILE = "hub-ca.pem"
+WORKER_CA_FILE = "worker-ca.pem"
+CA_FILES = (CA_FILE, WORKER_CA_FILE)
+CA_INVALID = "hub.ca_bundle_invalid"
 MAX_CA_BYTES = 1024 * 1024
 
 
@@ -87,26 +90,28 @@ def ca_context(path: Path) -> ssl.SSLContext:
     """
     try:
         if path.stat().st_size > MAX_CA_BYTES:
-            raise TunehiveError("hub.ca_bundle_invalid")
+            raise TunehiveError(CA_INVALID)
         context = ssl.create_default_context(cafile=str(path))
-    except (OSError, ssl.SSLError, UnicodeDecodeError) as exc:
-        raise TunehiveError("hub.ca_bundle_invalid") from exc
+    except (OSError, UnicodeDecodeError) as exc:  # ssl.SSLError is an OSError
+        raise TunehiveError(CA_INVALID) from exc
     if not context.get_ca_certs():
-        raise TunehiveError("hub.ca_bundle_invalid")
+        raise TunehiveError(CA_INVALID)
     return context
 
 
 def install_ca_bundle(source: Path, home: Path | None = None, name: str = CA_FILE) -> Path:
     """Copy a CA certificate next to the Hub connection (readable by the user only).
 
-    Checked first; returns where it now is. ``name`` lets the worker keep its own.
+    Only the certificates the TLS library read from ``source`` are written (as PEM),
+    never the file's other bytes; ``name`` is one of :data:`CA_FILES` (the worker keeps
+    its own). Returns where it now is.
     """
-    ca_context(source)
+    if name not in CA_FILES:
+        raise ValueError("not a CA file name")
+    certificates = ca_context(source).get_ca_certs(binary_form=True)
+    data = "".join(ssl.DER_cert_to_PEM_cert(der) for der in certificates).encode("ascii")
     target = (home or tunehive_home()) / name
-    if source.resolve() == target.resolve():
-        return target
     target.parent.mkdir(parents=True, exist_ok=True)
-    data = source.read_bytes()
     handle, temporary = tempfile.mkstemp(dir=target.parent, suffix=".partial")  # mode 0600
     try:
         with os.fdopen(handle, "wb") as out:

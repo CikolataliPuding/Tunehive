@@ -267,7 +267,8 @@ def test_the_hub_dialog_keeps_a_ca_next_to_the_token(
         dialog.try_connect()
     assert trusted
     saved = load_connection()
-    assert saved is not None and saved.ca_bundle == str(tunehive_home() / CA_FILE)
+    assert saved is not None
+    assert saved.ca_bundle == str(tunehive_home() / CA_FILE)
 
     broken = Path(saved.ca_bundle).with_name("broken.pem")
     broken.write_text("not a certificate", encoding="utf-8")
