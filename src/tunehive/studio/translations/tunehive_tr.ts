@@ -1094,6 +1094,18 @@
         <translation>Hub yöneticinizden alın</translation>
     </message>
     <message>
+        <source>CA certificate (optional)</source>
+        <translation>CA sertifikası (isteğe bağlı)</translation>
+    </message>
+    <message>
+        <source>Only if your Hub admin gave you one (a .pem file)</source>
+        <translation>Yalnızca Hub yöneticiniz verdiyse (bir .pem dosyası)</translation>
+    </message>
+    <message>
+        <source>Choose…</source>
+        <translation>Seç…</translation>
+    </message>
+    <message>
         <source>Disconnect</source>
         <translation>Bağlantıyı kes</translation>
     </message>
@@ -1104,6 +1116,14 @@
     <message>
         <source>Connect</source>
         <translation>Bağlan</translation>
+    </message>
+    <message>
+        <source>CA certificate</source>
+        <translation>CA sertifikası</translation>
+    </message>
+    <message>
+        <source>Certificates (*.pem *.crt *.cer)</source>
+        <translation>Sertifikalar (*.pem *.crt *.cer)</translation>
     </message>
     <message>
         <source>Enter an address starting with http:// or https://, and a token.</source>
@@ -3089,6 +3109,22 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
     <message>
         <source>The team server can&apos;t do that in the job&apos;s current state.</source>
         <translation>Takım sunucusu işin şu anki durumunda bunu yapamaz.</translation>
+    </message>
+    <message>
+        <source>The team server is getting too many requests from you. Try again in a moment.</source>
+        <translation>Takım sunucusu sizden çok fazla istek alıyor. Birazdan yeniden deneyin.</translation>
+    </message>
+    <message>
+        <source>Your storage space on the team server is full. Ask your Hub admin for more space.</source>
+        <translation>Takım sunucusundaki depolama alanınız doldu. Hub yöneticinizden daha fazla alan isteyin.</translation>
+    </message>
+    <message>
+        <source>The team server&apos;s certificate could not be verified, so nothing was sent. Check the address, or ask your Hub admin for the server&apos;s CA certificate.</source>
+        <translation>Takım sunucusunun sertifikası doğrulanamadı, bu yüzden hiçbir şey gönderilmedi. Adresi kontrol edin ya da Hub yöneticinizden sunucunun CA sertifikasını isteyin.</translation>
+    </message>
+    <message>
+        <source>The CA certificate file can&apos;t be used. Choose the PEM file your Hub admin gave you.</source>
+        <translation>CA sertifikası dosyası kullanılamıyor. Hub yöneticinizin verdiği PEM dosyasını seçin.</translation>
     </message>
     <message>
         <source>The training server stopped responding, so the run was stopped.</source>
