@@ -6,6 +6,7 @@ from pathlib import Path
 from PySide6.QtCore import Qt, Signal, SignalInstance
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QComboBox,
     QDialog,
     QFileDialog,
     QHBoxLayout,
@@ -23,10 +24,14 @@ from PySide6.QtWidgets import (
 )
 
 from tunehive.core.assistants.project import Assistant, RunSummary
+from tunehive.core.errors import TunehiveError
+from tunehive.core.templates import TaskTemplate, TemplateRef, list_templates, resolve
 from tunehive.core.training.history import RunHistory
 from tunehive.studio import text
+from tunehive.studio.approach import ApproachCard
 from tunehive.studio.charts import LossChart
 from tunehive.studio.data import DOCUMENTS_ONLY, AssistantSnapshot
+from tunehive.studio.text import translate
 from tunehive.studio.widgets import Badge, Card, EmptyState, InfoCard, label
 
 
@@ -304,6 +309,13 @@ class OverviewPage(QWidget):
         self.latest_run.hide()
         layout.addWidget(self.latest_run)
 
+        self.template_card = TemplateCard()
+        self.template_card.hide()
+        layout.addWidget(self.template_card)
+        self.approach = ApproachCard()
+        self.approach.hide()  # until the advice is loaded
+        layout.addWidget(self.approach)
+
         cards = QHBoxLayout()
         cards.setSpacing(12)
         self.latest = InfoCard(self.tr("Latest version"))
@@ -383,6 +395,7 @@ class OverviewPage(QWidget):
             assistant.description
             or self.tr("Created %1").replace("%1", text.relative_time(assistant.created_at))
         )
+        self.template_card.set_template(assistant.template)
 
         latest = snapshot.versions[0] if snapshot.versions else None
         if latest:
@@ -463,19 +476,85 @@ class OverviewPage(QWidget):
         self.runs_empty.setVisible(not snapshot.runs)
 
 
+def template_advice(template: TaskTemplate) -> str:
+    """The base model sizes and preset a template suggests, in one line."""
+    models = template.models
+    presets = {
+        "fast": translate("StudioText", "Fast"),
+        "balanced": translate("StudioText", "Balanced"),
+        "best": translate("StudioText", "Best quality"),
+    }
+    return (
+        translate("StudioText", "Suggested base models: %1 to %2 parameters; preset: %3.")
+        .replace("%1", text.params_b(models.min_params_b))
+        .replace("%2", text.params_b(models.max_params_b))
+        .replace("%3", presets[models.preset])
+    )
+
+
+class TemplateCard(Card):
+    """The assistant's task template: its guide and example questions."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.title = label("", "CardTitle")
+        self.guide = label("", word_wrap=True)
+        self.advice = label("", "Secondary", word_wrap=True)
+        self.examples = label("", "Secondary", word_wrap=True)
+        for widget in (self.title, self.guide, self.advice, self.examples):
+            self.body.addWidget(widget)
+
+    def set_template(self, ref: TemplateRef | None) -> None:
+        try:
+            template = resolve(ref)
+        except TunehiveError as exc:
+            self.title.setText(self.tr("Task template"))
+            self.guide.setText(text.error_message(exc.key, exc.params))
+            self.advice.clear()
+            self.examples.clear()
+            self.show()
+            return
+        if template is None:
+            self.hide()
+            return
+        self.title.setText(
+            self.tr("Task template: %1").replace("%1", text.template_text(template.title))
+        )
+        self.guide.setText(text.template_text(template.guide))
+        self.advice.setText(template_advice(template))
+        examples = [text.template_text(q) for q in template.example_questions]
+        self.examples.setText(
+            self.tr("Questions to try: %1").replace("%1", " · ".join(examples)) if examples else ""
+        )
+        self.examples.setVisible(bool(examples))
+        self.show()
+
+
 class NewAssistantDialog(QDialog):
-    """Asks for a name and description; ``create`` does the work and may raise."""
+    """Asks for a name, a description and a task template; ``create`` does the work and
+    may raise."""
 
     def __init__(
-        self, create: Callable[[str, str], Assistant], parent: QWidget | None = None
+        self,
+        create: Callable[[str, str, TemplateRef | None], Assistant],
+        parent: QWidget | None = None,
     ) -> None:
         super().__init__(parent)
         self._create = create
         self.created: Assistant | None = None
         self.setWindowTitle(self.tr("New assistant"))
-        self.setMinimumWidth(440)
+        self.setMinimumWidth(480)
         layout = QVBoxLayout(self)
         layout.setSpacing(8)
+        layout.addWidget(label(self.tr("Task template"), "CardLabel"))
+        self.template = QComboBox()
+        self.templates = list_templates()
+        for template in self.templates:
+            self.template.addItem(text.template_text(template.title), template.template_id)
+        self.template.addItem(self.tr("No template"), None)
+        layout.addWidget(self.template)
+        self.template_summary = label("", "Secondary", word_wrap=True)
+        layout.addWidget(self.template_summary)
         layout.addWidget(label(self.tr("Name"), "CardLabel"))
         self.name = QLineEdit()
         self.name.setPlaceholderText(self.tr("Maintenance manual assistant"))
@@ -504,6 +583,23 @@ class NewAssistantDialog(QDialog):
         cancel.clicked.connect(self.reject)
         self.create_button.clicked.connect(self._submit)
         self.name.textEdited.connect(lambda _: self.error.hide())
+        self.template.currentIndexChanged.connect(self._show_template)
+        self._show_template()
+
+    def chosen_template(self) -> TaskTemplate | None:
+        template_id = self.template.currentData()
+        return next((t for t in self.templates if t.template_id == template_id), None)
+
+    def _show_template(self) -> None:
+        template = self.chosen_template()
+        if template is None:
+            self.template_summary.setText(
+                self.tr("Start empty: set up the documents, training and evaluation yourself.")
+            )
+            return
+        self.template_summary.setText(
+            text.template_text(template.summary) + " " + template_advice(template)
+        )
 
     def _submit(self) -> None:
         name = self.name.text().strip()
@@ -511,7 +607,12 @@ class NewAssistantDialog(QDialog):
             self._show_error(self.tr("Enter a name for the assistant."))
             return
         try:
-            self.created = self._create(name, self.description.toPlainText().strip())
+            template = self.chosen_template()
+            self.created = self._create(
+                name,
+                self.description.toPlainText().strip(),
+                template.ref if template is not None else None,
+            )
         except Exception as exc:  # shown to the user; details are in the exception text
             self._show_error(str(exc))
             return

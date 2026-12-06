@@ -1,13 +1,19 @@
 """Refresh Studio's translation files.
 
-    uv run python scripts/update_translations.py           # update .ts and build .qm
+    uv run python scripts/update_translations.py           # update the .ts files
     uv run python scripts/update_translations.py --check   # fail if strings are untranslated
     uv run python scripts/update_translations.py --sync-core  # after changing core messages
+                                                              # or task templates
 
 ``pyside6-lupdate`` collects every ``self.tr(...)`` and ``translate("Context", ...)``
 from the Studio sources into ``translations/tunehive_<lang>.ts``, keeping existing
-translations. Translate new entries there (by hand or with ``pyside6-linguist``), then
-run this again: ``pyside6-lrelease`` compiles them into the ``.qm`` files Studio loads.
+translations. Translate new entries there (by hand or with ``pyside6-linguist``) and run
+``--check``. Studio compiles the ``.ts`` files itself (``tunehive.studio.i18n``), so no
+binary ``.qm`` file is kept in the repository.
+
+The ``.ts`` files carry no source locations (``-locations none``): with line numbers,
+any edit to a Studio file changed hundreds of entries and parallel branches conflicted
+in this file even when they added no strings.
 """
 
 import argparse
@@ -23,6 +29,7 @@ STUDIO = ROOT / "src" / "tunehive" / "studio"
 TRANSLATIONS = STUDIO / "translations"
 LANGUAGES = ("tr",)
 CORE_MESSAGES_FILE = STUDIO / "core_messages.py"
+TEMPLATE_TEXTS_FILE = STUDIO / "template_texts.py"
 
 
 def tool(name: str) -> str:
@@ -30,6 +37,9 @@ def tool(name: str) -> str:
     if found is None:
         raise SystemExit(f"{name} not found next to {sys.executable}")
     return found
+
+
+LUPDATE_OPTIONS = ("-locations", "none")
 
 
 def sources() -> list[str]:
@@ -60,7 +70,21 @@ def sync_core() -> int:
     lines.append(")")
     CORE_MESSAGES_FILE.write_text("\n".join(lines) + "\n", encoding="utf-8")
     subprocess.run([tool("ruff"), "format", str(CORE_MESSAGES_FILE)], check=True)
+    sync_templates()
     return 0
+
+
+def sync_templates() -> None:
+    """Write template_texts.py: every text people read in the task templates."""
+    from tunehive.core.templates import all_templates
+
+    texts = list(dict.fromkeys(t for template in all_templates() for t in template.user_texts()))
+    header = TEMPLATE_TEXTS_FILE.read_text(encoding="utf-8").split("TEMPLATE_TEXTS = (")[0]
+    lines = [header + "TEMPLATE_TEXTS = ("]
+    lines += [f'    QT_TRANSLATE_NOOP("TaskTemplate", {value!r}),' for value in texts]
+    lines.append(")")
+    TEMPLATE_TEXTS_FILE.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    subprocess.run([tool("ruff"), "format", str(TEMPLATE_TEXTS_FILE)], check=True)
 
 
 def check() -> int:
@@ -72,7 +96,7 @@ def check() -> int:
             copy = Path(tmp) / ts_file.name
             shutil.copy(ts_file, copy)
             subprocess.run(
-                [tool("pyside6-lupdate"), *sources(), "-ts", str(copy)],
+                [tool("pyside6-lupdate"), *sources(), *LUPDATE_OPTIONS, "-ts", str(copy)],
                 check=True,
                 capture_output=True,
             )
@@ -90,11 +114,14 @@ def update() -> int:
     for language in LANGUAGES:
         ts_file = TRANSLATIONS / f"tunehive_{language}.ts"
         subprocess.run(
-            [tool("pyside6-lupdate"), *sources(), "-no-obsolete", "-ts", str(ts_file)],
-            check=True,
-        )
-        subprocess.run(
-            [tool("pyside6-lrelease"), str(ts_file), "-qm", str(ts_file.with_suffix(".qm"))],
+            [
+                tool("pyside6-lupdate"),
+                *sources(),
+                *LUPDATE_OPTIONS,
+                "-no-obsolete",
+                "-ts",
+                str(ts_file),
+            ],
             check=True,
         )
         missing = unfinished(ts_file)

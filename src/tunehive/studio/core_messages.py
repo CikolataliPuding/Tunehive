@@ -104,6 +104,22 @@ CORE_MESSAGES = (
     QT_TRANSLATE_NOOP("StudioText", "No team server is set up. Connect to one first."),
     QT_TRANSLATE_NOOP("StudioText", "The team server can't do that in the job's current state."),
     QT_TRANSLATE_NOOP(
+        "StudioText",
+        "The team server is getting too many requests from you. Try again in a moment.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "Your storage space on the team server is full. Ask your Hub admin for more space.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "The team server's certificate could not be verified, so nothing was sent. Check the address, or ask your Hub admin for the server's CA certificate.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "The CA certificate file can't be used. Choose the PEM file your Hub admin gave you.",
+    ),
+    QT_TRANSLATE_NOOP(
         "StudioText", "The training server stopped responding, so the run was stopped."
     ),
     QT_TRANSLATE_NOOP(
@@ -264,10 +280,14 @@ CORE_MESSAGES = (
     QT_TRANSLATE_NOOP("StudioText", "Streamed answers are not supported yet."),
     QT_TRANSLATE_NOOP(
         "StudioText",
-        "Files ending in '{suffix}' can't be added. Use PDF, Word (.docx) or a text file (.txt, .md, .log).",
+        "Files ending in '{suffix}' can't be added. Use PDF, Word (.docx), a text file (.txt, .md) or a log (.log, .out, .jsonl).",
     ),
     QT_TRANSLATE_NOOP("StudioText", "The document '{name}' could not be found."),
     QT_TRANSLATE_NOOP("StudioText", "The document '{name}' is larger than 200 MB."),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "The log '{name}' is larger than {limit} MB. Add the part you need (for example one day), or split it into smaller files.",
+    ),
     QT_TRANSLATE_NOOP("StudioText", "The document '{name}' could not be read."),
     QT_TRANSLATE_NOOP(
         "StudioText", "The PDF '{name}' is password-protected. Remove the password first."
@@ -318,6 +338,11 @@ CORE_MESSAGES = (
     ),
     QT_TRANSLATE_NOOP("StudioText", "Write both a question and an answer."),
     QT_TRANSLATE_NOOP("StudioText", "Approve some questions first: only approved ones are saved."),
+    QT_TRANSLATE_NOOP("StudioText", "There is no task template '{template_id}'."),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "This assistant uses version {version} of the task template '{template_id}', which this Tunehive doesn't have. Update Tunehive.",
+    ),
     QT_TRANSLATE_NOOP(
         "StudioText",
         "Save the fixed dataset as a new file; the original stays unchanged so earlier runs can still be traced to it.",
@@ -419,5 +444,88 @@ CORE_MESSAGES = (
     QT_TRANSLATE_NOOP(
         "StudioText",
         "With {count} questions, each one is worth {points}% of the pass rate, so small differences between runs may be chance. 50 or more questions compare more reliably.",
+    ),
+    QT_TRANSLATE_NOOP("StudioText", "The assistant has no documents and no training data yet."),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "The assistant has {documents} documents ({pages} pages, {passages} passages) it can answer from without any training.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "With the documents, the base model answered {improved} questions better and {regressed} worse than without them.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "The documents did not make the base model's answers better: {improved} questions improved and {regressed} got worse.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "The documents changed after the documents-only evaluation, so its results may no longer hold.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "The answers need exact facts from the documents. Answering from the documents keeps them exact and up to date without training.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "The answers need a style, format or behavior. Fine-tuning teaches that; documents alone don't.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "{share}% of the test questions check a format (JSON or a pattern), which fine-tuning teaches better than documents.",
+    ),
+    QT_TRANSLATE_NOOP("StudioText", "There are {rows} training examples, enough to fine-tune."),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "There are only {rows} training examples; fine-tuning needs at least {minimum}.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "Fine-tuning helped: the newest evaluated run answered {improved} questions better and {regressed} worse.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "Fine-tuning has not helped yet: the newest evaluated run answered {improved} questions better and {regressed} worse.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "Pass rate with the documents only: {documents}%. Pass rate of the newest fine-tuned run: {trained}%.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "Answering from documents needs no training, so try it first. Fine-tune later if the evaluation shows gaps in style or format.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "{train} approved question pairs can be used for training and {eval} for testing.",
+    ),
+    QT_TRANSLATE_NOOP("StudioText", "{count} generated question pairs are waiting for review."),
+    QT_TRANSLATE_NOOP("StudioText", "Add the documents the assistant should answer from."),
+    QT_TRANSLATE_NOOP("StudioText", "Add a dataset with examples of the answers you want."),
+    QT_TRANSLATE_NOOP("StudioText", "Build the search index of the documents."),
+    QT_TRANSLATE_NOOP(
+        "StudioText", "Check the documents: they may not hold the answers to the test questions."
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText", "Review the generated question pairs and approve the good ones."
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText", "Write question pairs from the documents and approve them, or add a dataset."
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText", "Evaluate the base model with the documents to see how well it answers."
+    ),
+    QT_TRANSLATE_NOOP("StudioText", "Turn the documents-only evaluation into a version."),
+    QT_TRANSLATE_NOOP("StudioText", "Submit the newest version for publishing."),
+    QT_TRANSLATE_NOOP(
+        "StudioText", "Choose a dataset for training: your own file or the approved question pairs."
+    ),
+    QT_TRANSLATE_NOOP("StudioText", "Pick a base model and start a training run."),
+    QT_TRANSLATE_NOOP(
+        "StudioText", "Evaluate the newest finished run to see if fine-tuning helps."
+    ),
+    QT_TRANSLATE_NOOP("StudioText", "Turn the evaluated run into a version."),
+    QT_TRANSLATE_NOOP(
+        "StudioText", "Improve the training data: more or better examples of the answers you want."
     ),
 )

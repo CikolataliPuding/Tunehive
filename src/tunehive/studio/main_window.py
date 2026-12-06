@@ -21,6 +21,13 @@ from PySide6.QtWidgets import (
 )
 from shiboken6 import isValid
 
+from tunehive.core.advice.approach import (
+    DatasetFacts,
+    Goal,
+    Recommendation,
+    gather_facts,
+    recommend,
+)
 from tunehive.core.assistants.project import Assistant, Project
 from tunehive.core.assistants.versions import (
     VersionRecord,
@@ -66,7 +73,8 @@ from tunehive.core.sync.registry import submit_version
 from tunehive.core.sync.remote import fetch_result, needs_follow, pull_events, submit_run
 from tunehive.core.synthetic.process import LOG_FILE as QUESTIONS_LOG
 from tunehive.core.synthetic.process import QuestionJob, QuestionProcess, parse_progress
-from tunehive.core.synthetic.questions import QuestionSettings, Review
+from tunehive.core.synthetic.questions import Review, template_settings
+from tunehive.core.templates import TaskTemplate, TemplateRef, answer_instruction, resolve
 from tunehive.core.training.config import TrainingConfig
 from tunehive.core.training.history import RunHistory
 from tunehive.core.training.process import CONFIG_FILE, TrainingProcess
@@ -75,6 +83,7 @@ from tunehive.protocol.hub_api import Team, TeamMember
 from tunehive.protocol.jobs import JobInfo, WorkerInfo
 from tunehive.protocol.registry import RegistryAssistant
 from tunehive.studio import text
+from tunehive.studio.approach import GOALS
 from tunehive.studio.chrome import Sidebar, TeamPanel, TopBar
 from tunehive.studio.compare_dialog import CompareDialog
 from tunehive.studio.data import (
@@ -130,6 +139,10 @@ def _as_tunehive_error(exc: Exception) -> TunehiveError:
 
 LAST_EVAL_SET_KEY = "last_eval_set"
 QUESTIONS_MODEL_KEY = "questions/model"
+ADVICE_GOAL_KEY = "advice/goal"
+DOCUMENTS_EVALUATION_STEPS = frozenset(
+    {"approach.next.evaluate_documents", "approach.next.create_documents_version"}
+)
 SHORTCUTS: dict[str, str] = {
     "palette": "Ctrl+K",
     "home": "Ctrl+1",
@@ -331,6 +344,8 @@ class MainWindow(QMainWindow):
         self.overview.latest_run.reuse_requested.connect(self.reuse_run)
         self.overview.run_opened.connect(self.open_run)
         self.overview.version_opened.connect(self.open_evaluation)
+        self.overview.approach.step_requested.connect(self.follow_advice)
+        self.overview.approach.goal_changed.connect(self._on_advice_goal_changed)
         self.sidebar.run_opened.connect(self.open_run)
         self.welcome.open_requested.connect(self.open_project)
         self.welcome.create_requested.connect(self.create_project)
@@ -456,6 +471,12 @@ class MainWindow(QMainWindow):
 
     # --- loading --------------------------------------------------------------------------
 
+    def assistant_template(self) -> TaskTemplate | None:
+        """The selected assistant's task template (None without one). Raises
+        TunehiveError for a template version this Tunehive doesn't have."""
+        assistant = next((a for a in self.assistants if a.assistant_id == self.assistant_id), None)
+        return resolve(assistant.template) if assistant is not None else None
+
     def refresh(self) -> None:
         """Reload the project (assistants, activity) and the selected assistant."""
         project = self.project
@@ -501,7 +522,13 @@ class MainWindow(QMainWindow):
         if snapshot.assistant.assistant_id != self.assistant_id:
             return  # the user picked another assistant meanwhile
         self.snapshot = snapshot
+        try:
+            advice = resolve(snapshot.assistant.template)
+        except TunehiveError:
+            advice = None  # the overview says why; training advice is optional
+        self.training_step.setup.set_template(advice)
         self.overview.set_snapshot(snapshot)
+        self.refresh_advice()
         self._show_latest_run(snapshot)
         self.sidebar.set_recent_runs(snapshot.runs)
         # The page wants versions oldest first; the snapshot lists them newest first.
@@ -569,6 +596,7 @@ class MainWindow(QMainWindow):
         if step == "overview":
             self.sidebar.select("overview")
             self.pages.setCurrentWidget(self.overview)
+            self.refresh_advice()
             return
         if step == "prepare":
             step = self.prepare.current_tab()
@@ -926,6 +954,11 @@ class MainWindow(QMainWindow):
             return
         from tunehive.core.synthetic.run import new_generation_id
 
+        try:
+            template = self.assistant_template()
+        except TunehiveError as exc:
+            page.show_status(text.error_message(exc.key, exc.params), error=True)
+            return
         self.settings.setValue(QUESTIONS_MODEL_KEY, model)
         folder = Path(model)
         ref = (
@@ -939,7 +972,7 @@ class MainWindow(QMainWindow):
             generation_id=new_generation_id(),
             model=ref,
             actor=self.identity.user_id,
-            settings=QuestionSettings(count=count),
+            settings=template_settings(template, count=count),
         )
         bridge = JobBridge(self)
         process = QuestionProcess(job, bridge.emit_event, bridge.emit_log)
@@ -1146,9 +1179,19 @@ class MainWindow(QMainWindow):
             return
         page = self.knowledge_page
         actor = self.identity.user_id
+        try:
+            template = self.assistant_template()
+        except TunehiveError as exc:
+            page.show_status(text.error_message(exc.key, exc.params), error=True)
+            return
         page.set_busy(True, self.tr("Loading the embedding model (downloaded once, about 470 MB)…"))
         # What the assistant answers when its documents don't cover a question.
-        not_found = self.tr("I couldn't find the answer to this in the documents.")
+        not_found = (
+            text.template_text(template.not_found_answer)
+            if template is not None
+            else self.tr("I couldn't find the answer to this in the documents.")
+        )
+        instruction = answer_instruction(template.answer) if template is not None else None
 
         def build(report: Callable[[int, int], None]) -> IndexInfo:
             from tunehive.core.evaluation.embeddings import TransformerEmbedder
@@ -1161,6 +1204,7 @@ class MainWindow(QMainWindow):
                 embedder.revision,
                 report,
                 not_found_answer=not_found,
+                answer_instruction=instruction,
             )
             with project.event_log() as log:
                 log.record(
@@ -1854,6 +1898,57 @@ class MainWindow(QMainWindow):
         self.training_step.show_view()
         self.show_step("training")
 
+    # --- advice: documents only, fine-tuning or both --------------------------------------
+
+    def _advice_goal_key(self) -> str | None:
+        project, assistant_id = self.project, self.assistant_id
+        if project is None or assistant_id is None:
+            return None
+        return f"{ADVICE_GOAL_KEY}/{project.file.project_id}/{assistant_id}"
+
+    def refresh_advice(self) -> None:
+        """Recommend an approach for the assistant; the project is read in the background."""
+        project, assistant_id, key = self.project, self.assistant_id, self._advice_goal_key()
+        if project is None or assistant_id is None or key is None:
+            return
+        saved = str(self.settings.value(key, "unknown"))
+        goal: Goal = next((g for g in GOALS if g == saved), "unknown")
+        preview = self.draft.preview
+        dataset = DatasetFacts(rows=preview.num_rows, format=preview.format) if preview else None
+        card = self.overview.approach
+        card.set_goal(goal)
+
+        def advise() -> Recommendation:
+            return recommend(gather_facts(project, assistant_id, dataset, goal))
+
+        def show(recommendation: Recommendation) -> None:
+            # The window may be gone by now (closed while the project was read).
+            if isValid(card) and self.assistant_id == assistant_id:
+                card.set_recommendation(recommendation)
+                card.show()
+
+        def failed(_exc: Exception) -> None:
+            if isValid(card):
+                card.hide()
+
+        run_in_background(advise, show, failed)
+
+    def _on_advice_goal_changed(self, goal: str) -> None:
+        if (key := self._advice_goal_key()) is not None:
+            self.settings.setValue(key, goal)
+            self.refresh_advice()
+
+    def follow_advice(self, tab: str, next_key: str) -> None:
+        """Open the tab where the advice's next step happens."""
+        if next_key in DOCUMENTS_EVALUATION_STEPS:
+            self.open_evaluation(DOCUMENTS_ONLY)
+            return
+        run_id = self.latest_finished_run_id()
+        if tab == "evaluation" and run_id is not None:
+            self.open_evaluation(run_id)
+            return
+        self.show_tab(tab)
+
     # --- evaluation and versions ----------------------------------------------------------
 
     def open_evaluation(self, run_id: str) -> None:
@@ -2413,7 +2508,7 @@ class MainWindow(QMainWindow):
         if project is None:
             return
 
-        def create(name: str, description: str) -> Assistant:
+        def create(name: str, description: str, template: TemplateRef | None) -> Assistant:
             try:
                 with project.event_log() as log:
                     return project.create_assistant(
@@ -2421,6 +2516,7 @@ class MainWindow(QMainWindow):
                         actor=self.identity.user_id,
                         sink=log.record,
                         description=description,
+                        template=template,
                     )
             except TunehiveError as exc:
                 raise ValueError(text.error_message(exc.key, exc.params)) from exc

@@ -1,11 +1,12 @@
 """Command-line interface.
 
     tunehive init [DIR] [--name NAME]          create a project
-    tunehive assistant create NAME             create an assistant
+    tunehive assistant create NAME [--template T]  create an assistant, from a task template
     tunehive assistant list                    list assistants
+    tunehive assistant templates               list the task templates
     tunehive dataset preview FILE              check a JSONL, CSV or Parquet dataset
     tunehive dataset fetch ORG/NAME [--split S] download a Hugging Face dataset into data/
-    tunehive knowledge add ASSISTANT FILE...   add PDF, Word or text documents
+    tunehive knowledge add ASSISTANT FILE...   add PDF, Word or text documents, or logs
     tunehive knowledge list|index ASSISTANT    the documents; build the search index
     tunehive knowledge search ASSISTANT TEXT   find the passages that answer a question
     tunehive knowledge remove ASSISTANT DOC
@@ -67,6 +68,13 @@ from tunehive.core.eventlog.store import EventLog
 from tunehive.core.identity import load_or_create_identity, set_display_name
 from tunehive.core.jobs.child import PROCESS_CRASHED
 from tunehive.core.knowledge.base import DEFAULT_MIN_SCORE, NOT_FOUND_ANSWER
+from tunehive.core.templates import (
+    TaskTemplate,
+    answer_instruction,
+    latest_template,
+    list_templates,
+    resolve,
+)
 from tunehive.core.training.config import TrainingConfig
 from tunehive.core.training.process import TrainingProcess
 from tunehive.protocol.events import (
@@ -138,10 +146,17 @@ def _parser() -> argparse.ArgumentParser:
     create.add_argument("name")
     create.add_argument("--id", dest="assistant_id", help="ID (default: from the name)")
     create.add_argument("--description", default="")
+    create.add_argument(
+        "--template",
+        choices=[t.template_id for t in list_templates()],
+        help="start from a task template (see: tunehive assistant templates)",
+    )
     project_option(create)
     listing = assistant_commands.add_parser("list", help="list assistants")
     listing.set_defaults(handler=_assistant_list)
     project_option(listing)
+    templates = assistant_commands.add_parser("templates", help="list the task templates")
+    templates.set_defaults(handler=_assistant_templates)
 
     dataset = commands.add_parser("dataset", help="check or fetch datasets")
     dataset_commands = dataset.add_subparsers(dest="dataset_command", required=True)
@@ -160,7 +175,7 @@ def _parser() -> argparse.ArgumentParser:
 
     knowledge = commands.add_parser("knowledge", help="an assistant's documents (RAG)")
     knowledge_commands = knowledge.add_subparsers(dest="knowledge_command", required=True)
-    kadd = knowledge_commands.add_parser("add", help="add documents")
+    kadd = knowledge_commands.add_parser("add", help="add documents or logs")
     kadd.set_defaults(handler=_knowledge_add)
     kadd.add_argument("assistant_id")
     kadd.add_argument("files", type=Path, nargs="+")
@@ -179,8 +194,9 @@ def _parser() -> argparse.ArgumentParser:
     kindex.add_argument("assistant_id")
     kindex.add_argument(
         "--not-found-answer",
-        default=NOT_FOUND_ANSWER,
-        help="what the assistant answers when the documents don't cover a question",
+        default=None,
+        help="what the assistant answers when the documents don't cover a question "
+        "(default: its task template's, else Tunehive's)",
     )
     kindex.add_argument(
         "--min-score",
@@ -378,6 +394,14 @@ def _parser() -> argparse.ArgumentParser:
         action="store_true",
         help="read the token from standard input instead of asking",
     )
+    connect.add_argument(
+        "--ca-bundle",
+        type=Path,
+        default=None,
+        metavar="FILE",
+        help="PEM file with your organization's CA, for a Hub whose https "
+        "certificate it signed (copied next to the connection, never into a project)",
+    )
     status = hub_commands.add_parser("status", help="show the connection and who is online")
     status.set_defaults(handler=_hub_status)
     disconnect = hub_commands.add_parser("disconnect", help="forget the Hub address and token")
@@ -403,6 +427,7 @@ def _init(args: argparse.Namespace) -> int:
 def _assistant_create(args: argparse.Namespace) -> int:
     project = Project.open(args.project)
     identity = load_or_create_identity()
+    template = latest_template(args.template) if args.template else None
     with project.event_log() as log:
         assistant = project.create_assistant(
             args.name,
@@ -410,8 +435,31 @@ def _assistant_create(args: argparse.Namespace) -> int:
             sink=_print_and_store(log),
             description=args.description,
             assistant_id=args.assistant_id,
+            template=template.ref if template else None,
         )
+    if template is not None:
+        print(f"Task template: {template.title} (version {template.version})")
+        print(_template_advice(template))
+        print(f"Add its documents with: tunehive knowledge add {assistant.assistant_id} FILE...")
     print(f"Train it with: tunehive train RECIPE --assistant {assistant.assistant_id}")
+    return 0
+
+
+def _template_advice(template: TaskTemplate) -> str:
+    models = template.models
+    return (
+        f"  Base models of {models.min_params_b:g}B to {models.max_params_b:g}B parameters "
+        f"suit it; start with the '{models.preset}' preset."
+    )
+
+
+def _assistant_templates(_args: argparse.Namespace) -> int:
+    for template in list_templates():
+        print(f"{template.template_id:<20} {template.title} (version {template.version})")
+        print(f"  {template.summary}")
+        print(_template_advice(template))
+        if template.example_questions:
+            print("  For example: " + " / ".join(template.example_questions))
     return 0
 
 
@@ -623,13 +671,16 @@ def _knowledge_index(args: argparse.Namespace) -> int:
     def progress(done: int, total: int) -> None:
         print(f"\r{done}/{total} passages", end="", flush=True)
 
+    template = resolve(project.get_assistant(args.assistant_id).template)
     info = base.build_index(
         embedder,
         embedder.model_id,
         embedder.revision,
         progress,
         min_score=args.min_score,
-        not_found_answer=args.not_found_answer,
+        not_found_answer=args.not_found_answer
+        or (template.not_found_answer if template else NOT_FOUND_ANSWER),
+        answer_instruction=answer_instruction(template.answer) if template else None,
     )
     print()
     identity = load_or_create_identity()
@@ -668,7 +719,8 @@ def _knowledge_search(args: argparse.Namespace) -> int:
         chunk = hit.chunk
         snippet = " ".join(chunk.text.split())
         snippet = snippet if len(snippet) <= 240 else snippet[:237] + "..."
-        print(f"{rank}. {chunk.document_name}, page {chunk.page}  (score {hit.score:.3f})")
+        where = chunk.location if chunk.lines else f"page {chunk.page}"
+        print(f"{rank}. {chunk.document_name}, {where}  (score {hit.score:.3f})")
         print(f"   {snippet}")
     return 0
 
@@ -678,15 +730,24 @@ def _knowledge_search(args: argparse.Namespace) -> int:
 
 def _hub_connect(args: argparse.Namespace) -> int:
     from tunehive.core.sync.client import HubClient
-    from tunehive.core.sync.connection import HubConnection, save_connection
+    from tunehive.core.sync.connection import (
+        HubConnection,
+        ca_context,
+        install_ca_bundle,
+        save_connection,
+    )
 
+    ca_bundle: Path | None = args.ca_bundle
+    if ca_bundle is not None:
+        ca_context(ca_bundle)  # a plain message now, before asking for the token
     token = (
         sys.stdin.readline().strip()
         if args.token_stdin
         else getpass.getpass("Token (from your Hub admin): ").strip()
     )
+    ca = str(ca_bundle.resolve()) if ca_bundle is not None else None
     try:
-        connection = HubConnection(url=args.url, token=token)
+        connection = HubConnection(url=args.url, token=token, ca_bundle=ca)
     except ValidationError:
         print(
             "That is not a valid Hub address (http://... or https://...) and token.",
@@ -695,6 +756,9 @@ def _hub_connect(args: argparse.Namespace) -> int:
         return EXIT_BAD_INPUT
     with HubClient(connection) as client:
         me = client.me()  # fails with a plain message if the Hub or the token is wrong
+    if ca_bundle is not None:
+        installed = install_ca_bundle(ca_bundle)
+        connection = connection.model_copy(update={"ca_bundle": str(installed)})
     save_connection(connection)
     print(f"Connected to {connection.url} as {me.display_name} ({me.user_id}).")
     if connection.url.startswith("http://") and not _is_local_url(connection.url):
@@ -1348,11 +1412,11 @@ def _questions_generate(args: argparse.Namespace) -> int:
         QuestionProcess,
         parse_progress,
     )
-    from tunehive.core.synthetic.questions import QuestionSettings
+    from tunehive.core.synthetic.questions import template_settings
     from tunehive.core.synthetic.run import new_generation_id, read_generation
 
     project = Project.open(args.project)
-    project.get_assistant(args.assistant_id)
+    template = resolve(project.get_assistant(args.assistant_id).template)
     job = QuestionJob(
         project_root=project.root,
         assistant_id=args.assistant_id,
@@ -1360,7 +1424,8 @@ def _questions_generate(args: argparse.Namespace) -> int:
         model=_model_ref(args.base, args.revision),
         device=args.device,
         actor=load_or_create_identity().user_id,
-        settings=QuestionSettings(
+        settings=template_settings(
+            template,
             count=args.count,
             per_passage=args.per_passage,
             eval_share=args.eval_share,

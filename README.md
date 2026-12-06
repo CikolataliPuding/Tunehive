@@ -34,9 +34,11 @@ Tunehive is a platform for building private AI assistants that specialize in an 
 | Hub | A small on-prem team server: per-user tokens issued by an admin, an append-only activity log, and a team panel (who is online, who is training what, step, loss, time left). Studio and the CLI connect to it. |
 | Registry and roles | Submit a version to the Hub; a reviewer (someone else) approves or rejects it, then publishes it; roll back to an earlier version at any time. Roles: admin, reviewer, builder, member. Every step is in the activity log with who did it. |
 | Review and fix data | In Studio, open any dataset (also one that fails the checks), see every row with its likely problems explained in plain words (empty, repeated question, very long, very short answer, answer that only repeats the question), fix rows in a form, remove duplicates or empty rows in one click, add rows, and add answers rated 👎 in Chat as rows to fix. Saving writes a new file with a record of what changed; the original never changes. |
-| Knowledge (RAG) | Add PDF, Word and text documents to an assistant; they are split into passages that remember their page and indexed with a local multilingual embedding model. Evaluation gives every question its best passages, a version keeps its own copy of the index, and the served assistant answers from the passages and names its sources (document and page) in the API and in Chat. |
+| Knowledge (RAG) | Add PDF, Word and text documents and logs to an assistant; they are split into passages that remember their page (a log's passages, their lines) and indexed with a local multilingual embedding model. Evaluation gives every question its best passages, a version keeps its own copy of the index, and the served assistant answers from the passages and names its sources (document and page) in the API and in Chat. |
+| Task templates | Start an assistant from a template (General Q&A, maintenance manual, SOC, course): it sets how answers from the documents are written, the "not found" answer, what generated questions ask about and how they are checked, and suggests model sizes and a preset. Recorded by ID and version in the assistant and its versions. See [Task templates](#task-templates). |
 | Answering and feedback | The Hub answers with published versions through an OpenAI-compatible API and Tunehive Chat (a small web page); users rate answers, and the team reads the rated questions and answers to improve the next version. |
 | Remote training | Train on a team GPU server: `tunehive-worker` takes queued runs from the Hub (outgoing connections only), streams progress back and returns the adapter. Choose the server in Studio or with `tunehive train --remote`. Without a Hub, train on your own GPU server over SSH: Studio lists the hosts of `~/.ssh/config`, or use `tunehive train --ssh HOST`. |
+| Approach advice | The assistant's overview recommends documents only (the base model answers from the documents), fine-tuning, or both, with the reasons in plain words and a button to the next step. The rules are offline and transparent (`tunehive.core.advice.approach`): they weigh the documents and their index, the dataset and approved question pairs, the documents-only evaluation against the newest evaluated run, and what the answers need (exact facts from the documents, or a style, format or behavior). |
 | Studio | Desktop app: new-run wizard with data preview and memory check, live training view with loss and validation curves, evaluation screen with answers side by side and version creation, export as a merged model or an adapter, a team panel with your teammates' live training progress, English and Turkish UI. |
 
 ## Quick start
@@ -118,7 +120,37 @@ uv run tunehive-hub serve                             # http://127.0.0.1:8765
 
 Each user connects once, with the token their admin gave them: in Studio, click the team server status in the top bar; on the command line, `tunehive hub connect http://hub-host:8765`. From then on Studio sends the open project's events every few seconds and shows the team in the right panel. `tunehive sync` sends a project's events by hand, `tunehive hub status` shows who is online. Other admin commands: `tunehive-hub user list`, `user disable ID`, `user token ID` (a new token; the old one stops working).
 
-The Hub speaks plain HTTP. Beyond one machine, put it behind a reverse proxy with TLS so tokens don't travel in clear (it warns when you bind to a non-local address).
+#### HTTPS
+
+Beyond one machine, tokens must not travel in clear. Pick one of three ways; the Hub warns when it serves plain HTTP on a non-local address.
+
+- **The Hub's own TLS:** `tunehive-hub serve --host 0.0.0.0 --certfile hub.crt --keyfile hub.key` (PEM files; the key readable only by the Hub's user). The Hub checks that both fit together before it starts.
+- **Tailscale:** keep the Hub on `127.0.0.1` and run `tailscale serve --bg 8765` on the same machine. The team reaches it at `https://<machine>.<tailnet>.ts.net` with a certificate every device already trusts, and only from your tailnet.
+- **Caddy** (or another reverse proxy): keep the Hub on `127.0.0.1` and let Caddy handle TLS. With a public name, Caddy gets a certificate by itself; on an internal network, `tls internal` uses Caddy's own CA:
+
+  ```
+  hub.example.internal {
+      tls internal
+      reverse_proxy 127.0.0.1:8765
+  }
+  ```
+
+Clients accept `https://` addresses and always verify the certificate; there is no switch to turn that off. A certificate from your organization's own CA (for Caddy's `tls internal`, its root: `pki/authorities/local/root.crt` in Caddy's data folder) needs that CA on each client: `tunehive hub connect https://hub.example.internal --ca-bundle ca.pem`, `tunehive-worker connect URL --ca-bundle ca.pem`, or **CA certificate** in Studio's team server dialog. The file is copied next to the token (`~/.tunehive/hub-ca.pem`, `worker-ca.pem` for a worker), never into a project, and then it is the only CA trusted for the Hub. A certificate that doesn't verify stops the request with its own message.
+
+#### Limits per user
+
+Every user (and every worker) has request rates and a storage quota, so one runaway client can't slow the Hub down or fill its disk:
+
+| Requests | Default per user | Flag |
+|---|---|---|
+| Posting events (Studio, the CLI, workers) | 120 a minute, bursts of 60 | `--rate-events N` |
+| Uploads: datasets, version packages, training results | 20 a minute | `--rate-uploads N` |
+| Submitting and cancelling training jobs | 30 a minute | `--rate-jobs N` |
+| Answers (`/v1/chat/completions`, Tunehive Chat) and ratings | 30 a minute | `--rate-chat N` |
+
+Over the limit, the Hub answers `429` with `Retry-After` and the `hub.rate_limited` message key. Studio keeps the events in its offline queue and sends them when the wait is over, without showing an error; a worker waits and retries, so a result is not lost; the CLI says to try again in a moment. Reading (the team panel, the activity log, downloads) is not limited. `0` turns a limit off, and the Hub says so when it starts. Buckets live in memory: a restart forgets them.
+
+Uploaded files count against whoever uploaded them, a training result against the job's owner. The default quota is 50 GiB per user (`--quota 200GB`, `--quota 0` for none). An upload that would go over is refused before it is stored (`413`, `hub.quota_exceeded`), also when it doesn't announce its size. `tunehive-hub usage` shows what each user stores, and what in the files folder counts for nobody (files stored before quotas, for example). Every request body has a maximum: 2 MB, and 4 GiB for file uploads.
 
 ### Tunehive Panel: training on your phone
 
@@ -163,6 +195,7 @@ Ratings become `feedback.received` events with the rating only. Questions, answe
 
 ```bash
 uv run tunehive knowledge add maint-assistant manual.pdf procedures.docx notes.md
+uv run tunehive knowledge add soc-assistant auth.log firewall.log.1 events.jsonl
 uv run tunehive knowledge index maint-assistant          # embeds every passage (CPU)
 uv run tunehive knowledge search maint-assistant "How often is the oil filter changed?"
 uv run tunehive knowledge list maint-assistant
@@ -170,13 +203,15 @@ uv run tunehive knowledge list maint-assistant
 
 Documents are read locally (PDF page by page, Word with its tables, text files in UTF-8 or the Turkish Windows encoding) and kept as copies in the assistant's `knowledge/` folder. They are split into passages of about 900 characters along paragraph boundaries; every passage remembers its document and page, and carries its document's heading (the first lines of its first page), which is embedded with it: a passage deep in a report rarely says which report it is. The index uses the same small multilingual model as `semantic` checks, pinned, on the CPU, with exact cosine search, enough for thousands of pages. Scanned PDF pages (no text layer) are read with OCR on this computer: pages are rendered with PDFium and read by [Tesseract](https://github.com/tesseract-ocr/tesseract) in Turkish and English. Only pages without text are read this way, each keeps its page number, and the knowledge manifest records which pages were OCR'd and by which Tesseract version. Tunehive never downloads Tesseract: install it yourself (Windows: the UB Mannheim installer with Turkish ticked; Linux: `tesseract-ocr` and `tesseract-ocr-tur`). It is found on `PATH`, in its usual Windows folder, or through `TUNEHIVE_TESSERACT`; `TUNEHIVE_OCR_LANGUAGES` changes the languages (default `tur+eng`).
 
+**Logs.** `.log`, `.out`, `.err`, `.jsonl` and `.ndjson` files, and rotated logs such as `app.log.1` or `app.log.2026-12-05`, are read as logs: in UTF-8, the Turkish Windows encoding or UTF-16 (what Windows PowerShell writes), with terminal colour codes, NUL bytes and other control characters removed, and every line kept where it was. A log is split into passages of whole lines (about 900 characters and at most 40 lines, with a little overlap); a quiet period of more than 10 minutes between two time-stamped lines (ISO 8601, `05.12.2026 14:03:22`, syslog and web server time stamps) starts a new passage, so one passage doesn't join two unrelated incidents. Each passage cites its line range ("auth.log, lines 120-180") in the prompt, in Studio's search results and in Chat. Logs larger than 20 MB are refused with a message: add the part that matters, since indexing tens of thousands of passages takes hours on a CPU. `.txt` files stay text documents. Logs added before this (as text) are split as logs at the next indexing; knowledge without logs keeps its knowledge version.
+
 **Answering with the documents.** Once an assistant's documents are indexed, everything uses them the same way:
 
 - *Passages per question:* up to 8, within 5,000 characters, best first, each labelled with its document, page and heading; a passage that repeats one already chosen (the same report saved as DOCX and PDF) is skipped. These settings are stored with the index, so a version keeps answering the way it was evaluated; indexes built before keep 4 passages within 3,500 characters.
 - *Evaluation:* every eval question without its own `input` gets the best passages as context, for the base model, the run and the previous version alike, so the report measures the assistant as it will answer. If the documents changed since indexing, evaluation stops and asks you to index again; the report records the knowledge version.
 - *Versions:* creating a version copies the index into the version (write-once), so a version keeps answering with the documents it was evaluated with. If the documents changed after the evaluation, the version is refused until the run is evaluated again.
 - *"I don't know":* if even the best passage is far from the question (match score below 0.23, measured on Turkish questions: every question the documents answered scored at least 0.24, 11 of 14 unrelated ones scored lower), the assistant answers that it couldn't find it in the documents instead of letting the model guess, in evaluation and serving alike. Studio writes that answer in its UI language; the CLI takes `--not-found-answer` and `--min-score`. Both travel with the index into every version.
-- *Serving and Chat:* the version's package carries its index; the serving process finds the passages for each question, puts them where the training format puts context, and returns them as sources (`tunehive.sources` in the API: number, document, page, score). Chat shows them under the answer.
+- *Serving and Chat:* the version's package carries its index; the serving process finds the passages for each question, puts them where the training format puts context, and returns them as sources (`tunehive.sources` in the API: number, document, page, score, and `lines` for a log). Chat shows them under the answer.
 
 Like a dataset version, a **knowledge version** is derived from the documents' hashes, the passage settings and the embedding model: the same documents always give the same knowledge version. The `knowledge.indexed` event carries counts and that ID only, never document names or text.
 
@@ -195,6 +230,33 @@ It runs in its own process like training (progress, Ctrl+C keeps what was writte
 In Studio, the **Questions** tab (Prepare, next to Documents) does the same with a progress bar, then lists the pairs with their source and status. Select pairs to approve or reject them, or rewrite one ("Save and approve" keeps what the model wrote and who changed it); the checks' rejects are hidden unless asked for, and can still be approved. **Use approved pairs** writes the approved training pairs as an instruction dataset and the approved evaluation pairs as an eval set into the project's `data/` folder, and picks them for the next run and evaluation. An eval answer with numbers is checked by its numbers (a regex that accepts a decimal comma or point); other answers by ROUGE-L.
 
 On the 31 lab reports, Qwen2.5-1.5B wrote 45 pairs from 26 passages; the checks kept 20 (20 too vague, 4 about sources, 1 not in the passage). Most of the 20 ask about the reports' content (laws, error sources, measured values), a few are trivial ("How many mL at step 8?"), which is what the review is for. A larger model on a team server will need less of it.
+
+### Task templates
+
+A task template is a ready starting point for a common kind of assistant, chosen when the assistant is created:
+
+| Template | ID | Answers | Base models | Preset | Eval checks for generated questions |
+|---|---|---|---|---|---|
+| General Q&A over documents | `general-qa` | Tunehive's defaults: only from the passages, names them, says when they don't cover it | 0.5B–8B | Balanced | numbers by regex, else ROUGE-L |
+| Maintenance manual assistant | `maintenance-manual` | short, numbered steps, values and part numbers copied exactly, safety warnings repeated | 1.5B–8B | Balanced | numbers by regex, else ROUGE-L |
+| Security operations (SOC) assistant | `soc-assistant` | short, follows the runbook's order, never invents indicators, commands or hosts, names severity and escalation | 3B–14B | Best quality | numbers by regex, else meaning (`semantic`) |
+| Course assistant | `course-assistant` | plain language for students, names the lecture or page | 0.5B–4B | Balanced | numbers by regex, else meaning (`semantic`) |
+
+```bash
+uv run tunehive assistant templates                                  # what each one sets
+uv run tunehive assistant create "Pump manual" --template maintenance-manual
+```
+
+In Studio, **New assistant** has a template list (General Q&A is preselected; "No template" starts empty). The overview then shows the template's guide and example questions, and the training setup starts with its preset and says which model sizes it suggests.
+
+What a template changes, and where it is recorded:
+
+- *Answers from the documents:* the template's answer style becomes the instruction in front of the passages, and its not-found answer ("The manuals don't cover this. Ask the maintenance supervisor before going ahead.") replaces Tunehive's. Both are stored with the search index when the documents are indexed, so every version made from it keeps its own copy and answers the way it was evaluated, even after the template changes. They apply to answers with documents; a fine-tuned version without documents answers as it was trained.
+- *Questions from the documents:* the template's focus ("Prefer questions a technician asks on the job: procedures, intervals, torque values ...") is added to the question-writing prompt, which otherwise stays the same (`qa-v2`). The generation record stores the prompt ID, the focus and the template.
+- *Eval sets from approved questions:* the template picks the check types (`regex` or `rouge_l` for answers with numbers, `rouge_l` or `semantic` for others).
+- *Training:* only advice. The preset and model sizes are a starting point; the run records the settings it really used.
+
+`assistant.json` records the template as an ID and a version (`{"template_id": "maintenance-manual", "version": 1}`), and so does every version record. Templates are JSON files in `src/tunehive/core/templates/builtin/`, one per template version (`<id>-v<version>.json`): a change is a new file with the next version number, and old versions stay, so an assistant keeps the template it was made with. Assistants made without a template, or before templates existed, work as before, and their files don't change. Texts people read (title, summary, guide, examples, the not-found answer) are English and translated in Studio (`--sync-core` lists them for the translation tool); texts the model reads (answer rules, question focus) stay in English like Tunehive's other prompts. Like before, Studio writes the not-found answer in its UI language and the CLI in English (or `--not-found-answer`).
 
 ### Training on a team server
 
@@ -334,7 +396,7 @@ Local event log (SQLite) ── HubClient (httpx2) ──▶ Hub (FastAPI + SQLi
 - Failure events carry a message key, not raw error text, because tracebacks can contain paths.
 - Models are loaded only from `safetensors`. Pickle-based weights are refused, because they can run code.
 - Versions are written once (exclusive create, read-only files) and pin the adapter by SHA-256. Export refuses an adapter that changed afterwards.
-- The Hub receives events only, so metadata only. It stores tokens as SHA-256 hashes, never logs them, and Studio keeps its token in your user folder (`~/.tunehive/hub.json`), never in a project. Every request is validated against the same allow-listed schemas; errors are message keys that never echo the request; request bodies are capped at 2 MB; there are no interactive API docs to expose.
+- The Hub receives events only, so metadata only. It stores tokens as SHA-256 hashes, never logs them, and Studio keeps its token in your user folder (`~/.tunehive/hub.json`), never in a project. Every request is validated against the same allow-listed schemas; errors are message keys that never echo the request; request bodies are capped at 2 MB (uploads at 4 GiB and the user's storage quota); event posting, uploads, jobs and answers are rate-limited per user; clients verify the Hub's HTTPS certificate, optionally against your own CA; there are no interactive API docs to expose.
 - Remote training sends the dataset file to the team's own Hub and server, only when someone chooses a server, never elsewhere. Jobs carry settings and a content hash, never paths; a model must come from Hugging Face or the server's own models folder. Worker tokens are separate from user tokens (`thub_w_`), a worker can only report events of the run it was given, and those events are stored with the submitting user as actor. Uploads are capped (4 GiB), streamed and hash-checked; results are unpacked with an allow-list (the adapter folder, the run record, the log; no absolute paths, `..` or links).
 - Training over SSH sends the dataset only to the server you choose, over your own SSH connection. `ssh` runs with `BatchMode=yes`, so it never prompts for a password or accepts an unknown host key. Host names are allow-listed (an alias or `user@host`, never anything that looks like an option) and passed after `--`; every argument sent to the server is shell-quoted. The server picks every path itself from the run ID (allow-listed characters); the client never sends a path. Datasets are capped at 4 GiB and hash-checked, results are hash-checked and unpacked with the same allow-list as Hub results.
 - Tunehive Chat loads only the Hub's own files under a strict Content-Security-Policy (no inline scripts, no other origins, no framing); answers are shown as text, never as HTML. The token stays in the browser tab's session storage. The serving process listens on 127.0.0.1 with a per-start secret.

@@ -274,3 +274,14 @@ def describe_event(event: Event, names: Mapping[str, str]) -> str:
             return translate("StudioText", "Went offline")
         case _:
             return event.type
+
+
+def template_text(value: str) -> str:
+    """A task template's text (title, guide, ...) in the UI language. The texts are
+    listed for the translation tool in ``template_texts.py``."""
+    return translate("TaskTemplate", value)
+
+
+def params_b(value: float) -> str:
+    """A model size in billions of parameters: '1.5B'."""
+    return translate("StudioText", "%1B").replace("%1", number(value, 1 if value % 1 else 0))

@@ -1,11 +1,16 @@
-"""Reading documents as text, page by page: PDF, Word, and plain text files.
+"""Reading documents as text, page by page: PDF, Word, plain text files and logs.
 
 Everything is read locally. PDF pages that have no text but do have something drawn on
 them (scanned pages) are read with OCR (:mod:`tunehive.core.knowledge.ocr`); each keeps
 its page number, and the document records which pages were read that way.
+
+Logs (``.log``, ``.out``, ``.jsonl``, a rotated ``app.log.1`` ...) are one page whose
+lines stay where they were in the file, without colour codes, so a passage can cite
+its line range.
 """
 
 import hashlib
+import re
 import unicodedata
 from pathlib import Path
 from typing import Literal
@@ -15,11 +20,22 @@ from pydantic import BaseModel, ConfigDict
 from tunehive.core.errors import TunehiveError
 from tunehive.core.knowledge.ocr import OcrEngine, Progress
 
-DocumentKind = Literal["pdf", "docx", "text"]
-TEXT_SUFFIXES = frozenset({".txt", ".md", ".log", ".csv", ".json", ".yaml", ".yml", ".xml", ".ini"})
+DocumentKind = Literal["pdf", "docx", "text", "log"]
+TEXT_SUFFIXES = frozenset({".txt", ".md", ".csv", ".json", ".yaml", ".yml", ".xml", ".ini"})
+LOG_SUFFIXES = frozenset({".log", ".out", ".err", ".jsonl", ".ndjson"})
 SUFFIXES: dict[str, DocumentKind] = {".pdf": "pdf", ".docx": "docx"}
 SUFFIXES.update(dict.fromkeys(TEXT_SUFFIXES, "text"))
+SUFFIXES.update(dict.fromkeys(LOG_SUFFIXES, "log"))
+FILE_PATTERNS = (*(f"*{suffix}" for suffix in sorted(SUFFIXES)), "*.log.*")
+"""For file dialogs: every suffix, and rotated logs (``app.log.1``)."""
 MAX_DOCUMENT_BYTES = 200 * 1024 * 1024
+MAX_LOG_BYTES = 20 * 1024 * 1024
+"""A larger log makes tens of thousands of passages: indexing it takes hours on a CPU,
+and most of it is noise for any one question. Adding the part that matters works better."""
+
+ANSI_ESCAPE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)?")
+"""Terminal colour and cursor codes (CSI) and window titles (OSC). The character classes
+don't overlap, so matching never backtracks."""
 
 
 class Page(BaseModel):
@@ -76,20 +92,24 @@ def read_document(path: Path, ocr: OcrMode = "auto", progress: Progress | None =
 
     ``progress(done, total)`` follows the scanned pages being read with OCR.
     """
-    kind = SUFFIXES.get(path.suffix.lower())
+    kind = document_kind(path.name)
     if kind is None:
         raise TunehiveError("knowledge.unsupported_format", suffix=path.suffix or path.name)
     if not path.is_file():
         raise TunehiveError("knowledge.file_not_found", name=path.name)
-    if path.stat().st_size > MAX_DOCUMENT_BYTES:
+    size = path.stat().st_size
+    if size > MAX_DOCUMENT_BYTES:
         raise TunehiveError("knowledge.too_large", name=path.name)
+    if kind == "log" and size > MAX_LOG_BYTES:
+        raise TunehiveError("knowledge.log_too_large", name=path.name, limit=MAX_LOG_BYTES >> 20)
     if kind == "pdf":
         pages = _read_pdf(path)
     elif kind == "docx":
         pages = [Page(number=1, text=_read_docx(path))]
     else:
-        pages = [Page(number=1, text=_read_text(path))]
-    pages = [Page(number=p.number, text=clean_text(p.text)) for p in pages]
+        pages = [Page(number=1, text=_read_text(path, utf16=kind == "log"))]
+    clean = clean_log if kind == "log" else clean_text
+    pages = [Page(number=p.number, text=clean(p.text)) for p in pages]
     record = None
     if kind == "pdf" and ocr != "off":
         pages, record = _read_scanned_pages(path, pages, ocr, progress)
@@ -97,6 +117,31 @@ def read_document(path: Path, ocr: OcrMode = "auto", progress: Progress | None =
         key = "knowledge.no_text_pdf" if kind == "pdf" else "knowledge.empty"
         raise TunehiveError(key, name=path.name)
     return Document(name=path.name, sha256=file_sha256(path), kind=kind, pages=pages, ocr=record)
+
+
+def document_kind(name: str) -> DocumentKind | None:
+    """What a file is read as, by its name; ``None`` if it can't be added."""
+    suffixes = [suffix.lower() for suffix in Path(name).suffixes]
+    if not suffixes:
+        return None
+    kind = SUFFIXES.get(suffixes[-1])
+    if kind is None and len(suffixes) > 1 and _is_rotation(suffixes[-1]):
+        kind = "log" if suffixes[-2] in LOG_SUFFIXES else None
+    return kind
+
+
+def document_suffix(name: str) -> str:
+    """The suffix a copy of the file keeps: a rotated ``app.log.3`` is kept as ``.log``."""
+    suffix = Path(name).suffix.lower()
+    if suffix not in SUFFIXES and document_kind(name) == "log":
+        return Path(Path(name).stem).suffix.lower()
+    return suffix
+
+
+def _is_rotation(suffix: str) -> bool:
+    """``.1``, ``.12`` or a date like ``.2026-12-05``: the end of a rotated log's name."""
+    rest = suffix[1:]
+    return any(c.isdigit() for c in rest) and all(c.isdigit() or c in "-_" for c in rest)
 
 
 def _read_scanned_pages(
@@ -145,6 +190,24 @@ def clean_text(text: str) -> str:
     return "\n".join(cleaned).strip()
 
 
+def clean_log(text: str) -> str:
+    """A log's lines, one for one: line *n* of the result is line *n* of the file.
+
+    Colour codes, NUL bytes and other control characters go; blank lines stay (so line
+    numbers don't move), except at the end.
+    """
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    lines = [_clean_log_line(line) for line in text.split("\n")]
+    while lines and not lines[-1]:
+        lines.pop()
+    return "\n".join(lines)
+
+
+def _clean_log_line(line: str) -> str:
+    line = unicodedata.normalize("NFC", ANSI_ESCAPE.sub("", line))
+    return "".join(ch for ch in line if ch == "\t" or unicodedata.category(ch)[0] != "C").rstrip()
+
+
 def _read_pdf(path: Path) -> list[Page]:
     from pypdf import PdfReader
     from pypdf.errors import PdfReadError
@@ -178,8 +241,15 @@ def _read_docx(path: Path) -> str:
     return "\n\n".join(part for part in parts if part.strip())
 
 
-def _read_text(path: Path) -> str:
+def _read_text(path: Path, *, utf16: bool = False) -> str:
+    """UTF-8, else Turkish Windows (cp1254); with ``utf16``, also UTF-16 with a byte
+    order mark, which Windows PowerShell writes when output is redirected to a file."""
     data = path.read_bytes()
+    if utf16 and data[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        try:
+            return data.decode("utf-16")
+        except UnicodeDecodeError as exc:
+            raise TunehiveError("knowledge.unreadable", name=path.name) from exc
     for encoding in ("utf-8-sig", "cp1254", "latin-1"):
         try:
             return data.decode(encoding)

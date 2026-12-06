@@ -94,6 +94,19 @@ MESSAGES: Mapping[str, str] = {
     "hub.unexpected_response": "The team server sent an unexpected response.",
     "hub.not_configured": "No team server is set up. Connect to one first.",
     "hub.conflict": "The team server can't do that in the job's current state.",
+    "hub.rate_limited": (
+        "The team server is getting too many requests from you. Try again in a moment."
+    ),
+    "hub.quota_exceeded": (
+        "Your storage space on the team server is full. Ask your Hub admin for more space."
+    ),
+    "hub.certificate_invalid": (
+        "The team server's certificate could not be verified, so nothing was sent. Check "
+        "the address, or ask your Hub admin for the server's CA certificate."
+    ),
+    "hub.ca_bundle_invalid": (
+        "The CA certificate file can't be used. Choose the PEM file your Hub admin gave you."
+    ),
     "job.worker_lost": "The training server stopped responding, so the run was stopped.",
     "job.local_model": (
         "Training on a server needs a model from Hugging Face; the server can't see "
@@ -218,11 +231,15 @@ MESSAGES: Mapping[str, str] = {
     ),
     "serving.no_stream": "Streamed answers are not supported yet.",
     "knowledge.unsupported_format": (
-        "Files ending in '{suffix}' can't be added. Use PDF, Word (.docx) or a text file "
-        "(.txt, .md, .log)."
+        "Files ending in '{suffix}' can't be added. Use PDF, Word (.docx), a text file "
+        "(.txt, .md) or a log (.log, .out, .jsonl)."
     ),
     "knowledge.file_not_found": "The document '{name}' could not be found.",
     "knowledge.too_large": "The document '{name}' is larger than 200 MB.",
+    "knowledge.log_too_large": (
+        "The log '{name}' is larger than {limit} MB. Add the part you need (for example "
+        "one day), or split it into smaller files."
+    ),
     "knowledge.unreadable": "The document '{name}' could not be read.",
     "knowledge.encrypted_pdf": "The PDF '{name}' is password-protected. Remove the password first.",
     "knowledge.no_text_pdf": (
@@ -269,6 +286,11 @@ MESSAGES: Mapping[str, str] = {
     "questions.not_found": "There are no generated questions '{generation_id}' for this assistant.",
     "questions.empty_pair": "Write both a question and an answer.",
     "questions.none_approved": "Approve some questions first: only approved ones are saved.",
+    "template.unknown": "There is no task template '{template_id}'.",
+    "template.not_found": (
+        "This assistant uses version {version} of the task template '{template_id}', which "
+        "this Tunehive doesn't have. Update Tunehive."
+    ),
     "editor.same_file": (
         "Save the fixed dataset as a new file; the original stays unchanged so earlier "
         "runs can still be traced to it."
@@ -369,6 +391,88 @@ MESSAGES: Mapping[str, str] = {
     "advice.small_eval_set": (
         "With {count} questions, each one is worth {points}% of the pass rate, so small "
         "differences between runs may be chance. 50 or more questions compare more reliably."
+    ),
+    # Advice on documents only vs fine-tuning (core/advice/approach.py)
+    "approach.nothing_yet": "The assistant has no documents and no training data yet.",
+    "approach.has_documents": (
+        "The assistant has {documents} documents ({pages} pages, {passages} passages) it "
+        "can answer from without any training."
+    ),
+    "approach.documents_helped": (
+        "With the documents, the base model answered {improved} questions better and "
+        "{regressed} worse than without them."
+    ),
+    "approach.documents_did_not_help": (
+        "The documents did not make the base model's answers better: {improved} questions "
+        "improved and {regressed} got worse."
+    ),
+    "approach.documents_eval_outdated": (
+        "The documents changed after the documents-only evaluation, so its results may no "
+        "longer hold."
+    ),
+    "approach.goal_facts": (
+        "The answers need exact facts from the documents. Answering from the documents "
+        "keeps them exact and up to date without training."
+    ),
+    "approach.goal_style": (
+        "The answers need a style, format or behavior. Fine-tuning teaches that; documents "
+        "alone don't."
+    ),
+    "approach.format_checks": (
+        "{share}% of the test questions check a format (JSON or a pattern), which "
+        "fine-tuning teaches better than documents."
+    ),
+    "approach.has_training_data": "There are {rows} training examples, enough to fine-tune.",
+    "approach.small_training_data": (
+        "There are only {rows} training examples; fine-tuning needs at least {minimum}."
+    ),
+    "approach.training_helped": (
+        "Fine-tuning helped: the newest evaluated run answered {improved} questions better "
+        "and {regressed} worse."
+    ),
+    "approach.training_did_not_help": (
+        "Fine-tuning has not helped yet: the newest evaluated run answered {improved} "
+        "questions better and {regressed} worse."
+    ),
+    "approach.pass_rates": (
+        "Pass rate with the documents only: {documents}%. Pass rate of the newest "
+        "fine-tuned run: {trained}%."
+    ),
+    "approach.start_with_documents": (
+        "Answering from documents needs no training, so try it first. Fine-tune later if "
+        "the evaluation shows gaps in style or format."
+    ),
+    "approach.approved_questions": (
+        "{train} approved question pairs can be used for training and {eval} for testing."
+    ),
+    "approach.pending_questions": "{count} generated question pairs are waiting for review.",
+    "approach.next.add_documents": "Add the documents the assistant should answer from.",
+    "approach.next.add_data": "Add a dataset with examples of the answers you want.",
+    "approach.next.build_index": "Build the search index of the documents.",
+    "approach.next.check_documents": (
+        "Check the documents: they may not hold the answers to the test questions."
+    ),
+    "approach.next.review_questions": (
+        "Review the generated question pairs and approve the good ones."
+    ),
+    "approach.next.training_pairs": (
+        "Write question pairs from the documents and approve them, or add a dataset."
+    ),
+    "approach.next.evaluate_documents": (
+        "Evaluate the base model with the documents to see how well it answers."
+    ),
+    "approach.next.create_documents_version": (
+        "Turn the documents-only evaluation into a version."
+    ),
+    "approach.next.publish": "Submit the newest version for publishing.",
+    "approach.next.choose_dataset": (
+        "Choose a dataset for training: your own file or the approved question pairs."
+    ),
+    "approach.next.train": "Pick a base model and start a training run.",
+    "approach.next.evaluate_run": "Evaluate the newest finished run to see if fine-tuning helps.",
+    "approach.next.create_version": "Turn the evaluated run into a version.",
+    "approach.next.improve_data": (
+        "Improve the training data: more or better examples of the answers you want."
     ),
 }
 

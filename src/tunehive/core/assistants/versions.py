@@ -51,6 +51,7 @@ from tunehive.core.knowledge.base import (
 )
 from tunehive.core.knowledge.retrieval import Retriever
 from tunehive.core.models.sources import ModelRef, ResolvedModel, resolve_model
+from tunehive.core.templates import TemplateRef
 from tunehive.core.training.record import (
     BaseModelRecord,
     DatasetRecord,
@@ -114,6 +115,10 @@ class VersionRecord(BaseModel):
     library_versions: dict[str, str] = Field(default_factory=dict)
     """For documents-only versions: torch, transformers... as evaluated (a run records
     its own)."""
+    template: TemplateRef | None = None
+    """The assistant's task template. What it changes in answers (the instruction in
+    front of the passages, the not-found answer) is stored in the version's own copy
+    of the index, so the version answers the same way after the template changes."""
 
     @model_validator(mode="after")
     def _check_kind(self) -> Self:
@@ -298,7 +303,7 @@ def create_version(
     project: Project, assistant_id: str, run_id: str, *, actor: str, sink: EventSink
 ) -> VersionRecord:
     """Make a ``trained`` version from a finished, evaluated run."""
-    project.get_assistant(assistant_id)
+    assistant = project.get_assistant(assistant_id)
     run_dir = project.runs_dir(assistant_id) / run_id
     record = read_run_record(run_dir)
     if record.status != "finished":
@@ -340,6 +345,7 @@ def create_version(
         eval_report_sha256=hashlib.sha256(report_bytes).hexdigest(),
         eval_summary=report.summary,
         knowledge=knowledge,
+        template=assistant.template,
     )
     _write_version(project, version, report_bytes, index_dir)
     sink(
@@ -367,7 +373,7 @@ def create_documents_version(
     The documents must still be the ones evaluated; the version keeps its own copy of
     their index, the base model's id, revision and license, and the eval report.
     """
-    project.get_assistant(assistant_id)
+    assistant = project.get_assistant(assistant_id)
     folder = documents_eval_dir(project, assistant_id)
     report = read_report(folder)
     if report is None or report.base_model is None or report.knowledge_version_id is None:
@@ -405,6 +411,7 @@ def create_documents_version(
         eval_summary=report.summary,
         knowledge=knowledge,
         library_versions=library_versions(),
+        template=assistant.template,
     )
     _write_version(project, version, report_bytes, index_dir)
     sink(
@@ -453,7 +460,10 @@ def _write_version(
         for name in (INDEX_FILE, CHUNKS_FILE, VECTORS_FILE):
             _write_once(folder / KNOWLEDGE_COPY / name, (index_dir / name).read_bytes())
     _write_once(folder / REPORT_COPY, report_bytes)
-    _write_once(folder / VERSION_FILE, (version.model_dump_json(indent=2) + "\n").encode("utf-8"))
+    # Without a template the file stays as before templates existed.
+    skip = {"template"} if version.template is None else None
+    text = version.model_dump_json(indent=2, exclude=skip) + "\n"
+    _write_once(folder / VERSION_FILE, text.encode("utf-8"))
 
 
 def _write_once(path: Path, data: bytes) -> None:

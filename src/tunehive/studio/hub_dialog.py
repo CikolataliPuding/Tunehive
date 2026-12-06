@@ -1,10 +1,27 @@
-"""Connecting Studio to a team server (Hub): its address and the user's token."""
+"""Connecting Studio to a team server (Hub): its address and the user's token, and for
+an ``https://`` Hub with the organization's own certificates, its CA certificate."""
+
+from pathlib import Path
 
 from pydantic import ValidationError
-from PySide6.QtWidgets import QDialog, QHBoxLayout, QLineEdit, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (
+    QDialog,
+    QFileDialog,
+    QHBoxLayout,
+    QLineEdit,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
 
 from tunehive.core.sync.client import HubClient
-from tunehive.core.sync.connection import HubConnection, forget_connection, save_connection
+from tunehive.core.sync.connection import (
+    HubConnection,
+    ca_context,
+    forget_connection,
+    install_ca_bundle,
+    save_connection,
+)
 from tunehive.protocol.hub_api import Me
 from tunehive.studio import text
 from tunehive.studio.tasks import run_in_background
@@ -51,6 +68,16 @@ class HubDialog(QDialog):
             else self.tr("From your Hub admin")
         )
         layout.addWidget(self.token)
+        layout.addWidget(label(self.tr("CA certificate (optional)"), "CardLabel"))
+        ca_row = QHBoxLayout()
+        self.ca_bundle = QLineEdit((current.ca_bundle or "") if current else "")
+        self.ca_bundle.setPlaceholderText(
+            self.tr("Only if your Hub admin gave you one (a .pem file)")
+        )
+        choose_ca = QPushButton(self.tr("Choose…"))
+        ca_row.addWidget(self.ca_bundle, 1)
+        ca_row.addWidget(choose_ca)
+        layout.addLayout(ca_row)
         self.status = label("", "Secondary", word_wrap=True)
         self.status.hide()
         layout.addWidget(self.status)
@@ -69,14 +96,24 @@ class HubDialog(QDialog):
         buttons.addWidget(self.connect_button)
         layout.addLayout(buttons)
 
+        choose_ca.clicked.connect(self._choose_ca)
         cancel.clicked.connect(self.reject)
         self.connect_button.clicked.connect(self.try_connect)
         self.disconnect_button.clicked.connect(self._disconnect)
 
+    def _choose_ca(self) -> None:
+        path, _filter = QFileDialog.getOpenFileName(
+            self, self.tr("CA certificate"), "", self.tr("Certificates (*.pem *.crt *.cer)")
+        )
+        if path:
+            self.ca_bundle.setText(path)
+
     def try_connect(self) -> None:
         token = self.token.text().strip() or (self.connection.token if self.connection else "")
+        ca_text = self.ca_bundle.text().strip()
+        ca = str(Path(ca_text).resolve()) if ca_text else None
         try:
-            candidate = HubConnection(url=self.url.text(), token=token)
+            candidate = HubConnection(url=self.url.text(), token=token, ca_bundle=ca)
         except ValidationError:
             self._show(
                 self.tr("Enter an address starting with http:// or https://, and a token."),
@@ -86,11 +123,18 @@ class HubDialog(QDialog):
         self._show(self.tr("Checking…"), error=False)
         self.connect_button.setEnabled(False)
 
-        def check() -> Me:
+        def check() -> tuple[HubConnection, Me]:
+            if candidate.ca_bundle is not None:
+                ca_context(Path(candidate.ca_bundle))  # a plain message if it can't be used
             with HubClient(candidate) as client:
-                return client.me()
+                me = client.me()
+            if candidate.ca_bundle is None:
+                return candidate, me
+            # Kept next to the token, never in a project: copy it into the Tunehive home.
+            installed = install_ca_bundle(Path(candidate.ca_bundle))
+            return candidate.model_copy(update={"ca_bundle": str(installed)}), me
 
-        run_in_background(check, lambda me: self._connected(candidate, me), self._failed)
+        run_in_background(check, lambda result: self._connected(*result), self._failed)
 
     def _connected(self, candidate: HubConnection, me: Me) -> None:
         save_connection(candidate)

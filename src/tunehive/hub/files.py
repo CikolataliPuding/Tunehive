@@ -82,8 +82,18 @@ class FileStore:
         os.close(handle)
         return Path(name)
 
-    async def receive(self, chunks: AsyncIterator[bytes], target: Path, sha256: str) -> int:
-        """Stream an upload into ``target`` if its hash is ``sha256``; returns its size."""
+    async def receive(
+        self,
+        chunks: AsyncIterator[bytes],
+        target: Path,
+        sha256: str,
+        max_bytes: int | None = None,
+    ) -> int:
+        """Stream an upload into ``target`` if its hash is ``sha256``; returns its size.
+
+        ``max_bytes`` lowers the store's limit for this upload (the uploader's quota).
+        """
+        limit = self.max_bytes if max_bytes is None else min(max_bytes, self.max_bytes)
         digest = hashlib.sha256()
         size = 0
         handle, temporary = tempfile.mkstemp(dir=self.root / "incoming")
@@ -93,7 +103,7 @@ class FileStore:
             async with await anyio.open_file(temporary, "wb") as out:
                 async for chunk in chunks:
                     size += len(chunk)
-                    if size > self.max_bytes:
+                    if size > limit:
                         raise UploadTooLargeError
                     digest.update(chunk)
                     await out.write(chunk)
