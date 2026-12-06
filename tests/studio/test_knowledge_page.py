@@ -96,6 +96,34 @@ def test_documents_from_adding_to_searching(
     assert not page.empty.isHidden()
 
 
+def test_logs_show_as_logs_and_their_passages_cite_lines(
+    qtbot: QtBot, window: MainWindow, tmp_path: Path
+) -> None:
+    page = window.knowledge_page
+    window.show_step("knowledge")
+    log = tmp_path / "auth.log.1"
+    log.write_bytes(
+        b"2026-12-05T09:00:01Z INFO sshd: session opened for user deploy\r\n"
+        b"2026-12-05T09:01:12Z \x1b[31mWARN\x1b[0m sshd: Failed password for root\r\n"
+    )
+    page.add_requested.emit([log])
+    qtbot.waitUntil(lambda: len(page.snapshot.documents) == 1, timeout=10_000)
+    kind = page.table.item(0, 1)
+    assert kind is not None
+    assert kind.text() == "Log"
+
+    page.index.click()
+    qtbot.waitUntil(lambda: page.snapshot.state == "current", timeout=30_000)
+    page.query.setText("failed password for root")
+    page.search.click()
+    qtbot.waitUntil(lambda: not page.results.isHidden(), timeout=10_000)
+    where, passage = page.results.item(0, 2), page.results.item(0, 4)
+    assert where is not None
+    assert passage is not None
+    assert where.text() == "lines 1-2"
+    assert "Failed password" in passage.text()
+
+
 def _drawn_pdf(pages: int) -> bytes:
     """A PDF whose pages have a drawing but no text, like scanned pages."""
     objects = [b"<< /Type /Catalog /Pages 2 0 R >>", b""]

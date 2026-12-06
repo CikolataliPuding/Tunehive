@@ -68,6 +68,8 @@ class AnswerSource(_Strict):
     document: Annotated[str, Field(max_length=300)]
     page: int
     score: float
+    lines: tuple[int, int] | None = None
+    """For logs: the passage's first and last line in the file (then ``page`` is 1)."""
 
 
 class TunehiveInfo(_Strict):

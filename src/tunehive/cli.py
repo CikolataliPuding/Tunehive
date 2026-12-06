@@ -5,7 +5,7 @@
     tunehive assistant list                    list assistants
     tunehive dataset preview FILE              check a JSONL, CSV or Parquet dataset
     tunehive dataset fetch ORG/NAME [--split S] download a Hugging Face dataset into data/
-    tunehive knowledge add ASSISTANT FILE...   add PDF, Word or text documents
+    tunehive knowledge add ASSISTANT FILE...   add PDF, Word or text documents, or logs
     tunehive knowledge list|index ASSISTANT    the documents; build the search index
     tunehive knowledge search ASSISTANT TEXT   find the passages that answer a question
     tunehive knowledge remove ASSISTANT DOC
@@ -160,7 +160,7 @@ def _parser() -> argparse.ArgumentParser:
 
     knowledge = commands.add_parser("knowledge", help="an assistant's documents (RAG)")
     knowledge_commands = knowledge.add_subparsers(dest="knowledge_command", required=True)
-    kadd = knowledge_commands.add_parser("add", help="add documents")
+    kadd = knowledge_commands.add_parser("add", help="add documents or logs")
     kadd.set_defaults(handler=_knowledge_add)
     kadd.add_argument("assistant_id")
     kadd.add_argument("files", type=Path, nargs="+")
@@ -676,7 +676,8 @@ def _knowledge_search(args: argparse.Namespace) -> int:
         chunk = hit.chunk
         snippet = " ".join(chunk.text.split())
         snippet = snippet if len(snippet) <= 240 else snippet[:237] + "..."
-        print(f"{rank}. {chunk.document_name}, page {chunk.page}  (score {hit.score:.3f})")
+        where = chunk.location if chunk.lines else f"page {chunk.page}"
+        print(f"{rank}. {chunk.document_name}, {where}  (score {hit.score:.3f})")
         print(f"   {snippet}")
     return 0
 

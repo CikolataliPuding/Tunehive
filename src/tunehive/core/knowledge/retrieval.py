@@ -37,6 +37,8 @@ class Source(BaseModel):
     document: str
     page: int
     score: float
+    lines: tuple[int, int] | None = None
+    """For logs: the first and last line of the passage in the file."""
 
 
 class Retriever:
@@ -112,7 +114,8 @@ class Retriever:
 
 
 def context_text(hits: Sequence[Hit]) -> str:
-    """Numbered passages with their document and page, after the instruction, best first.
+    """Numbered passages with their document and page (or a log's lines), after the
+    instruction, best first.
 
     Listing the best passage last (closest to the question) was tried and measured: on
     16 Turkish questions a fine-tuned 0.5B model passed 23% of checks instead of 46%.
@@ -123,7 +126,8 @@ def context_text(hits: Sequence[Hit]) -> str:
         # The heading tells the model which report a passage is from, so it doesn't mix
         # up passages of similar documents.
         heading = f" {chunk.heading}" if chunk.heading else ""
-        blocks.append(f"[{number}] ({chunk.document_name}, p. {chunk.page}){heading}\n{chunk.text}")
+        where = f"{chunk.document_name}, {chunk.location}"
+        blocks.append(f"[{number}] ({where}){heading}\n{chunk.text}")
     return "\n\n".join(blocks)
 
 
@@ -140,6 +144,7 @@ def sources(hits: Sequence[Hit]) -> list[Source]:
             document=hit.chunk.document_name,
             page=hit.chunk.page,
             score=round(hit.score, 4),
+            lines=hit.chunk.lines,
         )
         for number, hit in enumerate(hits, start=1)
     ]

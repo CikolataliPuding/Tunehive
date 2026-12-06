@@ -280,10 +280,14 @@ CORE_MESSAGES = (
     QT_TRANSLATE_NOOP("StudioText", "Streamed answers are not supported yet."),
     QT_TRANSLATE_NOOP(
         "StudioText",
-        "Files ending in '{suffix}' can't be added. Use PDF, Word (.docx) or a text file (.txt, .md, .log).",
+        "Files ending in '{suffix}' can't be added. Use PDF, Word (.docx), a text file (.txt, .md) or a log (.log, .out, .jsonl).",
     ),
     QT_TRANSLATE_NOOP("StudioText", "The document '{name}' could not be found."),
     QT_TRANSLATE_NOOP("StudioText", "The document '{name}' is larger than 200 MB."),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "The log '{name}' is larger than {limit} MB. Add the part you need (for example one day), or split it into smaller files.",
+    ),
     QT_TRANSLATE_NOOP("StudioText", "The document '{name}' could not be read."),
     QT_TRANSLATE_NOOP(
         "StudioText", "The PDF '{name}' is password-protected. Remove the password first."

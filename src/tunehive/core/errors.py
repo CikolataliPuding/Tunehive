@@ -231,11 +231,15 @@ MESSAGES: Mapping[str, str] = {
     ),
     "serving.no_stream": "Streamed answers are not supported yet.",
     "knowledge.unsupported_format": (
-        "Files ending in '{suffix}' can't be added. Use PDF, Word (.docx) or a text file "
-        "(.txt, .md, .log)."
+        "Files ending in '{suffix}' can't be added. Use PDF, Word (.docx), a text file "
+        "(.txt, .md) or a log (.log, .out, .jsonl)."
     ),
     "knowledge.file_not_found": "The document '{name}' could not be found.",
     "knowledge.too_large": "The document '{name}' is larger than 200 MB.",
+    "knowledge.log_too_large": (
+        "The log '{name}' is larger than {limit} MB. Add the part you need (for example "
+        "one day), or split it into smaller files."
+    ),
     "knowledge.unreadable": "The document '{name}' could not be read.",
     "knowledge.encrypted_pdf": "The PDF '{name}' is password-protected. Remove the password first.",
     "knowledge.no_text_pdf": (

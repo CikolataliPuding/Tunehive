@@ -1216,10 +1216,6 @@
         <translation>Henüz belge yok</translation>
     </message>
     <message>
-        <source>Add PDF, Word (.docx) or text files. The assistant will answer from them and say where each answer comes from.</source>
-        <translation>PDF, Word (.docx) ya da metin dosyaları ekleyin. Asistan bunlardan cevap verir ve her cevabın nereden geldiğini söyler.</translation>
-    </message>
-    <message>
         <source>Passages</source>
         <translation>Bölümler</translation>
     </message>
@@ -1268,8 +1264,12 @@
         <translation>#</translation>
     </message>
     <message>
-        <source>Page</source>
-        <translation>Sayfa</translation>
+        <source>Add PDF, Word (.docx), text files or logs (.log, .jsonl). The assistant will answer from them and say where each answer comes from.</source>
+        <translation>PDF, Word (.docx), metin dosyaları ya da loglar (.log, .jsonl) ekleyin. Asistan bunlardan cevap verir ve her cevabın nereden geldiğini söyler.</translation>
+    </message>
+    <message>
+        <source>Page or lines</source>
+        <translation>Sayfa ya da satırlar</translation>
     </message>
     <message>
         <source>Score</source>
@@ -1312,6 +1312,10 @@
         <translation>Metin</translation>
     </message>
     <message>
+        <source>Log</source>
+        <translation>Log</translation>
+    </message>
+    <message>
         <source>Scanned PDF</source>
         <translation>Taranmış PDF</translation>
     </message>
@@ -1330,6 +1334,14 @@
     <message>
         <source>Reading the scanned pages of %1 (OCR)… %2 of %3</source>
         <translation>%1 belgesinin taranmış sayfaları okunuyor (OCR)… %2 / %3</translation>
+    </message>
+    <message>
+        <source>line %1</source>
+        <translation>satır %1</translation>
+    </message>
+    <message>
+        <source>lines %1-%2</source>
+        <translation>satır %1-%2</translation>
     </message>
     <message>
         <source>Add documents</source>
@@ -3351,8 +3363,8 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
         <translation>Akış halinde cevaplar henüz desteklenmiyor.</translation>
     </message>
     <message>
-        <source>Files ending in &apos;{suffix}&apos; can&apos;t be added. Use PDF, Word (.docx) or a text file (.txt, .md, .log).</source>
-        <translation>&apos;{suffix}&apos; uzantılı dosyalar eklenemiyor. PDF, Word (.docx) ya da bir metin dosyası (.txt, .md, .log) kullanın.</translation>
+        <source>Files ending in &apos;{suffix}&apos; can&apos;t be added. Use PDF, Word (.docx), a text file (.txt, .md) or a log (.log, .out, .jsonl).</source>
+        <translation>&apos;{suffix}&apos; ile biten dosyalar eklenemez. PDF, Word (.docx), bir metin dosyası (.txt, .md) ya da bir log (.log, .out, .jsonl) kullanın.</translation>
     </message>
     <message>
         <source>The document &apos;{name}&apos; could not be found.</source>
@@ -3361,6 +3373,10 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
     <message>
         <source>The document &apos;{name}&apos; is larger than 200 MB.</source>
         <translation>&apos;{name}&apos; belgesi 200 MB&apos;tan büyük.</translation>
+    </message>
+    <message>
+        <source>The log &apos;{name}&apos; is larger than {limit} MB. Add the part you need (for example one day), or split it into smaller files.</source>
+        <translation>&apos;{name}&apos; logu {limit} MB&apos;tan büyük. Gereken kısmını (örneğin bir günü) ekleyin ya da daha küçük dosyalara bölün.</translation>
     </message>
     <message>
         <source>The document &apos;{name}&apos; could not be read.</source>
