@@ -3,6 +3,7 @@
     uv run python scripts/update_translations.py           # update the .ts files
     uv run python scripts/update_translations.py --check   # fail if strings are untranslated
     uv run python scripts/update_translations.py --sync-core  # after changing core messages
+                                                              # or task templates
 
 ``pyside6-lupdate`` collects every ``self.tr(...)`` and ``translate("Context", ...)``
 from the Studio sources into ``translations/tunehive_<lang>.ts``, keeping existing
@@ -28,6 +29,7 @@ STUDIO = ROOT / "src" / "tunehive" / "studio"
 TRANSLATIONS = STUDIO / "translations"
 LANGUAGES = ("tr",)
 CORE_MESSAGES_FILE = STUDIO / "core_messages.py"
+TEMPLATE_TEXTS_FILE = STUDIO / "template_texts.py"
 
 
 def tool(name: str) -> str:
@@ -68,7 +70,21 @@ def sync_core() -> int:
     lines.append(")")
     CORE_MESSAGES_FILE.write_text("\n".join(lines) + "\n", encoding="utf-8")
     subprocess.run([tool("ruff"), "format", str(CORE_MESSAGES_FILE)], check=True)
+    sync_templates()
     return 0
+
+
+def sync_templates() -> None:
+    """Write template_texts.py: every text people read in the task templates."""
+    from tunehive.core.templates import all_templates
+
+    texts = list(dict.fromkeys(t for template in all_templates() for t in template.user_texts()))
+    header = TEMPLATE_TEXTS_FILE.read_text(encoding="utf-8").split("TEMPLATE_TEXTS = (")[0]
+    lines = [header + "TEMPLATE_TEXTS = ("]
+    lines += [f'    QT_TRANSLATE_NOOP("TaskTemplate", {value!r}),' for value in texts]
+    lines.append(")")
+    TEMPLATE_TEXTS_FILE.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    subprocess.run([tool("ruff"), "format", str(TEMPLATE_TEXTS_FILE)], check=True)
 
 
 def check() -> int:

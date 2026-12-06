@@ -110,17 +110,17 @@ class Retriever:
         hits = self.retrieve(question)
         if not hits:
             return "", []
-        return context_text(hits), sources(hits)
+        return context_text(hits, self.info.answer_instruction or INSTRUCTION), sources(hits)
 
 
-def context_text(hits: Sequence[Hit]) -> str:
+def context_text(hits: Sequence[Hit], instruction: str = INSTRUCTION) -> str:
     """Numbered passages with their document and page (or a log's lines), after the
     instruction, best first.
 
     Listing the best passage last (closest to the question) was tried and measured: on
     16 Turkish questions a fine-tuned 0.5B model passed 23% of checks instead of 46%.
     """
-    blocks = [INSTRUCTION]
+    blocks = [instruction]
     for number, hit in enumerate(hits, start=1):
         chunk = hit.chunk
         # The heading tells the model which report a passage is from, so it doesn't mix

@@ -2062,6 +2062,14 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
         <translation>Yeni asistan</translation>
     </message>
     <message>
+        <source>Task template</source>
+        <translation>Görev şablonu</translation>
+    </message>
+    <message>
+        <source>No template</source>
+        <translation>Şablon yok</translation>
+    </message>
+    <message>
         <source>Name</source>
         <translation>Ad</translation>
     </message>
@@ -2084,6 +2092,10 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
     <message>
         <source>Create assistant</source>
         <translation>Asistan oluştur</translation>
+    </message>
+    <message>
+        <source>Start empty: set up the documents, training and evaluation yourself.</source>
+        <translation>Boş başla: belgeleri, eğitimi ve değerlendirmeyi kendin ayarla.</translation>
     </message>
     <message>
         <source>Enter a name for the assistant.</source>
@@ -2955,6 +2967,10 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
         <translation>Çevrimdışı oldu</translation>
     </message>
     <message>
+        <source>%1B</source>
+        <translation>%1B</translation>
+    </message>
+    <message>
         <source>The dataset file could not be found.</source>
         <translation>Veri seti dosyası bulunamadı.</translation>
     </message>
@@ -3455,6 +3471,14 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
         <translation>Önce bazı soruları onaylayın: yalnızca onaylananlar kaydedilir.</translation>
     </message>
     <message>
+        <source>There is no task template &apos;{template_id}&apos;.</source>
+        <translation>&apos;{template_id}&apos; adlı bir görev şablonu yok.</translation>
+    </message>
+    <message>
+        <source>This assistant uses version {version} of the task template &apos;{template_id}&apos;, which this Tunehive doesn&apos;t have. Update Tunehive.</source>
+        <translation>Bu asistan &apos;{template_id}&apos; görev şablonunun {version}. sürümünü kullanıyor; bu Tunehive&apos;da o sürüm yok. Tunehive&apos;ı güncelleyin.</translation>
+    </message>
+    <message>
         <source>Save the fixed dataset as a new file; the original stays unchanged so earlier runs can still be traced to it.</source>
         <translation>Düzeltilmiş veri setini yeni bir dosya olarak kaydedin; orijinal değişmeden kalır, böylece önceki run&apos;lar hâlâ ona bağlanabilir.</translation>
     </message>
@@ -3586,6 +3610,22 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
         <source>With {count} questions, each one is worth {points}% of the pass rate, so small differences between runs may be chance. 50 or more questions compare more reliably.</source>
         <translation>{count} soruyla her soru başarı oranını %{points} kadar değiştirir, bu yüzden eğitimler arasındaki küçük farklar tesadüf olabilir. 50 ya da daha fazla soru daha güvenilir bir karşılaştırma sağlar.</translation>
     </message>
+    <message>
+        <source>Fast</source>
+        <translation>Hızlı</translation>
+    </message>
+    <message>
+        <source>Balanced</source>
+        <translation>Dengeli</translation>
+    </message>
+    <message>
+        <source>Best quality</source>
+        <translation>En iyi kalite</translation>
+    </message>
+    <message>
+        <source>Suggested base models: %1 to %2 parameters; preset: %3.</source>
+        <translation>Önerilen temel modeller: %1 ile %2 parametre arası; ön ayar: %3.</translation>
+    </message>
 </context>
 <context>
     <name>SystemInfoDialog</name>
@@ -3604,6 +3644,121 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
     <message>
         <source>Close</source>
         <translation>Kapat</translation>
+    </message>
+</context>
+<context>
+    <name>TaskTemplate</name>
+    <message>
+        <source>Course assistant</source>
+        <translation>Ders asistanı</translation>
+    </message>
+    <message>
+        <source>Answers students&apos; questions from the syllabus, lecture notes and lab handouts.</source>
+        <translation>Öğrencilerin sorularını ders izlencesi, ders notları ve laboratuvar föylerinden cevaplar.</translation>
+    </message>
+    <message>
+        <source>Add the syllabus, lecture notes, lab handouts and announcements. Answers explain in plain language and name the lecture or page, so students can read on. The assistant says so when the course material doesn&apos;t cover a question.</source>
+        <translation>Ders izlencesini, ders notlarını, laboratuvar föylerini ve duyuruları ekleyin. Cevaplar sade bir dille açıklar ve dersi ya da sayfayı belirtir, böylece öğrenciler okumaya devam edebilir. Ders materyali bir soruyu kapsamıyorsa asistan bunu söyler.</translation>
+    </message>
+    <message>
+        <source>The course material doesn&apos;t cover this. Please ask the instructor or a teaching assistant.</source>
+        <translation>Ders materyali bunu kapsamıyor. Lütfen dersin hocasına ya da bir araştırma görevlisine sorun.</translation>
+    </message>
+    <message>
+        <source>How is the final grade calculated?</source>
+        <translation>Dönem sonu notu nasıl hesaplanıyor?</translation>
+    </message>
+    <message>
+        <source>What does activation energy mean?</source>
+        <translation>Aktivasyon enerjisi ne demektir?</translation>
+    </message>
+    <message>
+        <source>Which safety rules apply in the lab?</source>
+        <translation>Laboratuvarda hangi güvenlik kuralları geçerli?</translation>
+    </message>
+    <message>
+        <source>General Q&amp;A over documents</source>
+        <translation>Belgeler üzerinden genel soru-cevap</translation>
+    </message>
+    <message>
+        <source>Answers questions from any set of documents and names the passages it used.</source>
+        <translation>Herhangi bir belge setinden soruları cevaplar ve kullandığı bölümleri belirtir.</translation>
+    </message>
+    <message>
+        <source>A good start when no other template fits. Add the documents the assistant should know. It answers only from them, names the passages it used and says so when they don&apos;t cover a question.</source>
+        <translation>Başka bir şablon uymadığında iyi bir başlangıç. Asistanın bilmesi gereken belgeleri ekleyin. Yalnızca onlardan cevap verir, kullandığı bölümleri belirtir ve belgeler bir soruyu kapsamıyorsa bunu söyler.</translation>
+    </message>
+    <message>
+        <source>I couldn&apos;t find the answer to this in the documents.</source>
+        <translation>Bu sorunun cevabını belgelerde bulamadım.</translation>
+    </message>
+    <message>
+        <source>Who approves purchase requests?</source>
+        <translation>Satın alma taleplerini kim onaylıyor?</translation>
+    </message>
+    <message>
+        <source>How long is the warranty period?</source>
+        <translation>Garanti süresi ne kadar?</translation>
+    </message>
+    <message>
+        <source>What is the deadline for the annual report?</source>
+        <translation>Yıllık raporun son teslim tarihi ne?</translation>
+    </message>
+    <message>
+        <source>Maintenance manual assistant</source>
+        <translation>Bakım el kitabı asistanı</translation>
+    </message>
+    <message>
+        <source>Answers technicians&apos; questions from maintenance manuals, procedures and service bulletins.</source>
+        <translation>Teknisyenlerin sorularını bakım el kitapları, prosedürler ve servis bültenlerinden cevaplar.</translation>
+    </message>
+    <message>
+        <source>Add the manuals, procedures and service bulletins of the equipment. Answers are short, give procedures as numbered steps, name the manual page and repeat the safety warnings that apply. Evaluation checks values such as torques, intervals and part numbers exactly.</source>
+        <translation>Ekipmanın el kitaplarını, prosedürlerini ve servis bültenlerini ekleyin. Cevaplar kısadır, prosedürleri numaralı adımlarla verir, el kitabının sayfasını belirtir ve geçerli güvenlik uyarılarını tekrarlar. Değerlendirme tork, periyot ve parça numarası gibi değerleri birebir kontrol eder.</translation>
+    </message>
+    <message>
+        <source>The manuals don&apos;t cover this. Ask the maintenance supervisor before going ahead.</source>
+        <translation>El kitapları bunu kapsamıyor. Devam etmeden önce bakım sorumlusuna danışın.</translation>
+    </message>
+    <message>
+        <source>How often is the compressor oil changed?</source>
+        <translation>Kompresör yağı ne sıklıkla değiştirilir?</translation>
+    </message>
+    <message>
+        <source>Which torque is specified for the cylinder head bolts?</source>
+        <translation>Silindir kapağı cıvataları için hangi tork belirtilmiş?</translation>
+    </message>
+    <message>
+        <source>What does fault code E04 mean, and how is it cleared?</source>
+        <translation>E04 arıza kodu ne anlama gelir ve nasıl giderilir?</translation>
+    </message>
+    <message>
+        <source>Security operations (SOC) assistant</source>
+        <translation>Güvenlik operasyonları (SOC) asistanı</translation>
+    </message>
+    <message>
+        <source>Helps analysts with the team&apos;s runbooks, playbooks and alert descriptions.</source>
+        <translation>Analistlere ekibin runbook&apos;ları, playbook&apos;ları ve alarm açıklamalarıyla yardım eder.</translation>
+    </message>
+    <message>
+        <source>Add incident response runbooks, playbooks, alert descriptions and escalation policies. Answers follow the runbook&apos;s steps and name their sources; when the documents don&apos;t cover a case, the assistant says so instead of guessing. Keep logs with personal data out of the documents unless your policy allows it.</source>
+        <translation>Olay müdahale runbook&apos;larını, playbook&apos;ları, alarm açıklamalarını ve eskalasyon politikalarını ekleyin. Cevaplar runbook&apos;un adımlarını izler ve kaynaklarını belirtir; belgeler bir durumu kapsamıyorsa asistan tahmin etmek yerine bunu söyler. Politikanız izin vermedikçe kişisel veri içeren kayıtları belgelere koymayın.</translation>
+    </message>
+    <message>
+        <source>The runbooks don&apos;t cover this. Escalate as your incident response policy says.</source>
+        <translation>Runbook&apos;lar bunu kapsamıyor. Olay müdahale politikanızın dediği gibi eskale edin.</translation>
+    </message>
+    <message>
+        <source>What are the first steps when a phishing email is reported?</source>
+        <translation>Bir oltalama e-postası bildirildiğinde ilk adımlar neler?</translation>
+    </message>
+    <message>
+        <source>When is an incident raised to severity 1?</source>
+        <translation>Bir olay ne zaman 1. önem derecesine yükseltilir?</translation>
+    </message>
+    <message>
+        <source>How is a compromised account contained?</source>
+        <translation>Ele geçirilmiş bir hesap nasıl sınırlandırılır?</translation>
     </message>
 </context>
 <context>
@@ -3667,6 +3822,21 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
     <message>
         <source>Nothing yet</source>
         <translation>Henüz bir şey yok</translation>
+    </message>
+</context>
+<context>
+    <name>TemplateCard</name>
+    <message>
+        <source>Task template</source>
+        <translation>Görev şablonu</translation>
+    </message>
+    <message>
+        <source>Task template: %1</source>
+        <translation>Görev şablonu: %1</translation>
+    </message>
+    <message>
+        <source>Questions to try: %1</source>
+        <translation>Denenecek sorular: %1</translation>
     </message>
 </context>
 <context>
@@ -3956,6 +4126,14 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
     <message>
         <source>Start training</source>
         <translation>Eğitimi başlat</translation>
+    </message>
+    <message>
+        <source>The %1 template suggests base models of %2 to %3 parameters.</source>
+        <translation>%1 şablonu %2 ile %3 parametre arası temel modeller öneriyor.</translation>
+    </message>
+    <message>
+        <source>The chosen model is outside this range.</source>
+        <translation>Seçilen model bu aralığın dışında.</translation>
     </message>
     <message>
         <source>A quick first try: one pass over the data, a small adapter.</source>

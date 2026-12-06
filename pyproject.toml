@@ -78,6 +78,7 @@ allowed-confusables = ["ı"]
 [tool.ruff.lint.per-file-ignores]
 # Generated: messages must stay single string literals for lupdate.
 "src/tunehive/studio/core_messages.py" = ["E501"]
+"src/tunehive/studio/template_texts.py" = ["E501"]
 
 [tool.mypy]
 python_version = "3.12"
