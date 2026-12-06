@@ -35,3 +35,6 @@ outputs/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Compiled translations: Studio builds them from the .ts files (see studio/i18n.py)
+src/tunehive/studio/translations/*.qm
