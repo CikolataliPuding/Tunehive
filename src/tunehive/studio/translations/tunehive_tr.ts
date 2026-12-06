@@ -192,6 +192,77 @@
     </message>
 </context>
 <context>
+    <name>ApproachCard</name>
+    <message>
+        <source>Recommended approach</source>
+        <translation>Önerilen yol</translation>
+    </message>
+    <message>
+        <source>The answers need:</source>
+        <translation>Cevaplarda önemli olan:</translation>
+    </message>
+    <message>
+        <source>Not sure yet</source>
+        <translation>Henüz emin değilim</translation>
+    </message>
+    <message>
+        <source>Exact facts from the documents</source>
+        <translation>Belgelerdeki kesin bilgiler</translation>
+    </message>
+    <message>
+        <source>A style, format or behavior</source>
+        <translation>Bir üslup, biçim ya da davranış</translation>
+    </message>
+    <message>
+        <source>Tunehive weighs the approaches by what matters to you</source>
+        <translation>Tunehive yolları sizin için önemli olana göre tartar</translation>
+    </message>
+    <message>
+        <source>Add documents or training data first</source>
+        <translation>Önce belge ya da eğitim verisi ekleyin</translation>
+    </message>
+    <message>
+        <source>Documents only: the base model answers from the documents</source>
+        <translation>Yalnızca belgeler: temel model belgelerden cevap verir</translation>
+    </message>
+    <message>
+        <source>Fine-tune the model</source>
+        <translation>Modeli ince ayarlayın</translation>
+    </message>
+    <message>
+        <source>Both: fine-tune and answer from the documents</source>
+        <translation>İkisi birden: ince ayar yapın ve belgelerden cevap verin</translation>
+    </message>
+    <message>
+        <source>Next: %1</source>
+        <translation>Sıradaki adım: %1</translation>
+    </message>
+    <message>
+        <source>Open Documents</source>
+        <translation>Belgeleri aç</translation>
+    </message>
+    <message>
+        <source>Open Questions</source>
+        <translation>Soruları aç</translation>
+    </message>
+    <message>
+        <source>Open Dataset</source>
+        <translation>Veri setini aç</translation>
+    </message>
+    <message>
+        <source>Choose a base model</source>
+        <translation>Temel model seçin</translation>
+    </message>
+    <message>
+        <source>Open Evaluation</source>
+        <translation>Değerlendirmeyi aç</translation>
+    </message>
+    <message>
+        <source>Open Publish</source>
+        <translation>Yayınla&apos;yı aç</translation>
+    </message>
+</context>
+<context>
     <name>CommandPalette</name>
     <message>
         <source>Commands</source>
@@ -3609,6 +3680,126 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
     <message>
         <source>With {count} questions, each one is worth {points}% of the pass rate, so small differences between runs may be chance. 50 or more questions compare more reliably.</source>
         <translation>{count} soruyla her soru başarı oranını %{points} kadar değiştirir, bu yüzden eğitimler arasındaki küçük farklar tesadüf olabilir. 50 ya da daha fazla soru daha güvenilir bir karşılaştırma sağlar.</translation>
+    </message>
+    <message>
+        <source>The assistant has no documents and no training data yet.</source>
+        <translation>Asistanın henüz belgesi de eğitim verisi de yok.</translation>
+    </message>
+    <message>
+        <source>The assistant has {documents} documents ({pages} pages, {passages} passages) it can answer from without any training.</source>
+        <translation>Asistanın hiç eğitim olmadan cevap verebileceği {documents} belgesi var ({pages} sayfa, {passages} parça).</translation>
+    </message>
+    <message>
+        <source>With the documents, the base model answered {improved} questions better and {regressed} worse than without them.</source>
+        <translation>Temel model belgelerle, belgesiz haline göre {improved} soruyu daha iyi, {regressed} soruyu daha kötü cevapladı.</translation>
+    </message>
+    <message>
+        <source>The documents did not make the base model&apos;s answers better: {improved} questions improved and {regressed} got worse.</source>
+        <translation>Belgeler temel modelin cevaplarını iyileştirmedi: {improved} soru iyileşti, {regressed} soru kötüleşti.</translation>
+    </message>
+    <message>
+        <source>The documents changed after the documents-only evaluation, so its results may no longer hold.</source>
+        <translation>Belgeler, yalnızca belgelerle yapılan değerlendirmeden sonra değişti; sonuçları artık geçerli olmayabilir.</translation>
+    </message>
+    <message>
+        <source>The answers need exact facts from the documents. Answering from the documents keeps them exact and up to date without training.</source>
+        <translation>Cevaplarda belgelerdeki kesin bilgiler gerekiyor. Belgelerden cevap vermek, eğitim olmadan bu bilgileri doğru ve güncel tutar.</translation>
+    </message>
+    <message>
+        <source>The answers need a style, format or behavior. Fine-tuning teaches that; documents alone don&apos;t.</source>
+        <translation>Cevaplarda bir üslup, biçim ya da davranış gerekiyor. Bunu ince ayar öğretir; belgeler tek başına öğretmez.</translation>
+    </message>
+    <message>
+        <source>{share}% of the test questions check a format (JSON or a pattern), which fine-tuning teaches better than documents.</source>
+        <translation>Test sorularının %{share} kadarı bir biçimi (JSON ya da bir kalıp) denetliyor; biçimi ince ayar belgelerden daha iyi öğretir.</translation>
+    </message>
+    <message>
+        <source>There are {rows} training examples, enough to fine-tune.</source>
+        <translation>{rows} eğitim örneği var; ince ayar için yeterli.</translation>
+    </message>
+    <message>
+        <source>There are only {rows} training examples; fine-tuning needs at least {minimum}.</source>
+        <translation>Yalnızca {rows} eğitim örneği var; ince ayar için en az {minimum} gerekir.</translation>
+    </message>
+    <message>
+        <source>Fine-tuning helped: the newest evaluated run answered {improved} questions better and {regressed} worse.</source>
+        <translation>İnce ayar işe yaradı: değerlendirilen en yeni çalışma {improved} soruyu daha iyi, {regressed} soruyu daha kötü cevapladı.</translation>
+    </message>
+    <message>
+        <source>Fine-tuning has not helped yet: the newest evaluated run answered {improved} questions better and {regressed} worse.</source>
+        <translation>İnce ayar henüz işe yaramadı: değerlendirilen en yeni çalışma {improved} soruyu daha iyi, {regressed} soruyu daha kötü cevapladı.</translation>
+    </message>
+    <message>
+        <source>Pass rate with the documents only: {documents}%. Pass rate of the newest fine-tuned run: {trained}%.</source>
+        <translation>Yalnızca belgelerle geçme oranı: %{documents}. İnce ayarlı en yeni çalışmanın geçme oranı: %{trained}.</translation>
+    </message>
+    <message>
+        <source>Answering from documents needs no training, so try it first. Fine-tune later if the evaluation shows gaps in style or format.</source>
+        <translation>Belgelerden cevap vermek eğitim gerektirmez; önce bunu deneyin. Değerlendirme üslupta ya da biçimde eksik gösterirse sonra ince ayar yapın.</translation>
+    </message>
+    <message>
+        <source>{train} approved question pairs can be used for training and {eval} for testing.</source>
+        <translation>Onaylanan soru-cevap çiftlerinden {train} tanesi eğitimde, {eval} tanesi testte kullanılabilir.</translation>
+    </message>
+    <message>
+        <source>{count} generated question pairs are waiting for review.</source>
+        <translation>Yazılan {count} soru-cevap çifti incelenmeyi bekliyor.</translation>
+    </message>
+    <message>
+        <source>Add the documents the assistant should answer from.</source>
+        <translation>Asistanın cevap vereceği belgeleri ekleyin.</translation>
+    </message>
+    <message>
+        <source>Add a dataset with examples of the answers you want.</source>
+        <translation>İstediğiniz cevaplardan örnekler içeren bir veri seti ekleyin.</translation>
+    </message>
+    <message>
+        <source>Build the search index of the documents.</source>
+        <translation>Belgelerin arama dizinini oluşturun.</translation>
+    </message>
+    <message>
+        <source>Check the documents: they may not hold the answers to the test questions.</source>
+        <translation>Belgeleri kontrol edin: test sorularının cevapları belgelerde olmayabilir.</translation>
+    </message>
+    <message>
+        <source>Review the generated question pairs and approve the good ones.</source>
+        <translation>Yazılan soru-cevap çiftlerini inceleyin ve iyi olanları onaylayın.</translation>
+    </message>
+    <message>
+        <source>Write question pairs from the documents and approve them, or add a dataset.</source>
+        <translation>Belgelerden soru-cevap çiftleri yazdırıp onaylayın ya da bir veri seti ekleyin.</translation>
+    </message>
+    <message>
+        <source>Evaluate the base model with the documents to see how well it answers.</source>
+        <translation>Ne kadar iyi cevap verdiğini görmek için temel modeli belgelerle değerlendirin.</translation>
+    </message>
+    <message>
+        <source>Turn the documents-only evaluation into a version.</source>
+        <translation>Yalnızca belgelerle yapılan değerlendirmeyi bir versiyona dönüştürün.</translation>
+    </message>
+    <message>
+        <source>Submit the newest version for publishing.</source>
+        <translation>En yeni versiyonu yayına gönderin.</translation>
+    </message>
+    <message>
+        <source>Choose a dataset for training: your own file or the approved question pairs.</source>
+        <translation>Eğitim için bir veri seti seçin: kendi dosyanız ya da onaylanan soru-cevap çiftleri.</translation>
+    </message>
+    <message>
+        <source>Pick a base model and start a training run.</source>
+        <translation>Bir temel model seçin ve bir eğitim çalışması başlatın.</translation>
+    </message>
+    <message>
+        <source>Evaluate the newest finished run to see if fine-tuning helps.</source>
+        <translation>İnce ayarın işe yarayıp yaramadığını görmek için biten en yeni çalışmayı değerlendirin.</translation>
+    </message>
+    <message>
+        <source>Turn the evaluated run into a version.</source>
+        <translation>Değerlendirilen çalışmayı bir versiyona dönüştürün.</translation>
+    </message>
+    <message>
+        <source>Improve the training data: more or better examples of the answers you want.</source>
+        <translation>Eğitim verisini iyileştirin: istediğiniz cevaplardan daha çok ya da daha iyi örnek.</translation>
     </message>
     <message>
         <source>Fast</source>

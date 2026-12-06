@@ -28,6 +28,7 @@ from tunehive.core.errors import TunehiveError
 from tunehive.core.templates import TaskTemplate, TemplateRef, list_templates, resolve
 from tunehive.core.training.history import RunHistory
 from tunehive.studio import text
+from tunehive.studio.approach import ApproachCard
 from tunehive.studio.charts import LossChart
 from tunehive.studio.data import DOCUMENTS_ONLY, AssistantSnapshot
 from tunehive.studio.text import translate
@@ -311,6 +312,9 @@ class OverviewPage(QWidget):
         self.template_card = TemplateCard()
         self.template_card.hide()
         layout.addWidget(self.template_card)
+        self.approach = ApproachCard()
+        self.approach.hide()  # until the advice is loaded
+        layout.addWidget(self.approach)
 
         cards = QHBoxLayout()
         cards.setSpacing(12)
