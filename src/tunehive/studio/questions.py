@@ -23,9 +23,11 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from tunehive.core.advice.data import question_generation_advice
 from tunehive.core.synthetic.questions import Candidate
 from tunehive.core.synthetic.run import GenerationRecord
 from tunehive.studio import text
+from tunehive.studio.advice import AdviceList
 from tunehive.studio.pages import make_table, page_header, page_layout, section_layout
 from tunehive.studio.theme import COLORS
 from tunehive.studio.widgets import Card, EmptyState, label
@@ -125,6 +127,8 @@ class QuestionsPage(QWidget):
         review.addLayout(top)
         self.counts = label("", "Secondary", word_wrap=True)
         review.addWidget(self.counts)
+        self.advice = AdviceList()
+        review.addWidget(self.advice)
         self.table = make_table(
             [
                 self.tr("Status"),
@@ -209,6 +213,10 @@ class QuestionsPage(QWidget):
             )
         if snapshot.generation_id is not None:
             self.generations.setCurrentIndex(self.generations.findData(snapshot.generation_id))
+        shown = next(
+            (r for r in snapshot.generations if r.generation_id == snapshot.generation_id), None
+        )
+        self.advice.set_advice(question_generation_advice(shown) if shown is not None else [])
         self._fill_table(selected)
 
     def set_busy(self, busy: bool, generating: bool = False) -> None:

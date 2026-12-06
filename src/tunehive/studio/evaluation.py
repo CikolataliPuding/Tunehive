@@ -31,6 +31,7 @@ from tunehive.core.assistants.versions import VersionRecord, latest_trained_vers
 from tunehive.core.evaluation.evalset import SCORED_CHECKS, EvalSet, load_eval_set
 from tunehive.core.evaluation.report import EvalReport, ItemResult, VariantResult
 from tunehive.studio import text
+from tunehive.studio.advice import advice_color, advice_message
 from tunehive.studio.data import DOCUMENTS_ONLY, EvaluationDetails
 from tunehive.studio.pages import (
     fit_badge_column,
@@ -561,6 +562,7 @@ class EvaluationPage(QWidget):
                     ).replace("%1", text.integer(report.training_overlap)),
                 )
             )
+        messages += [(advice_color(a), advice_message(a)) for a in details.advice]
         messages.append(
             (
                 COLORS["text_secondary"],

@@ -360,6 +360,7 @@ class MainWindow(QMainWindow):
         self.training_step.view.cancel_requested.connect(self.cancel_run)
         self.training_step.view.evaluate_requested.connect(self.open_evaluation)
         self.training_step.view.reuse_requested.connect(self.reuse_run)
+        self.training_step.view.rerun_requested.connect(self.reuse_run)
         self.training_step.view.try_requested.connect(self.try_run)
         self.sidebar.compare_requested.connect(self.compare_runs)
         self.evaluation_page.run_selected.connect(self.load_evaluation)
@@ -653,8 +654,9 @@ class MainWindow(QMainWindow):
             return
         TryDialog(project.runs_dir(assistant_id) / run_id, run_id, self).exec()
 
-    def reuse_run(self, run_id: str) -> None:
-        """Set up a new run with a finished run's dataset, base model and settings."""
+    def reuse_run(self, run_id: str, num_epochs: float | None = None) -> None:
+        """Set up a new run with a finished run's dataset, base model and settings
+        (with ``num_epochs`` instead of the run's, when an advisor suggested it)."""
         project, assistant_id = self.project, self.assistant_id
         if project is None or assistant_id is None:
             return
@@ -668,7 +670,7 @@ class MainWindow(QMainWindow):
             return
         draft = self.draft
         draft.method = config.method
-        draft.num_epochs = config.num_epochs
+        draft.num_epochs = config.num_epochs if num_epochs is None else num_epochs
         draft.batch_size = config.batch_size
         draft.max_length = config.max_length
         draft.learning_rate = config.learning_rate
