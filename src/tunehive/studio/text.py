@@ -13,6 +13,7 @@ from tunehive.core.errors import MESSAGES, TunehiveError, render_message
 from tunehive.protocol.events import (
     AssistantCreated,
     DatasetLoaded,
+    DatasetMasked,
     EvaluationDone,
     Event,
     FeedbackReceived,
@@ -269,6 +270,13 @@ def describe_event(event: Event, names: Mapping[str, str]) -> str:
                 .replace("%1", integer(p.documents))
                 .replace("%2", integer(p.chunks))
                 .replace("%3", assistant)
+            )
+        case DatasetMasked(payload=p):
+            return (
+                translate("StudioText", "Masked %1 values in a dataset for %2 (%3 rows left out)")
+                .replace("%1", integer(sum(p.masked.values())))
+                .replace("%2", assistant)
+                .replace("%3", integer(sum(p.removed_rows.values())))
             )
         case QuestionsGenerated(payload=p):
             return (
