@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any, TextIO, cast
 
 from pydantic import ValidationError
-from PySide6.QtCore import QEventLoop, QSettings, QTimer
+from PySide6.QtCore import QEventLoop, QSettings, Qt, QTimer
 from PySide6.QtGui import QCloseEvent, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
@@ -35,6 +35,7 @@ from tunehive.core.assistants.versions import (
     create_version,
     list_versions,
 )
+from tunehive.core.datasets.analysis import DatasetAnalysis
 from tunehive.core.datasets.editing import DatasetEditor, EditRecord
 from tunehive.core.datasets.lengths import LengthStats, measure_dataset_lengths
 from tunehive.core.datasets.sources import DATA_DIR, DatasetRef, fetch_dataset
@@ -83,6 +84,7 @@ from tunehive.protocol.hub_api import Team, TeamMember
 from tunehive.protocol.jobs import JobInfo, WorkerInfo
 from tunehive.protocol.registry import RegistryAssistant
 from tunehive.studio import text
+from tunehive.studio.analysis import AnalysisDialog
 from tunehive.studio.approach import GOALS
 from tunehive.studio.chrome import Sidebar, TeamPanel, TopBar
 from tunehive.studio.compare_dialog import CompareDialog
@@ -107,6 +109,7 @@ from tunehive.studio.export import ExportPage
 from tunehive.studio.hub_dialog import HubDialog
 from tunehive.studio.jobs import JobBridge
 from tunehive.studio.knowledge import KnowledgePage
+from tunehive.studio.labeling import LabelingPage, LabelingSnapshot
 from tunehive.studio.notify import Notifier
 from tunehive.studio.pages import NewAssistantDialog, OverviewPage, WelcomePage
 from tunehive.studio.palette import Command, run_palette
@@ -272,11 +275,13 @@ class MainWindow(QMainWindow):
         self.export_page = ExportPage()
         self.publish_page = PublishPage()
         self.knowledge_page = KnowledgePage()
+        self.labeling_page = LabelingPage()
         self.questions_page = QuestionsPage()
         self.editor_page = DataEditorPage()
         self.prepare = Screen(
             [
                 ("dataset", self.tr("Dataset"), self.dataset_step),
+                ("labels", self.tr("Labels"), self.labeling_page),
                 ("knowledge", self.tr("Documents"), self.knowledge_page),
                 ("questions", self.tr("Questions"), self.questions_page),
                 ("model", self.tr("Base model"), self.model_step),
@@ -353,6 +358,18 @@ class MainWindow(QMainWindow):
         self.dataset_step.changed.connect(self.measure_lengths)
         self.dataset_step.fetch_requested.connect(self.fetch_dataset)
         self.dataset_step.edit_requested.connect(self.open_editor)
+        self.dataset_step.analyze_requested.connect(self.analyze_dataset)
+        labels = self.labeling_page
+        labels.file_chosen.connect(self.start_labeling)
+        labels.labeling_selected.connect(self.load_labeling)
+        labels.label_requested.connect(self.label_items)
+        labels.labels_requested.connect(self.label_groups)
+        labels.add_label_requested.connect(self.add_label)
+        labels.rename_label_requested.connect(self.rename_label)
+        labels.merge_label_requested.connect(self.merge_labels)
+        labels.delete_label_requested.connect(self.delete_label)
+        labels.suggest_requested.connect(self.suggest_labels)
+        labels.export_requested.connect(self.use_labels)
         self.editor_page.back_requested.connect(self.close_editor)
         self.editor_page.save_requested.connect(self.save_edited_dataset)
         self.editor_page.feedback_requested.connect(self.import_feedback)
@@ -612,6 +629,8 @@ class MainWindow(QMainWindow):
             self.load_registry()
         if step == "knowledge":
             self.load_knowledge()
+        if step == "labels":
+            self.load_labeling()
         if step == "questions":
             self.load_questions()
         if step == "settings":
@@ -912,6 +931,210 @@ class MainWindow(QMainWindow):
             page.show_status(text.exception_message(exc), error=True)
 
         run_in_background(load, done, failed)
+
+    # --- data analysis and labels ------------------------------------------------------------
+
+    def analyze_dataset(self, path: Path) -> None:
+        """Open the analysis of a dataset file (read and analyzed in the background)."""
+        from tunehive.core.datasets.analysis import analyze_rows, row_text
+        from tunehive.core.datasets.loading import load_rows
+
+        def work() -> tuple[DatasetAnalysis, list[str]]:
+            rows = load_rows(path).rows
+            analysis = analyze_rows(rows)
+            texts = [row_text(row, analysis.kind, analysis.text_column) for row in rows]
+            return analysis, texts
+
+        def show(result: tuple[DatasetAnalysis, list[str]]) -> None:
+            analysis, texts = result
+            dialog = AnalysisDialog(path.name, analysis, texts, self._shared_embedder, self)
+            dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+            dialog.show()
+
+        run_in_background(work, show, self._on_error)
+
+    def _shared_embedder(self) -> Any:
+        """The default embedding model, loaded once and shared (documents, labels)."""
+        from tunehive.core.evaluation.embeddings import DEFAULT_SEMANTIC_MODEL, TransformerEmbedder
+
+        embedder = self._embedder
+        if embedder is None or getattr(embedder, "model_id", None) != DEFAULT_SEMANTIC_MODEL.ref:
+            embedder = TransformerEmbedder()
+            self._embedder = embedder
+        return embedder
+
+    def load_labeling(self, labeling_id: str | None = None) -> None:
+        project = self.project
+        if project is None:
+            return
+        page = self.labeling_page
+        current = page.snapshot.record.labeling_id if page.snapshot.record else None
+        wanted = labeling_id or current
+
+        def load() -> LabelingSnapshot:
+            from tunehive.core.labeling.store import list_labelings, open_labeling
+
+            records = list_labelings(project)
+            ids = [r.labeling_id for r in records]
+            chosen = wanted if wanted in ids else None
+            if chosen is None and ids:
+                chosen = ids[0]
+            if chosen is None:
+                return LabelingSnapshot(records)
+            labeling = open_labeling(project, chosen)
+            return LabelingSnapshot(
+                records,
+                labeling.record,
+                labeling.items,
+                labeling.counts(),
+                [item.id for item in labeling.next_items(len(labeling.items))],
+            )
+
+        def failed(exc: Exception) -> None:
+            page.set_busy(False)
+            page.show_status(text.exception_message(exc), error=True)
+
+        def show(snapshot: LabelingSnapshot) -> None:
+            if self.project is project:
+                page.set_busy(False)
+                page.set_snapshot(snapshot)
+
+        run_in_background(load, show, failed)
+
+    def start_labeling(self, path: Path) -> None:
+        project = self.project
+        if project is None:
+            return
+        page = self.labeling_page
+        from tunehive.core.datasets.analysis import guess_label_column, guess_text_column
+        from tunehive.core.datasets.loading import load_rows
+
+        def columns() -> tuple[list[str], str | None, str | None]:
+            rows = load_rows(path).rows
+            names = list(dict.fromkeys(str(key) for row in rows for key in row))
+            return names, guess_text_column(rows), guess_label_column(rows)
+
+        def ask(found: tuple[list[str], str | None, str | None]) -> None:
+            names, text_column, label_column = found
+            choice = page.ask_columns(path, names, text_column, label_column)
+            if choice is None:
+                return
+            actor = self.identity.user_id
+            page.set_busy(True, self.tr("Reading the texts…"))
+
+            def create() -> str:
+                from tunehive.core.labeling.store import create_labeling
+
+                labeling = create_labeling(
+                    project, path, actor, text_column=choice[0], label_column=choice[1]
+                )
+                return labeling.record.labeling_id
+
+            def failed(exc: Exception) -> None:
+                page.set_busy(False)
+                page.show_status(text.exception_message(exc), error=True)
+
+            run_in_background(create, self.load_labeling, failed)
+
+        run_in_background(columns, ask, self._on_error)
+
+    def _change_labeling(self, change: Callable[[Any], object]) -> None:
+        """Apply a change to the shown labeling in the background, then show it again."""
+        project = self.project
+        page = self.labeling_page
+        record = page.snapshot.record
+        if project is None or record is None:
+            return
+        page.set_busy(True)
+
+        def work() -> object:
+            from tunehive.core.labeling.store import open_labeling
+
+            return change(open_labeling(project, record.labeling_id))
+
+        def failed(exc: Exception) -> None:
+            page.set_busy(False)
+            page.show_status(text.exception_message(exc), error=True)
+            self.load_labeling(record.labeling_id)
+
+        run_in_background(work, lambda _r: self.load_labeling(record.labeling_id), failed)
+
+    def label_items(self, ids: list[int], name: str | None) -> None:
+        actor = self.identity.user_id
+        self._change_labeling(lambda labeling: labeling.set_label(set(ids), name, actor))
+
+    def label_groups(self, groups: dict[str, list[int]]) -> None:
+        actor = self.identity.user_id
+
+        def apply(labeling: Any) -> int:
+            return sum(labeling.set_label(set(ids), name, actor) for name, ids in groups.items())
+
+        self._change_labeling(apply)
+
+    def add_label(self, name: str) -> None:
+        self._change_labeling(lambda labeling: labeling.add_label(name))
+
+    def rename_label(self, old: str, new: str) -> None:
+        actor = self.identity.user_id
+        self._change_labeling(lambda labeling: labeling.rename_label(old, new, actor))
+
+    def merge_labels(self, source: str, target: str) -> None:
+        actor = self.identity.user_id
+        self._change_labeling(lambda labeling: labeling.merge_labels(source, target, actor))
+
+    def delete_label(self, name: str) -> None:
+        count = self.labeling_page.snapshot.counts.get(name, 0)
+        if count and not self.confirm(
+            self.tr("Delete %1?").replace("%1", name),
+            self.tr("%1 texts with this label will have no label. The history keeps it.").replace(
+                "%1", text.integer(count)
+            ),
+        ):
+            return
+        actor = self.identity.user_id
+        self._change_labeling(lambda labeling: labeling.delete_label(name, actor))
+
+    def suggest_labels(self) -> None:
+        from tunehive.core.labeling.suggest import suggest_labels
+
+        page = self.labeling_page
+        page.show_status(self.tr("Loading the embedding model (downloaded once, about 470 MB)…"))
+        embedder = self._shared_embedder
+        self._change_labeling(lambda labeling: suggest_labels(labeling, embedder()))
+
+    def use_labels(self) -> None:
+        """Save the labels as a dataset and an eval set, and choose them."""
+        from tunehive.core.labeling.store import open_labeling
+        from tunehive.core.labeling.suggest import ExportedLabels, export_labels
+
+        project = self.project
+        page = self.labeling_page
+        record = page.snapshot.record
+        if project is None or record is None:
+            return
+
+        def done(exported: ExportedLabels) -> None:
+            self.dataset_step.load(exported.train_path)
+            if exported.eval_path is not None:
+                self.settings.setValue(LAST_EVAL_SET_KEY, str(exported.eval_path))
+                self.evaluation_page.set_eval_set(exported.eval_path)
+            page.show_status(
+                self.tr(
+                    "Saved %1 labeled texts for training and %2 for evaluation in the project's "
+                    "data folder. They are chosen as the dataset and the eval set."
+                )
+                .replace("%1", text.integer(exported.train_rows))
+                .replace("%2", text.integer(exported.eval_rows))
+            )
+
+        def failed(exc: Exception) -> None:
+            page.show_status(text.exception_message(exc), error=True)
+
+        run_in_background(
+            lambda: export_labels(project, open_labeling(project, record.labeling_id)),
+            done,
+            failed,
+        )
 
     # --- questions from the documents -------------------------------------------------------
 
