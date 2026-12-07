@@ -286,6 +286,18 @@ MESSAGES: Mapping[str, str] = {
     "questions.not_found": "There are no generated questions '{generation_id}' for this assistant.",
     "questions.empty_pair": "Write both a question and an answer.",
     "questions.none_approved": "Approve some questions first: only approved ones are saved.",
+    "labeling.not_found": "There is no labeling '{labeling_id}' in this project.",
+    "labeling.no_text_column": "Choose the column that holds the texts to label.",
+    "labeling.no_texts": "The column '{column}' has no text to label.",
+    "labeling.unknown_label": "There is no label '{label}' in this label set.",
+    "labeling.label_exists": "There is already a label '{label}'.",
+    "labeling.empty_label": "Write a name for the label.",
+    "labeling.label_too_long": "A label can be at most {limit} characters long.",
+    "labeling.too_many_labels": "A label set can have at most {limit} labels.",
+    "labeling.nothing_labeled": "Label some texts first: only labeled texts are saved.",
+    "labeling.nothing_to_train": (
+        "All labeled texts were held out for evaluation. Label more texts first."
+    ),
     "template.unknown": "There is no task template '{template_id}'.",
     "template.not_found": (
         "This assistant uses version {version} of the task template '{template_id}', which "

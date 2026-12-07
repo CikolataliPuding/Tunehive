@@ -192,6 +192,173 @@
     </message>
 </context>
 <context>
+    <name>AnalysisDialog</name>
+    <message>
+        <source>Analysis of %1</source>
+        <translation>%1 analizi</translation>
+    </message>
+    <message>
+        <source>Rows</source>
+        <translation>Satır</translation>
+    </message>
+    <message>
+        <source>Kind</source>
+        <translation>Tür</translation>
+    </message>
+    <message>
+        <source>Repeated</source>
+        <translation>Tekrar eden</translation>
+    </message>
+    <message>
+        <source>Empty</source>
+        <translation>Boş</translation>
+    </message>
+    <message>
+        <source>Labels</source>
+        <translation>Etiketler</translation>
+    </message>
+    <message>
+        <source>Label</source>
+        <translation>Etiket</translation>
+    </message>
+    <message>
+        <source>Share</source>
+        <translation>Pay</translation>
+    </message>
+    <message>
+        <source>Columns</source>
+        <translation>Sütunlar</translation>
+    </message>
+    <message>
+        <source>Column</source>
+        <translation>Sütun</translation>
+    </message>
+    <message>
+        <source>Filled</source>
+        <translation>Dolu</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Tip</translation>
+    </message>
+    <message>
+        <source>Different values</source>
+        <translation>Farklı değer</translation>
+    </message>
+    <message>
+        <source>Topics</source>
+        <translation>Konular</translation>
+    </message>
+    <message>
+        <source>Group by topic</source>
+        <translation>Konuya göre grupla</translation>
+    </message>
+    <message>
+        <source>Groups similar texts with the local embedding model (downloaded once, about 470 MB). Useful for unlabeled data: each group may need a label.</source>
+        <translation>Benzer metinleri yerel embedding modeliyle gruplar (bir kez indirilir, yaklaşık 470 MB). Etiketsiz veride işe yarar: her grup bir etiket gerektirebilir.</translation>
+    </message>
+    <message>
+        <source>Texts</source>
+        <translation>Metinler</translation>
+    </message>
+    <message>
+        <source>Telling words</source>
+        <translation>Ayırt edici kelimeler</translation>
+    </message>
+    <message>
+        <source>Example</source>
+        <translation>Örnek</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Kapat</translation>
+    </message>
+    <message>
+        <source>Instruction</source>
+        <translation>Talimat</translation>
+    </message>
+    <message>
+        <source>Chat</source>
+        <translation>Sohbet</translation>
+    </message>
+    <message>
+        <source>Texts with labels</source>
+        <translation>Etiketli metinler</translation>
+    </message>
+    <message>
+        <source>Text column: %1</source>
+        <translation>Metin sütunu: %1</translation>
+    </message>
+    <message>
+        <source>Text length: %1 to %2 characters, half are under %3.</source>
+        <translation>Metin uzunluğu: %1 ile %2 karakter arası, yarısı %3 karakterin altında.</translation>
+    </message>
+    <message>
+        <source>%1 rows are longer than %2 characters and may be cut in training.</source>
+        <translation>%1 satır %2 karakterden uzun; eğitimde kesilebilir.</translation>
+    </message>
+    <message>
+        <source>Turkish</source>
+        <translation>Türkçe</translation>
+    </message>
+    <message>
+        <source>English</source>
+        <translation>İngilizce</translation>
+    </message>
+    <message>
+        <source>other</source>
+        <translation>diğer</translation>
+    </message>
+    <message>
+        <source>Languages (a rough guess): %1</source>
+        <translation>Diller (kaba bir tahmin): %1</translation>
+    </message>
+    <message>
+        <source>%1 rows repeat an earlier row; training uses each text once.</source>
+        <translation>%1 satır önceki bir satırı tekrar ediyor; eğitim her metni bir kez kullanır.</translation>
+    </message>
+    <message>
+        <source>Column %1: %2 labeled, %3 without a label, %4 different labels.</source>
+        <translation>%1 sütunu: %2 etiketli, %3 etiketsiz, %4 farklı etiket.</translation>
+    </message>
+    <message>
+        <source>The labels are uneven: the most common has %1 times the rows of the rarest.</source>
+        <translation>Etiketler dengesiz: en yaygın etiket, en nadir olanın %1 katı satıra sahip.</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Metin</translation>
+    </message>
+    <message>
+        <source>Number</source>
+        <translation>Sayı</translation>
+    </message>
+    <message>
+        <source>Yes/no</source>
+        <translation>Evet/hayır</translation>
+    </message>
+    <message>
+        <source>List</source>
+        <translation>Liste</translation>
+    </message>
+    <message>
+        <source>Object</source>
+        <translation>Nesne</translation>
+    </message>
+    <message>
+        <source>Mixed</source>
+        <translation>Karışık</translation>
+    </message>
+    <message>
+        <source>Grouping the texts by topic…</source>
+        <translation>Metinler konuya göre gruplanıyor…</translation>
+    </message>
+    <message>
+        <source>%1 groups. The words are the ones that set each group apart.</source>
+        <translation>%1 grup. Kelimeler, her grubu diğerlerinden ayıranlar.</translation>
+    </message>
+</context>
+<context>
     <name>ApproachCard</name>
     <message>
         <source>Recommended approach</source>
@@ -260,6 +427,25 @@
     <message>
         <source>Open Publish</source>
         <translation>Yayınla&apos;yı aç</translation>
+    </message>
+</context>
+<context>
+    <name>ColumnsDialog</name>
+    <message>
+        <source>Label %1</source>
+        <translation>%1 dosyasını etiketle</translation>
+    </message>
+    <message>
+        <source>None: nothing is labeled yet</source>
+        <translation>Yok: henüz hiçbir şey etiketli değil</translation>
+    </message>
+    <message>
+        <source>Texts</source>
+        <translation>Metinler</translation>
+    </message>
+    <message>
+        <source>Existing labels</source>
+        <translation>Mevcut etiketler</translation>
     </message>
 </context>
 <context>
@@ -584,6 +770,14 @@
     <message>
         <source>See every row, find likely problems, fix them and save a new file.</source>
         <translation>Her satırı görün, olası sorunları bulun, düzeltin ve yeni bir dosya olarak kaydedin.</translation>
+    </message>
+    <message>
+        <source>Analyze…</source>
+        <translation>Analiz et…</translation>
+    </message>
+    <message>
+        <source>Columns, repeated and empty rows, lengths, languages, labels and topics.</source>
+        <translation>Sütunlar, tekrar eden ve boş satırlar, uzunluklar, diller, etiketler ve konular.</translation>
     </message>
     <message>
         <source>Continue to model</source>
@@ -1424,6 +1618,201 @@
     </message>
 </context>
 <context>
+    <name>LabelingPage</name>
+    <message>
+        <source>Labels</source>
+        <translation>Etiketler</translation>
+    </message>
+    <message>
+        <source>Give texts labels: in a table, or one by one with number keys. Labels already in the file are kept, and new labels can be added at any time. A local model suggests labels from the ones you gave.</source>
+        <translation>Metinlere etiket verin: tabloda ya da rakam tuşlarıyla tek tek. Dosyadaki etiketler korunur, istediğiniz zaman yeni etiket ekleyebilirsiniz. Yerel bir model, verdiğiniz etiketlerden yola çıkarak öneri yapar.</translation>
+    </message>
+    <message>
+        <source>Label a file…</source>
+        <translation>Dosya etiketle…</translation>
+    </message>
+    <message>
+        <source>Nothing to label yet</source>
+        <translation>Henüz etiketlenecek bir şey yok</translation>
+    </message>
+    <message>
+        <source>Choose a JSONL, CSV or Parquet file with a text column. It may be labeled, partly labeled or not labeled at all.</source>
+        <translation>Metin sütunu olan bir JSONL, CSV ya da Parquet dosyası seçin. Etiketli, kısmen etiketli ya da hiç etiketsiz olabilir.</translation>
+    </message>
+    <message>
+        <source>Suggest labels</source>
+        <translation>Etiket öner</translation>
+    </message>
+    <message>
+        <source>Suggest a label for every unlabeled text from the labeled ones (local).</source>
+        <translation>Etiketli metinlerden yola çıkarak her etiketsiz metne bir etiket önerir (yerel).</translation>
+    </message>
+    <message>
+        <source>Use labels</source>
+        <translation>Etiketleri kullan</translation>
+    </message>
+    <message>
+        <source>Save the labeled texts as a training dataset and an eval set.</source>
+        <translation>Etiketli metinleri bir eğitim veri seti ve bir değerlendirme seti olarak kaydeder.</translation>
+    </message>
+    <message>
+        <source>Table</source>
+        <translation>Tablo</translation>
+    </message>
+    <message>
+        <source>Quick labeling</source>
+        <translation>Hızlı etiketleme</translation>
+    </message>
+    <message>
+        <source>Label set</source>
+        <translation>Etiket seti</translation>
+    </message>
+    <message>
+        <source>Add</source>
+        <translation>Ekle</translation>
+    </message>
+    <message>
+        <source>Rename</source>
+        <translation>Yeniden adlandır</translation>
+    </message>
+    <message>
+        <source>Merge into…</source>
+        <translation>Birleştir…</translation>
+    </message>
+    <message>
+        <source>Delete</source>
+        <translation>Sil</translation>
+    </message>
+    <message>
+        <source>Show</source>
+        <translation>Göster</translation>
+    </message>
+    <message>
+        <source>#</source>
+        <translation>#</translation>
+    </message>
+    <message>
+        <source>Text</source>
+        <translation>Metin</translation>
+    </message>
+    <message>
+        <source>Label</source>
+        <translation>Etiket</translation>
+    </message>
+    <message>
+        <source>Suggested</source>
+        <translation>Önerilen</translation>
+    </message>
+    <message>
+        <source>By</source>
+        <translation>Veren</translation>
+    </message>
+    <message>
+        <source>Give this label</source>
+        <translation>Bu etiketi ver</translation>
+    </message>
+    <message>
+        <source>Accept suggestions</source>
+        <translation>Önerileri kabul et</translation>
+    </message>
+    <message>
+        <source>Remove label</source>
+        <translation>Etiketi kaldır</translation>
+    </message>
+    <message>
+        <source>Skip (S)</source>
+        <translation>Atla (S)</translation>
+    </message>
+    <message>
+        <source>Undo (Backspace)</source>
+        <translation>Geri al (Backspace)</translation>
+    </message>
+    <message>
+        <source>Accept suggestion (Enter)</source>
+        <translation>Öneriyi kabul et (Enter)</translation>
+    </message>
+    <message>
+        <source>%1 · %2</source>
+        <translation>%1 · %2</translation>
+    </message>
+    <message>
+        <source>All texts</source>
+        <translation>Tüm metinler</translation>
+    </message>
+    <message>
+        <source>Without a label</source>
+        <translation>Etiketsiz olanlar</translation>
+    </message>
+    <message>
+        <source>With a label</source>
+        <translation>Etiketli olanlar</translation>
+    </message>
+    <message>
+        <source>Label: %1</source>
+        <translation>Etiket: %1</translation>
+    </message>
+    <message>
+        <source>the file</source>
+        <translation>dosya</translation>
+    </message>
+    <message>
+        <source>%1 of %2 texts are labeled. Texts from %3, column %4.</source>
+        <translation>%2 metnin %1 tanesi etiketli. Metinler %3 dosyasının %4 sütunundan.</translation>
+    </message>
+    <message>
+        <source>%1 of %2 labeled</source>
+        <translation>Etiketlenen: %1 / %2</translation>
+    </message>
+    <message>
+        <source>Every text is labeled or skipped.</source>
+        <translation>Tüm metinler etiketlendi ya da atlandı.</translation>
+    </message>
+    <message>
+        <source>Choose a file to label.</source>
+        <translation>Etiketlemek için bir dosya seçin.</translation>
+    </message>
+    <message>
+        <source>Suggested: %1 (sure: %2)</source>
+        <translation>Öneri: %1 (eminlik: %2)</translation>
+    </message>
+    <message>
+        <source>Press a number to give its label.</source>
+        <translation>Etiket vermek için bir rakama basın.</translation>
+    </message>
+    <message>
+        <source>New label</source>
+        <translation>Yeni etiket</translation>
+    </message>
+    <message>
+        <source>Label name</source>
+        <translation>Etiket adı</translation>
+    </message>
+    <message>
+        <source>Rename label</source>
+        <translation>Etiketi yeniden adlandır</translation>
+    </message>
+    <message>
+        <source>New name for %1</source>
+        <translation>%1 için yeni ad</translation>
+    </message>
+    <message>
+        <source>Merge labels</source>
+        <translation>Etiketleri birleştir</translation>
+    </message>
+    <message>
+        <source>Move every text labeled %1 to:</source>
+        <translation>%1 etiketli tüm metinleri şuraya taşı:</translation>
+    </message>
+    <message>
+        <source>Choose a file to label</source>
+        <translation>Etiketlenecek dosyayı seçin</translation>
+    </message>
+    <message>
+        <source>Datasets (*.jsonl *.csv *.parquet);;All files (*)</source>
+        <translation>Veri setleri (*.jsonl *.csv *.parquet);;Tüm dosyalar (*)</translation>
+    </message>
+</context>
+<context>
     <name>LatestRunCard</name>
     <message>
         <source>Latest run</source>
@@ -1624,6 +2013,10 @@
         <translation>Veri seti</translation>
     </message>
     <message>
+        <source>Labels</source>
+        <translation>Etiketler</translation>
+    </message>
+    <message>
         <source>Documents</source>
         <translation>Belgeler</translation>
     </message>
@@ -1654,6 +2047,22 @@
     <message>
         <source>Publish</source>
         <translation>Yayınla</translation>
+    </message>
+    <message>
+        <source>Reading the texts…</source>
+        <translation>Metinler okunuyor…</translation>
+    </message>
+    <message>
+        <source>Delete %1?</source>
+        <translation>%1 silinsin mi?</translation>
+    </message>
+    <message>
+        <source>%1 texts with this label will have no label. The history keeps it.</source>
+        <translation>Bu etiketi taşıyan %1 metin etiketsiz kalacak. Geçmiş kaydı bunu saklar.</translation>
+    </message>
+    <message>
+        <source>Saved %1 labeled texts for training and %2 for evaluation in the project&apos;s data folder. They are chosen as the dataset and the eval set.</source>
+        <translation>%1 etiketli metin eğitim, %2 metin değerlendirme için projenin data klasörüne kaydedildi. Veri seti ve değerlendirme seti olarak seçildiler.</translation>
     </message>
     <message>
         <source>Loading the model (downloaded once)…</source>
@@ -3540,6 +3949,46 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
     <message>
         <source>Approve some questions first: only approved ones are saved.</source>
         <translation>Önce bazı soruları onaylayın: yalnızca onaylananlar kaydedilir.</translation>
+    </message>
+    <message>
+        <source>There is no labeling &apos;{labeling_id}&apos; in this project.</source>
+        <translation>Bu projede &apos;{labeling_id}&apos; adlı bir etiketleme yok.</translation>
+    </message>
+    <message>
+        <source>Choose the column that holds the texts to label.</source>
+        <translation>Etiketlenecek metinlerin bulunduğu sütunu seçin.</translation>
+    </message>
+    <message>
+        <source>The column &apos;{column}&apos; has no text to label.</source>
+        <translation>&apos;{column}&apos; sütununda etiketlenecek metin yok.</translation>
+    </message>
+    <message>
+        <source>There is no label &apos;{label}&apos; in this label set.</source>
+        <translation>Bu etiket setinde &apos;{label}&apos; adlı bir etiket yok.</translation>
+    </message>
+    <message>
+        <source>There is already a label &apos;{label}&apos;.</source>
+        <translation>&apos;{label}&apos; adlı bir etiket zaten var.</translation>
+    </message>
+    <message>
+        <source>Write a name for the label.</source>
+        <translation>Etiket için bir ad yazın.</translation>
+    </message>
+    <message>
+        <source>A label can be at most {limit} characters long.</source>
+        <translation>Bir etiket en fazla {limit} karakter olabilir.</translation>
+    </message>
+    <message>
+        <source>A label set can have at most {limit} labels.</source>
+        <translation>Bir etiket setinde en fazla {limit} etiket olabilir.</translation>
+    </message>
+    <message>
+        <source>Label some texts first: only labeled texts are saved.</source>
+        <translation>Önce bazı metinleri etiketleyin: yalnızca etiketli metinler kaydedilir.</translation>
+    </message>
+    <message>
+        <source>All labeled texts were held out for evaluation. Label more texts first.</source>
+        <translation>Etiketli metinlerin hepsi değerlendirmeye ayrıldı. Önce daha fazla metin etiketleyin.</translation>
     </message>
     <message>
         <source>There is no task template &apos;{template_id}&apos;.</source>

@@ -338,6 +338,18 @@ CORE_MESSAGES = (
     ),
     QT_TRANSLATE_NOOP("StudioText", "Write both a question and an answer."),
     QT_TRANSLATE_NOOP("StudioText", "Approve some questions first: only approved ones are saved."),
+    QT_TRANSLATE_NOOP("StudioText", "There is no labeling '{labeling_id}' in this project."),
+    QT_TRANSLATE_NOOP("StudioText", "Choose the column that holds the texts to label."),
+    QT_TRANSLATE_NOOP("StudioText", "The column '{column}' has no text to label."),
+    QT_TRANSLATE_NOOP("StudioText", "There is no label '{label}' in this label set."),
+    QT_TRANSLATE_NOOP("StudioText", "There is already a label '{label}'."),
+    QT_TRANSLATE_NOOP("StudioText", "Write a name for the label."),
+    QT_TRANSLATE_NOOP("StudioText", "A label can be at most {limit} characters long."),
+    QT_TRANSLATE_NOOP("StudioText", "A label set can have at most {limit} labels."),
+    QT_TRANSLATE_NOOP("StudioText", "Label some texts first: only labeled texts are saved."),
+    QT_TRANSLATE_NOOP(
+        "StudioText", "All labeled texts were held out for evaluation. Label more texts first."
+    ),
     QT_TRANSLATE_NOOP("StudioText", "There is no task template '{template_id}'."),
     QT_TRANSLATE_NOOP(
         "StudioText",

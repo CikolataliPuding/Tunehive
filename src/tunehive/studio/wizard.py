@@ -72,6 +72,8 @@ class DatasetStep(QWidget):
     continue_requested = Signal()
     edit_requested = Signal(object)
     """The dataset ``Path`` to review and fix."""
+    analyze_requested = Signal(object)
+    """The dataset ``Path`` to analyze."""
     changed = Signal()
     fetch_requested = Signal(object)
     """A :class:`~tunehive.core.datasets.sources.DatasetRef` the user chose to download."""
@@ -128,6 +130,12 @@ class DatasetStep(QWidget):
             self.tr("See every row, find likely problems, fix them and save a new file.")
         )
         self.review.hide()
+        self.analyze = QPushButton(self.tr("Analyze…"))
+        self.analyze.setToolTip(
+            self.tr("Columns, repeated and empty rows, lengths, languages, labels and topics.")
+        )
+        self.analyze.hide()
+        footer.addWidget(self.analyze)
         footer.addWidget(self.review)
         self.next = QPushButton(self.tr("Continue to model"))
         self.next.setObjectName("Primary")
@@ -138,6 +146,9 @@ class DatasetStep(QWidget):
         self.choose.clicked.connect(self._ask_file)
         self.from_hub.clicked.connect(self._ask_hub_dataset)
         self.next.clicked.connect(self.continue_requested)
+        self.analyze.clicked.connect(
+            lambda: self.analyze_requested.emit(self.last_path) if self.last_path else None
+        )
         self.review.clicked.connect(
             lambda: self.edit_requested.emit(self.last_path) if self.last_path else None
         )
@@ -181,6 +192,7 @@ class DatasetStep(QWidget):
     def load(self, path: Path) -> None:
         self.last_path = path
         self.review.show()
+        self.analyze.show()
         self.path.setText(f"{path.parent.name}/{path.name}" if path.parent.name else path.name)
         self.path.setToolTip(str(path))
         self._set_status(self.tr("Checking the dataset…"), error=False)

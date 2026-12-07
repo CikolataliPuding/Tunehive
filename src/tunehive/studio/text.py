@@ -50,6 +50,15 @@ def integer(value: int) -> str:
     return QLocale().toString(int(value))
 
 
+def percent(share: float) -> str:
+    """A share of 0..1 as a whole percentage in the UI locale ("%42" in Turkish)."""
+    locale = QLocale()
+    value = locale.toString(round(share * 100))
+    if locale.language() == QLocale.Language.Turkish:
+        return f"%{value}"
+    return f"{value}%"
+
+
 def file_size(size_bytes: int) -> str:
     """A file size in KB, MB or GB, whichever reads best."""
     if size_bytes >= 1024**3:
