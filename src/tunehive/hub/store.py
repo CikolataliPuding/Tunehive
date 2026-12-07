@@ -43,6 +43,7 @@ CLIENT_EVENT_TYPES = frozenset(
     {
         "assistant.created",
         "dataset.loaded",
+        "dataset.masked",
         "training.started",
         "training.progress",
         "training.finished",

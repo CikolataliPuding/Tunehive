@@ -74,6 +74,8 @@ class DatasetStep(QWidget):
     """The dataset ``Path`` to review and fix."""
     analyze_requested = Signal(object)
     """The dataset ``Path`` to analyze."""
+    privacy_requested = Signal(object)
+    """The dataset ``Path`` to check for personal data."""
     changed = Signal()
     fetch_requested = Signal(object)
     """A :class:`~tunehive.core.datasets.sources.DatasetRef` the user chose to download."""
@@ -135,7 +137,13 @@ class DatasetStep(QWidget):
             self.tr("Columns, repeated and empty rows, lengths, languages, labels and topics.")
         )
         self.analyze.hide()
+        self.privacy = QPushButton(self.tr("Personal data…"))
+        self.privacy.setToolTip(
+            self.tr("Find e-mail addresses, phone numbers, ID numbers and more, and mask them.")
+        )
+        self.privacy.hide()
         footer.addWidget(self.analyze)
+        footer.addWidget(self.privacy)
         footer.addWidget(self.review)
         self.next = QPushButton(self.tr("Continue to model"))
         self.next.setObjectName("Primary")
@@ -151,6 +159,9 @@ class DatasetStep(QWidget):
         )
         self.review.clicked.connect(
             lambda: self.edit_requested.emit(self.last_path) if self.last_path else None
+        )
+        self.privacy.clicked.connect(
+            lambda: self.privacy_requested.emit(self.last_path) if self.last_path else None
         )
         self.last_path: Path | None = None
         self._show(None)
@@ -193,6 +204,7 @@ class DatasetStep(QWidget):
         self.last_path = path
         self.review.show()
         self.analyze.show()
+        self.privacy.show()
         self.path.setText(f"{path.parent.name}/{path.name}" if path.parent.name else path.name)
         self.path.setToolTip(str(path))
         self._set_status(self.tr("Checking the dataset…"), error=False)

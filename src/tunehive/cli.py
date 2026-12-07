@@ -80,6 +80,7 @@ from tunehive.core.training.process import TrainingProcess
 from tunehive.protocol.events import (
     AssistantCreated,
     DatasetLoaded,
+    DatasetMasked,
     EvaluationDone,
     Event,
     FeedbackReceived,
@@ -238,6 +239,7 @@ def _parser() -> argparse.ArgumentParser:
     qshow.add_argument("generation_id", nargs="?", help="default: the latest")
     qshow.add_argument("--all", action="store_true", help="also the pairs the checks kept out")
     project_option(qshow)
+    _add_privacy_commands(commands, project_option)
     ksearch = knowledge_commands.add_parser("search", help="find passages for a question")
     ksearch.set_defaults(handler=_knowledge_search)
     ksearch.add_argument("assistant_id")
@@ -1519,6 +1521,137 @@ def _questions_show(args: argparse.Namespace) -> int:
     return 0
 
 
+# --- personal data -------------------------------------------------------------------
+
+
+def _add_privacy_commands(commands: Any, project_option: Callable[[Any], None]) -> None:
+    privacy = commands.add_parser(
+        "privacy", help="find and mask personal data, the way a masking profile says"
+    )
+    sub = privacy.add_subparsers(dest="privacy_command", required=True)
+    scan = sub.add_parser("scan", help="count personal data in a dataset (changes nothing)")
+    scan.set_defaults(handler=_privacy_scan)
+    scan.add_argument("file", type=Path)
+    scan.add_argument("--profile", help="a saved profile's name or a profile file")
+    scan.add_argument("--examples", type=int, default=3, help="examples to show per kind")
+    project_option(scan)
+    save = sub.add_parser("profile", help="save a masking profile")
+    save.set_defaults(handler=_privacy_profile)
+    save.add_argument("name")
+    save.add_argument("--mask", default="", help="kinds to mask, e.g. email,phone")
+    save.add_argument("--remove", default="", help="kinds whose rows are left out")
+    save.add_argument("--style", choices=["tag", "pseudonym", "partial"], default="tag")
+    save.add_argument("--allow", action="append", default=[], help="a value never masked")
+    save.add_argument("--column", action="append", default=None, help="only these columns")
+    save.add_argument(
+        "--words", action="append", default=[], help="NAME=FILE: a detector for a word list"
+    )
+    save.add_argument(
+        "--pattern", action="append", default=[], help="NAME=REGEX: a detector for a pattern"
+    )
+    project_option(save)
+    profiles = sub.add_parser("profiles", help="list the saved masking profiles")
+    profiles.set_defaults(handler=_privacy_profiles)
+    project_option(profiles)
+    mask = sub.add_parser("mask", help="write a masked copy into the project's data folder")
+    mask.set_defaults(handler=_privacy_mask)
+    mask.add_argument("file", type=Path)
+    mask.add_argument("--profile", required=True, help="a saved profile's name or a profile file")
+    mask.add_argument("--assistant", default=None, help="record a dataset.masked event for it")
+    project_option(mask)
+
+
+def _split_kinds(value: str) -> list[str]:
+    return [kind.strip() for kind in value.split(",") if kind.strip()]
+
+
+def _named(value: str) -> tuple[str, str]:
+    name, sep, rest = value.partition("=")
+    if not sep or not name.strip():
+        raise TunehiveError("privacy.bad_detector_name", name=value)
+    return name.strip(), rest
+
+
+def _privacy_profile(args: argparse.Namespace) -> int:
+    from tunehive.core.privacy.masking import (
+        CustomDetector,
+        MaskingProfile,
+        Rule,
+        save_profile,
+    )
+
+    custom = [
+        CustomDetector(name=name, words=Path(file).read_text("utf-8").splitlines())
+        for name, file in map(_named, args.words)
+    ]
+    custom += [
+        CustomDetector(name=name, pattern=regex) for name, regex in map(_named, args.pattern)
+    ]
+    rules = [Rule(detector=k, action="mask", style=args.style) for k in _split_kinds(args.mask)]
+    rules += [Rule(detector=k, action="remove_row") for k in _split_kinds(args.remove)]
+    profile = MaskingProfile(
+        name=args.name, rules=rules, custom=custom, columns=args.column, allow=args.allow
+    )
+    path = save_profile(Project.open(args.project), profile)
+    print(f"Saved the masking profile to {path}")
+    return 0
+
+
+def _privacy_profiles(args: argparse.Namespace) -> int:
+    from tunehive.core.privacy.masking import list_profiles
+
+    profiles = list_profiles(Project.open(args.project))
+    if not profiles:
+        print("No masking profiles yet. Save one with: tunehive privacy profile NAME --mask ...")
+    for profile in profiles:
+        acting = [f"{r.detector}: {r.action}" for r in profile.rules if r.action != "keep"]
+        print(f"{profile.name}  ({', '.join(acting) or 'keeps everything'})")
+    return 0
+
+
+def _privacy_scan(args: argparse.Namespace) -> int:
+    from tunehive.core.datasets.loading import read_rows
+    from tunehive.core.privacy.masking import MaskingProfile, load_profile, scan_rows
+
+    project = Project.open(args.project) if args.profile else None
+    profile = load_profile(project, args.profile) if args.profile else MaskingProfile(name="scan")
+    report = scan_rows(read_rows(args.file), profile)
+    print(f"{report.rows} rows scanned.")
+    for scan in report.detectors:
+        allowed = f", {scan.allowed} allowed" if scan.allowed else ""
+        action = profile.rule(scan.detector).action
+        print(f"{scan.detector}: {scan.found} found in {scan.rows} rows{allowed} -> {action}")
+        for example in scan.examples[: args.examples]:
+            print(
+                f"  row {example.row + 1}, {example.field}: …{example.before} "
+                f"[{example.value}] {example.after}…"
+            )
+    return 0
+
+
+def _privacy_mask(args: argparse.Namespace) -> int:
+    from tunehive.core.privacy.masking import load_profile, write_masked_copy
+
+    project = Project.open(args.project)
+    profile = load_profile(project, args.profile)
+    identity = load_or_create_identity()
+    if args.assistant is not None:
+        project.get_assistant(args.assistant)
+    with project.event_log() as log:
+        record = write_masked_copy(
+            project,
+            args.file,
+            profile,
+            identity.user_id,
+            assistant_id=args.assistant,
+            sink=_print_and_store(log),
+        )
+    masked = ", ".join(f"{kind} {count}" for kind, count in record.masked.items()) or "nothing"
+    print(f"Masked: {masked}. Rows left out: {record.removed_rows} of {record.rows_in}.")
+    print(f"Wrote {project.root / 'data' / record.output_file} (the source file is unchanged).")
+    return 0
+
+
 def _evaluate(args: argparse.Namespace) -> int:
     if _evaluation_subject(args) is None:
         return EXIT_BAD_INPUT
@@ -1799,6 +1932,10 @@ def format_event(event: Event) -> str:
             return f"Rolled back from {p.from_version_id} to {event.version_id}"
         case KnowledgeIndexed(payload=p):
             return f"Knowledge indexed: {p.documents} documents, {p.chunks} passages"
+        case DatasetMasked(payload=p):
+            masked = sum(p.masked.values())
+            removed = sum(p.removed_rows.values())
+            return f"Dataset masked: {masked} values masked, {removed} of {p.rows_in} rows left out"
         case QuestionsGenerated(payload=p):
             return (
                 f"Questions generated with {p.model_id}: {p.generated} written, "

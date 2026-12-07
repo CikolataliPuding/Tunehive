@@ -113,6 +113,7 @@ from tunehive.studio.labeling import LabelingPage, LabelingSnapshot
 from tunehive.studio.notify import Notifier
 from tunehive.studio.pages import NewAssistantDialog, OverviewPage, WelcomePage
 from tunehive.studio.palette import Command, run_palette
+from tunehive.studio.privacy import PrivacyDialog
 from tunehive.studio.publish import PublishPage
 from tunehive.studio.questions import QuestionsPage, QuestionsSnapshot
 from tunehive.studio.screens import Screen
@@ -359,6 +360,7 @@ class MainWindow(QMainWindow):
         self.dataset_step.fetch_requested.connect(self.fetch_dataset)
         self.dataset_step.edit_requested.connect(self.open_editor)
         self.dataset_step.analyze_requested.connect(self.analyze_dataset)
+        self.dataset_step.privacy_requested.connect(self.check_personal_data)
         labels = self.labeling_page
         labels.file_chosen.connect(self.start_labeling)
         labels.labeling_selected.connect(self.load_labeling)
@@ -952,6 +954,55 @@ class MainWindow(QMainWindow):
             dialog.show()
 
         run_in_background(work, show, self._on_error)
+
+    def check_personal_data(self, path: Path) -> None:
+        """Open the personal data check for a dataset file (read in the background)."""
+        from tunehive.core.datasets.loading import read_rows
+        from tunehive.core.privacy.masking import (
+            DATA_DIR,
+            MaskingProfile,
+            MaskingRecord,
+            list_profiles,
+            save_profile,
+            scan_rows,
+            write_masked_copy,
+        )
+
+        project = self.project
+        if project is None:
+            return
+        actor, assistant_id = self.identity.user_id, self.assistant_id
+
+        def read() -> tuple[list[dict[str, Any]], list[MaskingProfile]]:
+            return read_rows(path), list_profiles(project)
+
+        def apply(profile: MaskingProfile) -> MaskingRecord:
+            with project.event_log() as log:
+                return write_masked_copy(
+                    project, path, profile, actor, assistant_id=assistant_id, sink=log.record
+                )
+
+        def save(profile: MaskingProfile) -> None:
+            save_profile(project, profile)
+
+        def show(result: tuple[list[dict[str, Any]], list[MaskingProfile]]) -> None:
+            rows, profiles = result
+            columns = list(dict.fromkeys(column for row in rows for column in row))
+            dialog = PrivacyDialog(
+                path.name,
+                columns,
+                profiles,
+                scan=lambda profile: scan_rows(rows, profile),
+                apply=apply,
+                save=save,
+                output_folder=project.root / DATA_DIR,
+                parent=self,
+            )
+            dialog.masked.connect(self.dataset_step.load)
+            dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+            dialog.show()
+
+        run_in_background(read, show, self._on_error)
 
     def _shared_embedder(self) -> Any:
         """The default embedding model, loaded once and shared (documents, labels)."""

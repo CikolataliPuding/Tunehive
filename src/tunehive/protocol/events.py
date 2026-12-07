@@ -142,6 +142,28 @@ class DatasetLoaded(_EventBase):
     payload: DatasetLoadedPayload
 
 
+MaskedKind = Literal["email", "url", "iban", "card", "id_number", "ip", "phone", "custom"]
+
+
+class DatasetMaskedPayload(_Model):
+    masking_id: Id
+    profile_sha256: Id
+    rows_in: int = Field(ge=0)
+    rows_out: int = Field(ge=0)
+    masked: dict[MaskedKind, int] = Field(default_factory=dict)
+    """Values masked per kind; a profile's own detectors are added up as ``custom``."""
+    removed_rows: dict[MaskedKind, int] = Field(default_factory=dict)
+
+
+class DatasetMasked(_EventBase):
+    """A masked copy of a dataset was written. Counts only: never the values, the file
+    names or the profile's own patterns and word lists."""
+
+    required_ids = ("assistant_id",)
+    type: Literal["dataset.masked"] = "dataset.masked"
+    payload: DatasetMaskedPayload
+
+
 # --- training -------------------------------------------------------------------------
 
 
@@ -393,6 +415,7 @@ Event = Annotated[
     | UserOffline
     | AssistantCreated
     | DatasetLoaded
+    | DatasetMasked
     | TrainingStarted
     | TrainingProgress
     | TrainingFinished

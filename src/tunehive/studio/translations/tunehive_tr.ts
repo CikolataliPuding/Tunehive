@@ -780,6 +780,14 @@
         <translation>Sütunlar, tekrar eden ve boş satırlar, uzunluklar, diller, etiketler ve konular.</translation>
     </message>
     <message>
+        <source>Personal data…</source>
+        <translation>Kişisel veri…</translation>
+    </message>
+    <message>
+        <source>Find e-mail addresses, phone numbers, ID numbers and more, and mask them.</source>
+        <translation>E-posta adreslerini, telefon numaralarını, kimlik numaralarını ve daha fazlasını bulun ve maskeleyin.</translation>
+    </message>
+    <message>
         <source>Continue to model</source>
         <translation>Modele geç</translation>
     </message>
@@ -2714,6 +2722,209 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
     </message>
 </context>
 <context>
+    <name>PrivacyDialog</name>
+    <message>
+        <source>Personal data in %1</source>
+        <translation>%1 içindeki kişisel veriler</translation>
+    </message>
+    <message>
+        <source>What counts as personal data depends on the project, so nothing is masked until you choose it. Scan first: it only counts and shows examples. The file itself never changes; a masked copy goes into the project&apos;s data folder.</source>
+        <translation>Neyin kişisel veri sayılacağı projeye göre değişir, bu yüzden siz seçene kadar hiçbir şey maskelenmez. Önce tarayın: tarama yalnızca sayar ve örnek gösterir. Dosyanın kendisi hiç değişmez; maskelenmiş kopya projenin veri klasörüne yazılır.</translation>
+    </message>
+    <message>
+        <source>Profile</source>
+        <translation>Profil</translation>
+    </message>
+    <message>
+        <source>New profile</source>
+        <translation>Yeni profil</translation>
+    </message>
+    <message>
+        <source>Name</source>
+        <translation>Ad</translation>
+    </message>
+    <message>
+        <source>For example: Support tickets</source>
+        <translation>Örneğin: Destek talepleri</translation>
+    </message>
+    <message>
+        <source>Where and what to look for</source>
+        <translation>Nerede ve neye bakılacak</translation>
+    </message>
+    <message>
+        <source>Columns</source>
+        <translation>Sütunlar</translation>
+    </message>
+    <message>
+        <source>Your own words: names, customer codes, one per line</source>
+        <translation>Kendi kelimeleriniz: adlar, müşteri kodları, her satıra bir tane</translation>
+    </message>
+    <message>
+        <source>The stand-in&apos;s name, as in [NAME]</source>
+        <translation>Yerine yazılacak etiketin adı, [NAME] gibi</translation>
+    </message>
+    <message>
+        <source>Your own pattern (a regular expression)</source>
+        <translation>Kendi kalıbınız (düzenli ifade)</translation>
+    </message>
+    <message>
+        <source>For example: ORD-[0-9]{6}</source>
+        <translation>Örneğin: SIP-[0-9]{6}</translation>
+    </message>
+    <message>
+        <source>The stand-in&apos;s name, as in [CODE]</source>
+        <translation>Yerine yazılacak etiketin adı, [CODE] gibi</translation>
+    </message>
+    <message>
+        <source>Never mask these values, one per line (such as your own address)</source>
+        <translation>Bu değerleri hiç maskeleme, her satıra bir tane (örneğin kendi adresiniz)</translation>
+    </message>
+    <message>
+        <source>Scan</source>
+        <translation>Tara</translation>
+    </message>
+    <message>
+        <source>What was found and what to do with it</source>
+        <translation>Ne bulundu, ne yapılsın</translation>
+    </message>
+    <message>
+        <source>Not scanned yet.</source>
+        <translation>Henüz taranmadı.</translation>
+    </message>
+    <message>
+        <source>Kind</source>
+        <translation>Tür</translation>
+    </message>
+    <message>
+        <source>Found</source>
+        <translation>Bulunan</translation>
+    </message>
+    <message>
+        <source>Rows</source>
+        <translation>Satır</translation>
+    </message>
+    <message>
+        <source>What to do</source>
+        <translation>Ne yapılsın</translation>
+    </message>
+    <message>
+        <source>Stand-in</source>
+        <translation>Yerine</translation>
+    </message>
+    <message>
+        <source>Examples (only shown here, never saved)</source>
+        <translation>Örnekler (yalnızca burada gösterilir, hiç kaydedilmez)</translation>
+    </message>
+    <message>
+        <source>Save profile</source>
+        <translation>Profili kaydet</translation>
+    </message>
+    <message>
+        <source>Close</source>
+        <translation>Kapat</translation>
+    </message>
+    <message>
+        <source>Write masked copy</source>
+        <translation>Maskelenmiş kopyayı yaz</translation>
+    </message>
+    <message>
+        <source>E-mail addresses</source>
+        <translation>E-posta adresleri</translation>
+    </message>
+    <message>
+        <source>Phone numbers</source>
+        <translation>Telefon numaraları</translation>
+    </message>
+    <message>
+        <source>Turkish ID numbers (checked)</source>
+        <translation>T.C. kimlik numaraları (doğrulanmış)</translation>
+    </message>
+    <message>
+        <source>IBANs (checked)</source>
+        <translation>IBAN&apos;lar (doğrulanmış)</translation>
+    </message>
+    <message>
+        <source>Card numbers (checked)</source>
+        <translation>Kart numaraları (doğrulanmış)</translation>
+    </message>
+    <message>
+        <source>IP addresses</source>
+        <translation>IP adresleri</translation>
+    </message>
+    <message>
+        <source>Web addresses</source>
+        <translation>Web adresleri</translation>
+    </message>
+    <message>
+        <source>Your words</source>
+        <translation>Kelimeleriniz</translation>
+    </message>
+    <message>
+        <source>Your pattern</source>
+        <translation>Kalıbınız</translation>
+    </message>
+    <message>
+        <source>Keep</source>
+        <translation>Dokunma</translation>
+    </message>
+    <message>
+        <source>Mask</source>
+        <translation>Maskele</translation>
+    </message>
+    <message>
+        <source>Leave out the rows</source>
+        <translation>Satırları çıkar</translation>
+    </message>
+    <message>
+        <source>Numbered: %1</source>
+        <translation>Numaralı: %1</translation>
+    </message>
+    <message>
+        <source>Partly hidden</source>
+        <translation>Kısmen gizli</translation>
+    </message>
+    <message>
+        <source>Row %1, %2: …%3 [%4] %5…</source>
+        <translation>Satır %1, %2: …%3 [%4] %5…</translation>
+    </message>
+    <message>
+        <source>%1 found values are on the never-mask list.</source>
+        <translation>Bulunan değerlerden %1 tanesi maskelenmeyecekler listesinde.</translation>
+    </message>
+    <message>
+        <source>Nothing found.</source>
+        <translation>Hiçbir şey bulunmadı.</translation>
+    </message>
+    <message>
+        <source>Scanning…</source>
+        <translation>Taranıyor…</translation>
+    </message>
+    <message>
+        <source>%1 rows scanned: %2 values of %3 kinds found. Choose what to do with each.</source>
+        <translation>%1 satır tarandı: %3 türde %2 değer bulundu. Her biri için ne yapılacağını seçin.</translation>
+    </message>
+    <message>
+        <source>%1 rows scanned: nothing found.</source>
+        <translation>%1 satır tarandı: hiçbir şey bulunmadı.</translation>
+    </message>
+    <message>
+        <source>Saved the profile “%1”.</source>
+        <translation>“%1” profili kaydedildi.</translation>
+    </message>
+    <message>
+        <source>Everything is set to Keep: choose what to mask or leave out first.</source>
+        <translation>Her şey &quot;Dokunma&quot; olarak ayarlı: önce neyin maskeleneceğini ya da çıkarılacağını seçin.</translation>
+    </message>
+    <message>
+        <source>Writing the masked copy…</source>
+        <translation>Maskelenmiş kopya yazılıyor…</translation>
+    </message>
+    <message>
+        <source>Wrote %1 to the data folder: %2 values masked, %3 of %4 rows left out. It is chosen as the dataset; the source file is unchanged.</source>
+        <translation>%1 veri klasörüne yazıldı: %2 değer maskelendi, %4 satırdan %3 tanesi çıkarıldı. Veri seti olarak seçildi; kaynak dosya değişmedi.</translation>
+    </message>
+</context>
+<context>
     <name>PublishPage</name>
     <message>
         <source>Publish</source>
@@ -3435,6 +3646,10 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
         <translation>%3 için %1 belgeyi (%2 bölüm) dizinledi</translation>
     </message>
     <message>
+        <source>Masked %1 values in a dataset for %2 (%3 rows left out)</source>
+        <translation>%2 için bir veri setinde %1 değer maskelendi (%3 satır çıkarıldı)</translation>
+    </message>
+    <message>
         <source>Wrote %1 questions for %2 (%3 passed the checks)</source>
         <translation>%2 için %1 soru yazdı (%3 tanesi kontrollerden geçti)</translation>
     </message>
@@ -3989,6 +4204,30 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
     <message>
         <source>All labeled texts were held out for evaluation. Label more texts first.</source>
         <translation>Etiketli metinlerin hepsi değerlendirmeye ayrıldı. Önce daha fazla metin etiketleyin.</translation>
+    </message>
+    <message>
+        <source>&apos;{name}&apos; can&apos;t be the name of a detector: use small letters, digits and _, starting with a letter, and not a built-in name.</source>
+        <translation>&apos;{name}&apos; bir algılayıcının adı olamaz: harfle başlayan, küçük harf, rakam ve _ kullanın; yerleşik bir ad da olmasın.</translation>
+    </message>
+    <message>
+        <source>Give the detector &apos;{name}&apos; either a pattern or a word list.</source>
+        <translation>&apos;{name}&apos; algılayıcısına ya bir kalıp ya da bir kelime listesi verin.</translation>
+    </message>
+    <message>
+        <source>The pattern of &apos;{name}&apos; is not a valid regular expression.</source>
+        <translation>&apos;{name}&apos; kalıbı geçerli bir düzenli ifade değil.</translation>
+    </message>
+    <message>
+        <source>There is no detector &apos;{name}&apos;.</source>
+        <translation>&apos;{name}&apos; adında bir algılayıcı yok.</translation>
+    </message>
+    <message>
+        <source>&apos;{tag}&apos; can&apos;t be a tag: use letters, digits, _ and -, at most 30.</source>
+        <translation>&apos;{tag}&apos; etiket olamaz: en fazla 30 harf, rakam, _ ve - kullanın.</translation>
+    </message>
+    <message>
+        <source>There is no masking profile &apos;{name}&apos;.</source>
+        <translation>&apos;{name}&apos; adında bir maskeleme profili yok.</translation>
     </message>
     <message>
         <source>There is no task template &apos;{template_id}&apos;.</source>

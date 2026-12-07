@@ -298,6 +298,15 @@ MESSAGES: Mapping[str, str] = {
     "labeling.nothing_to_train": (
         "All labeled texts were held out for evaluation. Label more texts first."
     ),
+    "privacy.bad_detector_name": (
+        "'{name}' can't be the name of a detector: use small letters, digits and _, "
+        "starting with a letter, and not a built-in name."
+    ),
+    "privacy.pattern_or_words": "Give the detector '{name}' either a pattern or a word list.",
+    "privacy.bad_pattern": "The pattern of '{name}' is not a valid regular expression.",
+    "privacy.unknown_detector": "There is no detector '{name}'.",
+    "privacy.bad_tag": "'{tag}' can't be a tag: use letters, digits, _ and -, at most 30.",
+    "privacy.profile_not_found": "There is no masking profile '{name}'.",
     "template.unknown": "There is no task template '{template_id}'.",
     "template.not_found": (
         "This assistant uses version {version} of the task template '{template_id}', which "

@@ -350,6 +350,17 @@ CORE_MESSAGES = (
     QT_TRANSLATE_NOOP(
         "StudioText", "All labeled texts were held out for evaluation. Label more texts first."
     ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "'{name}' can't be the name of a detector: use small letters, digits and _, starting with a letter, and not a built-in name.",
+    ),
+    QT_TRANSLATE_NOOP("StudioText", "Give the detector '{name}' either a pattern or a word list."),
+    QT_TRANSLATE_NOOP("StudioText", "The pattern of '{name}' is not a valid regular expression."),
+    QT_TRANSLATE_NOOP("StudioText", "There is no detector '{name}'."),
+    QT_TRANSLATE_NOOP(
+        "StudioText", "'{tag}' can't be a tag: use letters, digits, _ and -, at most 30."
+    ),
+    QT_TRANSLATE_NOOP("StudioText", "There is no masking profile '{name}'."),
     QT_TRANSLATE_NOOP("StudioText", "There is no task template '{template_id}'."),
     QT_TRANSLATE_NOOP(
         "StudioText",
