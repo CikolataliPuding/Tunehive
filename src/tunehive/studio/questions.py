@@ -54,9 +54,12 @@ class QuestionsPage(QWidget):
     edit_requested = Signal(str, str, str)
     """A pair ID, the new question and the new answer."""
     export_requested = Signal()
+    dataset_requested = Signal()
+    """Show the Dataset tab, where the approved pairs were chosen."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
+        self.exporting = False
         self.snapshot = QuestionsSnapshot()
         self.busy = False
         self.generating = False
@@ -177,6 +180,16 @@ class QuestionsPage(QWidget):
         self.export.setObjectName("Primary")
         export_row.addWidget(self.export, 0, Qt.AlignmentFlag.AlignTop)
         review.addLayout(export_row)
+        # The result shows here, next to the button: the page's status line is at the
+        # top of the page, out of sight once the list is scrolled down to this button.
+        result_row = QHBoxLayout()
+        self.export_status = label("", "Secondary", word_wrap=True)
+        self.export_status.hide()
+        result_row.addWidget(self.export_status, 1)
+        self.open_dataset = QPushButton(self.tr("Open the dataset"))
+        self.open_dataset.hide()
+        result_row.addWidget(self.open_dataset, 0, Qt.AlignmentFlag.AlignTop)
+        review.addLayout(result_row)
         body.addWidget(self.review_card)
         layout.addWidget(self.content)
         layout.addStretch(1)
@@ -190,7 +203,8 @@ class QuestionsPage(QWidget):
         self.reject.clicked.connect(lambda: self._review("rejected"))
         self.reset.clicked.connect(lambda: self._review("pending"))
         self.save_edit.clicked.connect(self._save_edit)
-        self.export.clicked.connect(self.export_requested)
+        self.export.clicked.connect(self._export)
+        self.open_dataset.clicked.connect(self.dataset_requested)
         self.set_snapshot(self.snapshot)
 
     # --- data -----------------------------------------------------------------------------
@@ -244,6 +258,16 @@ class QuestionsPage(QWidget):
         self.status.setStyleSheet(f"color: {color};")
         self.status.setText(message)
         self.status.setVisible(bool(message))
+
+    def show_export_result(self, message: str, *, error: bool = False) -> None:
+        """What happened to "Use approved pairs", shown next to the button."""
+        self.exporting = False
+        color = COLORS["danger"] if error else COLORS["success"]
+        self.export_status.setStyleSheet(f"color: {color};")
+        self.export_status.setText(message)
+        self.export_status.show()
+        self.open_dataset.setVisible(not error)
+        self._update_buttons()
 
     # --- the table ------------------------------------------------------------------------
 
@@ -372,9 +396,22 @@ class QuestionsPage(QWidget):
         one = len(ids) == 1
         for widget in (self.question, self.answer, self.save_edit):
             widget.setEnabled(idle and one)
-        self.export.setEnabled(
-            idle and any(c.review == "approved" for c in self.snapshot.candidates)
+        approved = any(c.review == "approved" for c in self.snapshot.candidates)
+        self.export.setEnabled(idle and approved and not self.exporting)
+        self.export.setToolTip(
+            ""
+            if approved
+            else self.tr("Approve pairs first: select them in the list and press Approve.")
         )
+
+    def _export(self) -> None:
+        self.exporting = True
+        self.export_status.setStyleSheet(f"color: {COLORS['text_secondary']};")
+        self.export_status.setText(self.tr("Saving the approved pairs…"))
+        self.export_status.show()
+        self.open_dataset.hide()
+        self._update_buttons()
+        self.export_requested.emit()
 
     def _generate(self) -> None:
         model = self.model.text().strip() or DEFAULT_MODEL

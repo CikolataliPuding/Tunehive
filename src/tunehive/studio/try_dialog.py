@@ -22,7 +22,7 @@ from tunehive.core.evaluation.generation import GenerationSettings
 from tunehive.core.evaluation.trying import MAX_QUESTIONS, TryJob, TryProcess, TryResult
 from tunehive.studio import text
 from tunehive.studio.tasks import run_in_background
-from tunehive.studio.widgets import Card, label
+from tunehive.studio.widgets import Card, fit_to_screen, label
 
 
 class TryDialog(QDialog):
@@ -32,7 +32,7 @@ class TryDialog(QDialog):
         self.process: TryProcess | None = None
         self._started = 0.0
         self.setWindowTitle(self.tr("Try run %1").replace("%1", text.short_run(run_id)))
-        self.resize(900, 700)
+        fit_to_screen(self, 900, 700)
         layout = QVBoxLayout(self)
         layout.setSpacing(8)
         layout.addWidget(

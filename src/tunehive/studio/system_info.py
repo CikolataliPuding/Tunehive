@@ -25,7 +25,7 @@ from tunehive.studio import text
 from tunehive.studio.environment_dialog import EnvironmentPanel
 from tunehive.studio.tasks import run_in_background
 from tunehive.studio.theme import COLORS
-from tunehive.studio.widgets import dot, label
+from tunehive.studio.widgets import dot, fit_to_screen, label
 
 THIS_COMPUTER = "computer"
 HUB = "hub"
@@ -314,7 +314,7 @@ class SystemInfoDialog(QDialog):
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle(self.tr("System info"))
-        self.resize(640, 560)
+        fit_to_screen(self, 640, 560)
         layout = QVBoxLayout(self)
         self.tabs = QTabWidget()
         layout.addWidget(self.tabs, 1)

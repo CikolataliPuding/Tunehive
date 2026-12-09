@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any, TextIO, cast
 
 from pydantic import ValidationError
-from PySide6.QtCore import QEventLoop, QSettings, Qt, QTimer
+from PySide6.QtCore import QByteArray, QEventLoop, QSettings, Qt, QTimer
 from PySide6.QtGui import QCloseEvent, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
@@ -125,10 +125,12 @@ from tunehive.studio.tasks import run_in_background, run_with_progress, run_with
 from tunehive.studio.theme import THEME_KEY, ThemeName, apply_theme, current_theme
 from tunehive.studio.tokens_dialog import TokensDialog
 from tunehive.studio.try_dialog import TryDialog
+from tunehive.studio.widgets import fit_to_screen
 from tunehive.studio.wizard import DatasetStep, ModelStep, TrainingStep
 
 LAST_PROJECT_KEY = "last_project"
 AVATAR_COLOR_KEY = "profile/avatar_color"
+GEOMETRY_KEY = "window/geometry"
 REMOTE_POLL_MS = 3000
 SERVER_CHECK_MS = 120_000
 """How often Studio checks that it can still log in to its SSH servers."""
@@ -263,7 +265,9 @@ class MainWindow(QMainWindow):
         self.exporting: ActiveExport | None = None
         self.writing_questions: ActiveQuestions | None = None
         self.setWindowTitle("Tunehive Studio")
-        self.resize(1320, 820)
+        saved_geometry = settings.value(GEOMETRY_KEY)
+        if not isinstance(saved_geometry, QByteArray) or not self.restoreGeometry(saved_geometry):
+            fit_to_screen(self, 1320, 820)
 
         self.top_bar = TopBar()
         self.sidebar = Sidebar()
@@ -423,6 +427,7 @@ class MainWindow(QMainWindow):
         questions.review_requested.connect(self.review_questions)
         questions.edit_requested.connect(self.edit_question)
         questions.export_requested.connect(self.use_approved_questions)
+        questions.dataset_requested.connect(lambda: self.show_step("dataset"))
         self.publish_page.action_requested.connect(self.registry_action)
         last_eval_set = settings.value(LAST_EVAL_SET_KEY)
         if isinstance(last_eval_set, str) and last_eval_set and Path(last_eval_set).is_file():
@@ -1350,9 +1355,10 @@ class MainWindow(QMainWindow):
 
         project, assistant_id = self.project, self.assistant_id
         generation_id = self.questions_page.snapshot.generation_id
-        if project is None or assistant_id is None or generation_id is None:
-            return
         page = self.questions_page
+        if project is None or assistant_id is None or generation_id is None:
+            page.show_export_result(self.tr("Choose a set of questions first."), error=True)
+            return
 
         def done(exported: ExportedQuestions) -> None:
             if exported.train_path is not None:
@@ -1360,7 +1366,7 @@ class MainWindow(QMainWindow):
             if exported.eval_path is not None:
                 self.settings.setValue(LAST_EVAL_SET_KEY, str(exported.eval_path))
                 self.evaluation_page.set_eval_set(exported.eval_path)
-            page.show_status(
+            page.show_export_result(
                 self.tr(
                     "Saved %1 training pairs and %2 evaluation questions in the project's "
                     "data folder. They are chosen as the dataset and the eval set."
@@ -1370,7 +1376,7 @@ class MainWindow(QMainWindow):
             )
 
         def failed(exc: Exception) -> None:
-            page.show_status(text.exception_message(exc), error=True)
+            page.show_export_result(text.exception_message(exc), error=True)
 
         run_in_background(
             lambda: export_approved(project, assistant_id, generation_id), done, failed
@@ -2921,6 +2927,7 @@ class MainWindow(QMainWindow):
                 "The export stops when Studio closes and its folder is removed. Cancel it and quit?"
             )
         else:
+            self.settings.setValue(GEOMETRY_KEY, self.saveGeometry())
             self.remote_timer.stop()  # runs on servers go on; stop following them
             self.sync.stop()
             self.notifier.close()
@@ -2930,6 +2937,7 @@ class MainWindow(QMainWindow):
             event.ignore()
             return
         self.stop_jobs(timeout_seconds=30)
+        self.settings.setValue(GEOMETRY_KEY, self.saveGeometry())
         self.remote_timer.stop()
         self.sync.stop()
         self.notifier.close()

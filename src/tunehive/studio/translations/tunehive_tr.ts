@@ -2113,6 +2113,10 @@
         <translation>İnceleyin: yalnızca onaylanan sorular kullanılır.</translation>
     </message>
     <message>
+        <source>Choose a set of questions first.</source>
+        <translation>Önce bir soru kümesi seçin.</translation>
+    </message>
+    <message>
         <source>Saved %1 training pairs and %2 evaluation questions in the project&apos;s data folder. They are chosen as the dataset and the eval set.</source>
         <translation>%1 eğitim çifti ve %2 değerlendirme sorusu projenin data klasörüne kaydedildi. Veri seti ve değerlendirme seti olarak seçildiler.</translation>
     </message>
@@ -3273,6 +3277,10 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
         <translation>Onaylananları kullan</translation>
     </message>
     <message>
+        <source>Open the dataset</source>
+        <translation>Veri setini aç</translation>
+    </message>
+    <message>
         <source>%1 · %2 · %3 pairs</source>
         <translation>%1 · %2 · %3 çift</translation>
     </message>
@@ -3351,6 +3359,14 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
     <message>
         <source>The model wrote: %1 — %2</source>
         <translation>Modelin yazdığı: %1 — %2</translation>
+    </message>
+    <message>
+        <source>Approve pairs first: select them in the list and press Approve.</source>
+        <translation>Önce çiftleri onaylayın: listeden seçip Onayla&apos;ya basın.</translation>
+    </message>
+    <message>
+        <source>Saving the approved pairs…</source>
+        <translation>Onaylanan çiftler kaydediliyor…</translation>
     </message>
 </context>
 <context>

@@ -23,7 +23,7 @@ from tunehive.studio import text
 from tunehive.studio.pages import fit_height, make_table, section_layout
 from tunehive.studio.tasks import run_in_background
 from tunehive.studio.theme import COLORS
-from tunehive.studio.widgets import Card, InfoCard, label
+from tunehive.studio.widgets import Card, InfoCard, fit_to_screen, label
 
 Embedder = Callable[[Sequence[str]], list[list[float]]]
 IMBALANCE_WARNING = 5.0
@@ -51,7 +51,7 @@ class AnalysisDialog(QDialog):
         self.texts = list(texts)
         self.embedder_factory = embedder_factory
         self.setWindowTitle(self.tr("Analysis of %1").replace("%1", name))
-        self.resize(900, 760)
+        fit_to_screen(self, 900, 760)
         outer = QVBoxLayout(self)
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
