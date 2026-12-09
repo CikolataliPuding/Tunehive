@@ -108,6 +108,72 @@ def test_scan_choose_save_and_write_a_masked_copy(
     dialog.close()
 
 
+def test_the_documents_are_masked_from_the_next_indexing(
+    qtbot: QtBot, window: MainWindow, tmp_path: Path
+) -> None:
+    from tunehive.core.knowledge.base import KnowledgeBase, knowledge_folder
+
+    assert window.project is not None and window.assistant_id is not None
+    base = KnowledgeBase(knowledge_folder(window.project.assistant_dir(window.assistant_id)))
+    report = tmp_path / "rapor.txt"
+    report.write_text("Hazırlayan: Zeynep Ak, zeynep@okul.edu.tr\n\nPeriyot 2,01 s.", "utf-8")
+    base.add(report, IDENTITY.user_id)
+
+    window.check_documents_personal_data()
+    qtbot.waitUntil(
+        lambda: any(isinstance(w, PrivacyDialog) for w in QApplication.topLevelWidgets()),
+        timeout=10_000,
+    )
+    dialog = next(w for w in QApplication.topLevelWidgets() if isinstance(w, PrivacyDialog))
+    assert dialog.for_documents
+    assert not dialog.columns.isVisibleTo(dialog)
+    assert not dialog.stop.isVisibleTo(dialog)
+    dialog.words.setPlainText("Zeynep Ak")
+    dialog.start_scan()
+    qtbot.waitUntil(lambda: dialog.report is not None, timeout=10_000)
+    assert "1 passages scanned: 2 values of 2 kinds found." in dialog.summary.text()
+    dialog.table.setCurrentCell(row_of(dialog, "email"), 0)
+    assert "rapor.txt, p. 1: …" in dialog.examples.toPlainText()
+
+    choose(dialog, "email", "mask")
+    choose(dialog, "own_words", "mask")
+    dialog.profile_name.setText("Raporlar")
+    dialog.write.click()
+    assert "from the next indexing on" in dialog.status.text()
+    masking = base.masking()
+    assert masking is not None and masking.name == "Raporlar"
+    assert dialog.stop.isVisibleTo(dialog)
+    assert all("Zeynep" not in c.text for c in base.chunks())
+    qtbot.waitUntil(lambda: window.knowledge_page.snapshot.masking is not None, timeout=10_000)
+    assert "Personal data masked (Raporlar)" in window.knowledge_page.index_card.detail.text()
+
+    dialog.stop.click()
+    assert base.masking() is None
+    dialog.close()
+
+    again = open_documents_dialog(qtbot, window)
+    assert again.words.toPlainText() == ""
+    again.close()
+
+
+def open_documents_dialog(qtbot: QtBot, window: MainWindow) -> PrivacyDialog:
+    for widget in QApplication.topLevelWidgets():
+        if isinstance(widget, PrivacyDialog):
+            widget.close()
+            widget.deleteLater()
+    QApplication.processEvents()
+    window.check_documents_personal_data()
+    qtbot.waitUntil(
+        lambda: any(
+            isinstance(w, PrivacyDialog) and w.isVisible() for w in QApplication.topLevelWidgets()
+        ),
+        timeout=10_000,
+    )
+    return next(
+        w for w in QApplication.topLevelWidgets() if isinstance(w, PrivacyDialog) and w.isVisible()
+    )
+
+
 def test_a_saved_profile_fills_the_dialog(qtbot: QtBot, window: MainWindow, source: Path) -> None:
     dialog = open_dialog(qtbot, window, source)
     dialog.pattern.setText("(")

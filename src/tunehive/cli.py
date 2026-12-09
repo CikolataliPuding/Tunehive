@@ -10,6 +10,8 @@
     tunehive knowledge list|index ASSISTANT    the documents; build the search index
     tunehive knowledge search ASSISTANT TEXT   find the passages that answer a question
     tunehive knowledge remove ASSISTANT DOC
+    tunehive knowledge scan ASSISTANT [--profile P]  personal data in the documents
+    tunehive knowledge mask ASSISTANT --profile P|--off  mask it in the passages
     tunehive check RECIPE                      estimate GPU memory before training
     tunehive train RECIPE --assistant ID       train a new run of an assistant
         [--remote [--worker NAME]]             ... on a team training server instead
@@ -103,6 +105,7 @@ LOG_FILE = "train.log"
 if TYPE_CHECKING:
     from tunehive.core.knowledge.base import KnowledgeBase
     from tunehive.core.models.sources import ModelRef
+    from tunehive.core.privacy.masking import MaskingProfile, ScanReport
     from tunehive.core.ssh.client import ServerCheck, SshServer
     from tunehive.core.sync.client import HubClient
 
@@ -211,6 +214,23 @@ def _parser() -> argparse.ArgumentParser:
     kremove.add_argument("assistant_id")
     kremove.add_argument("document", help="its file name or hash")
     project_option(kremove)
+    kscan = knowledge_commands.add_parser(
+        "scan", help="count personal data in the documents (changes nothing)"
+    )
+    kscan.set_defaults(handler=_knowledge_scan)
+    kscan.add_argument("assistant_id")
+    kscan.add_argument("--profile", help="a saved masking profile's name or a profile file")
+    kscan.add_argument("--examples", type=int, default=3, help="examples to show per kind")
+    project_option(kscan)
+    kmask = knowledge_commands.add_parser(
+        "mask", help="mask personal data in the passages from the next indexing on"
+    )
+    kmask.set_defaults(handler=_knowledge_mask)
+    kmask.add_argument("assistant_id")
+    kmask_choice = kmask.add_mutually_exclusive_group(required=True)
+    kmask_choice.add_argument("--profile", help="a saved masking profile's name or a file")
+    kmask_choice.add_argument("--off", action="store_true", help="stop masking the passages")
+    project_option(kmask)
     questions = commands.add_parser(
         "questions", help="question and answer pairs written from the documents by a local model"
     )
@@ -553,6 +573,13 @@ def _dataset_preview(args: argparse.Namespace) -> int:
         print(f"{preview.dropped_duplicates} duplicate rows will be skipped.")
     for warning in preview.warnings:
         print("Note: " + render_message(warning.key, warning.params))
+    check = preview.personal_data
+    if check is not None and check.total and not check.masked_copy:
+        kinds = ", ".join(f"{kind} {count}" for kind, count in check.found.items())
+        print(
+            f"Looks like personal data: {kinds} (first {check.rows_checked} rows). "
+            f"Check it with: tunehive privacy scan {args.file}"
+        )
     provenance = read_provenance(args.file)
     if provenance is not None:
         revision = (provenance.revision or "latest")[:12]
@@ -642,6 +669,9 @@ def _knowledge_list(args: argparse.Namespace) -> int:
     for d in documents:
         scanned = f" ({len(d.ocr.pages)} with OCR)" if d.ocr else ""
         print(f"{d.sha256[:10]}  {d.name}  {d.kind}, {d.pages} pages{scanned}, {d.chunks} passages")
+    masking = base.masking()
+    if masking is not None:
+        print(f"Personal data in the passages is masked with the profile '{masking.name}'.")
     info = base.index_info()
     if info is None:
         print("Not indexed yet.")
@@ -656,6 +686,42 @@ def _knowledge_remove(args: argparse.Namespace) -> int:
     project = Project.open(args.project)
     entry = _knowledge(project, args.assistant_id).remove(args.document)
     print(f"Removed {entry.name}. Index the documents again to update search.")
+    return 0
+
+
+def _knowledge_scan(args: argparse.Namespace) -> int:
+    from tunehive.core.privacy.masking import MaskingProfile, load_profile
+
+    project = Project.open(args.project)
+    base = _knowledge(project, args.assistant_id)
+    if not base.documents():
+        raise TunehiveError("knowledge.no_documents")
+    if args.profile:
+        profile = load_profile(project, args.profile)
+    else:
+        profile = base.masking() or MaskingProfile(name="scan")
+    report = base.scan(profile)
+    print(f"{report.rows} passages scanned.")
+    _print_scan(report, profile, args.examples, rows_word="passages", with_row=False)
+    return 0
+
+
+def _knowledge_mask(args: argparse.Namespace) -> int:
+    from tunehive.core.privacy.masking import load_profile
+
+    project = Project.open(args.project)
+    base = _knowledge(project, args.assistant_id)
+    if args.off:
+        base.set_masking(None)
+        print("The passages are no longer masked.")
+    else:
+        profile = load_profile(project, args.profile)
+        base.set_masking(profile)
+        acting = [f"{r.detector}: {r.action}" for r in profile.rules if r.action != "keep"]
+        doing = ", ".join(acting) or "keeps everything"
+        print(f"The passages will be masked with '{profile.name}' ({doing}).")
+        print("The document copies stay as they were added.")
+    print(f"Index the documents again: tunehive knowledge index {args.assistant_id}")
     return 0
 
 
@@ -699,6 +765,12 @@ def _knowledge_index(args: argparse.Namespace) -> int:
             )
         )
     print(f"Indexed {info.documents} documents, {info.chunks} passages.")
+    if info.masking_profile is not None:
+        masked = ", ".join(f"{k} {n}" for k, n in (info.masked or {}).items()) or "nothing"
+        print(
+            f"Masked with '{info.masking_profile}': {masked}; "
+            f"passages left out: {info.removed_passages or 0}."
+        )
     print(f"Knowledge version: {info.knowledge_version_id}")
     return 0
 
@@ -1617,16 +1689,27 @@ def _privacy_scan(args: argparse.Namespace) -> int:
     profile = load_profile(project, args.profile) if args.profile else MaskingProfile(name="scan")
     report = scan_rows(read_rows(args.file), profile)
     print(f"{report.rows} rows scanned.")
+    _print_scan(report, profile, args.examples)
+    return 0
+
+
+def _print_scan(
+    report: "ScanReport",
+    profile: "MaskingProfile",
+    examples: int,
+    *,
+    rows_word: str = "rows",
+    with_row: bool = True,
+) -> None:
     for scan in report.detectors:
         allowed = f", {scan.allowed} allowed" if scan.allowed else ""
         action = profile.rule(scan.detector).action
-        print(f"{scan.detector}: {scan.found} found in {scan.rows} rows{allowed} -> {action}")
-        for example in scan.examples[: args.examples]:
-            print(
-                f"  row {example.row + 1}, {example.field}: …{example.before} "
-                f"[{example.value}] {example.after}…"
-            )
-    return 0
+        print(
+            f"{scan.detector}: {scan.found} found in {scan.rows} {rows_word}{allowed} -> {action}"
+        )
+        for example in scan.examples[:examples]:
+            where = f"row {example.row + 1}, {example.field}" if with_row else example.field
+            print(f"  {where}: …{example.before} [{example.value}] {example.after}…")
 
 
 def _privacy_mask(args: argparse.Namespace) -> int:

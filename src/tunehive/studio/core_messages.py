@@ -324,6 +324,10 @@ CORE_MESSAGES = (
     QT_TRANSLATE_NOOP("StudioText", "There is no document '{name}' in this assistant's knowledge."),
     QT_TRANSLATE_NOOP("StudioText", "Add documents to the assistant's knowledge first."),
     QT_TRANSLATE_NOOP("StudioText", "The documents are not indexed yet. Index them first."),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "The masking profile leaves out every passage, so there is nothing to index. Mask those values instead of leaving out the passages.",
+    ),
     QT_TRANSLATE_NOOP("StudioText", "The search index is damaged. Index the documents again."),
     QT_TRANSLATE_NOOP(
         "StudioText",
@@ -463,6 +467,10 @@ CORE_MESSAGES = (
     QT_TRANSLATE_NOOP(
         "StudioText",
         "The checks kept out {percent}% of what {model} wrote (answers not in the passage, questions that need it, unreadable replies). A larger model usually writes better pairs, if the GPU has room for it.",
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "{count} values in {rows} of the first {checked} rows look like personal data (e-mail addresses, phone numbers, ID numbers and the like). A model can learn and repeat them: check the dataset with Personal data… and mask what it should not learn.",
     ),
     QT_TRANSLATE_NOOP(
         "StudioText",

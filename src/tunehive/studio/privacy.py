@@ -1,9 +1,12 @@
-"""Finding and masking personal data in a dataset, the way the project decides.
+"""Finding and masking personal data in a dataset or an assistant's documents, the way
+the project decides.
 
 Nothing is masked until the person chooses it: every kind starts at "keep". A scan
-counts what each detector finds and shows a few examples (here only: never stored);
-"Write masked copy" writes a new file into the project's data folder and records how,
-and the source file never changes. The choices can be saved as a profile and used again.
+counts what each detector finds and shows a few examples (here only: never stored).
+For a dataset, "Write masked copy" writes a new file into the project's data folder and
+records how; the source file never changes. For documents, "Mask in the documents"
+makes the next indexing mask the passages; the document copies never change. The
+choices can be saved as a profile and used again.
 """
 
 from collections.abc import Callable, Sequence
@@ -40,6 +43,7 @@ from tunehive.core.privacy.detectors import (
 from tunehive.core.privacy.masking import (
     Action,
     CustomDetector,
+    Example,
     MaskingProfile,
     MaskingRecord,
     Rule,
@@ -63,11 +67,14 @@ COLUMN_KIND, COLUMN_FOUND, COLUMN_ROWS, COLUMN_ACTION, COLUMN_STYLE = range(5)
 Scan = Callable[[MaskingProfile], ScanReport]
 Apply = Callable[[MaskingProfile], MaskingRecord]
 Save = Callable[[MaskingProfile], None]
+SetDocumentsMasking = Callable[[MaskingProfile | None], None]
 
 
 class PrivacyDialog(QDialog):
     masked = Signal(object)
     """The masked copy's ``Path``, to use as the dataset."""
+    documents_masking_changed = Signal()
+    """The documents' masking profile was set or removed: the index is out of date."""
 
     def __init__(
         self,
@@ -75,13 +82,20 @@ class PrivacyDialog(QDialog):
         columns: Sequence[str],
         profiles: Sequence[MaskingProfile],
         scan: Scan,
-        apply: Apply,
+        apply: Apply | None,
         save: Save,
-        output_folder: Path,
+        output_folder: Path | None,
         parent: QWidget | None = None,
+        *,
+        documents_masking: SetDocumentsMasking | None = None,
+        current: MaskingProfile | None = None,
     ) -> None:
+        """With ``documents_masking`` the dialog is for an assistant's documents (no
+        columns; the choices become the documents' masking profile, ``current``)."""
         super().__init__(parent)
         self.scan_fn, self.apply_fn, self.save_fn = scan, apply, save
+        self.documents_fn = documents_masking
+        self.for_documents = documents_masking is not None
         self.output_folder = output_folder
         self.profiles = list(profiles)
         self.report: ScanReport | None = None
@@ -97,18 +111,23 @@ class PrivacyDialog(QDialog):
         scroll.setWidget(body)
         outer.addWidget(scroll)
 
-        layout.addWidget(
-            label(
-                self.tr(
-                    "What counts as personal data depends on the project, so nothing is masked "
-                    "until you choose it. Scan first: it only counts and shows examples. The "
-                    "file itself never changes; a masked copy goes into the project's data "
-                    "folder."
-                ),
-                "Secondary",
-                word_wrap=True,
+        intro = (
+            self.tr(
+                "What counts as personal data depends on the project, so nothing is masked "
+                "until you choose it. Scan first: it only counts and shows examples. The "
+                "passages are masked from the next indexing on, so the assistant never sees, "
+                "quotes or writes questions about those values; the documents themselves "
+                "never change."
+            )
+            if self.for_documents
+            else self.tr(
+                "What counts as personal data depends on the project, so nothing is masked "
+                "until you choose it. Scan first: it only counts and shows examples. The "
+                "file itself never changes; a masked copy goes into the project's data "
+                "folder."
             )
         )
+        layout.addWidget(label(intro, "Secondary", word_wrap=True))
 
         profile_row = QHBoxLayout()
         profile_row.addWidget(label(self.tr("Profile")))
@@ -125,7 +144,8 @@ class PrivacyDialog(QDialog):
 
         look = Card()
         look.body.addWidget(label(self.tr("Where and what to look for"), "CardTitle"))
-        look.body.addWidget(label(self.tr("Columns"), "CardLabel"))
+        columns_label = label(self.tr("Columns"), "CardLabel")
+        look.body.addWidget(columns_label)
         self.columns = QListWidget()
         self.columns.setMaximumHeight(84)
         for column in columns:
@@ -134,6 +154,8 @@ class PrivacyDialog(QDialog):
             item.setCheckState(Qt.CheckState.Checked)
             self.columns.addItem(item)
         look.body.addWidget(self.columns)
+        columns_label.setVisible(not self.for_documents)
+        self.columns.setVisible(not self.for_documents)
         look.body.addWidget(
             label(self.tr("Your own words: names, customer codes, one per line"), "CardLabel")
         )
@@ -181,7 +203,7 @@ class PrivacyDialog(QDialog):
             [
                 self.tr("Kind"),
                 self.tr("Found"),
-                self.tr("Rows"),
+                self.tr("Passages") if self.for_documents else self.tr("Rows"),
                 self.tr("What to do"),
                 self.tr("Stand-in"),
             ],
@@ -205,11 +227,16 @@ class PrivacyDialog(QDialog):
         buttons = QHBoxLayout()
         self.save = QPushButton(self.tr("Save profile"))
         buttons.addWidget(self.save)
+        self.stop = QPushButton(self.tr("Stop masking the documents"))
+        self.stop.setVisible(self.for_documents and current is not None)
+        buttons.addWidget(self.stop)
         buttons.addStretch(1)
         close = QPushButton(self.tr("Close"))
         close.clicked.connect(self.reject)
         buttons.addWidget(close)
-        self.write = QPushButton(self.tr("Write masked copy"))
+        self.write = QPushButton(
+            self.tr("Mask in the documents") if self.for_documents else self.tr("Write masked copy")
+        )
         self.write.setObjectName("Primary")
         buttons.addWidget(self.write)
         outer.addLayout(buttons)
@@ -221,7 +248,10 @@ class PrivacyDialog(QDialog):
         self.scan.clicked.connect(self.start_scan)
         self.save.clicked.connect(self.save_profile)
         self.write.clicked.connect(self.write_copy)
+        self.stop.clicked.connect(self.stop_masking)
         self._fill_table()
+        if current is not None:
+            self.show_profile(current)
 
     # --- the profile on screen ------------------------------------------------------------
 
@@ -334,7 +364,9 @@ class PrivacyDialog(QDialog):
         names = {
             "keep": self.tr("Keep"),
             "mask": self.tr("Mask"),
-            "remove_row": self.tr("Leave out the rows"),
+            "remove_row": self.tr("Leave out the passages")
+            if self.for_documents
+            else self.tr("Leave out the rows"),
         }
         for value in ACTIONS:
             box.addItem(names[value], value)
@@ -382,15 +414,7 @@ class PrivacyDialog(QDialog):
             self.examples.clear()
             return
         scan = self.report.get(kind.data(Qt.ItemDataRole.UserRole))
-        lines = [
-            self.tr("Row %1, %2: …%3 [%4] %5…")
-            .replace("%1", text.integer(example.row + 1))
-            .replace("%2", example.field)
-            .replace("%3", example.before)
-            .replace("%4", example.value)
-            .replace("%5", example.after)
-            for example in scan.examples
-        ]
+        lines = [self._example_line(example) for example in scan.examples]
         if scan.allowed:
             lines.append(
                 self.tr("%1 found values are on the never-mask list.").replace(
@@ -398,6 +422,18 @@ class PrivacyDialog(QDialog):
                 )
             )
         self.examples.setPlainText("\n".join(lines) or self.tr("Nothing found."))
+
+    def _example_line(self, example: Example) -> str:
+        """One finding in its context; for documents, where names the document and page."""
+        if self.for_documents:
+            where = example.field
+        else:
+            where = (
+                self.tr("Row %1, %2")
+                .replace("%1", text.integer(example.row + 1))
+                .replace("%2", example.field)
+            )
+        return f"{where}: …{example.before} [{example.value}] {example.after}…"
 
     # --- actions --------------------------------------------------------------------------
 
@@ -438,13 +474,21 @@ class PrivacyDialog(QDialog):
         self.report = report
         total = sum(scan.found for scan in report.detectors)
         kinds = sum(1 for scan in report.detectors if scan.found)
+        if self.for_documents:
+            found = self.tr(
+                "%1 passages scanned: %2 values of %3 kinds found. Choose what to do with each."
+            )
+            nothing = self.tr("%1 passages scanned: nothing found.")
+        else:
+            found = self.tr(
+                "%1 rows scanned: %2 values of %3 kinds found. Choose what to do with each."
+            )
+            nothing = self.tr("%1 rows scanned: nothing found.")
         self.summary.setText(
-            self.tr("%1 rows scanned: %2 values of %3 kinds found. Choose what to do with each.")
+            (found if total else nothing)
             .replace("%1", text.integer(report.rows))
             .replace("%2", text.integer(total))
             .replace("%3", text.integer(kinds))
-            if total
-            else self.tr("%1 rows scanned: nothing found.").replace("%1", text.integer(report.rows))
         )
         self.show_status("")
         self._show_counts()
@@ -479,6 +523,12 @@ class PrivacyDialog(QDialog):
                 error=True,
             )
             return
+        if self.for_documents:
+            self._set_documents_masking(profile)
+            return
+        apply_fn, output_folder = self.apply_fn, self.output_folder
+        if apply_fn is None or output_folder is None:
+            return
         self.write.setEnabled(False)
         self.show_status(self.tr("Writing the masked copy…"))
 
@@ -496,11 +546,33 @@ class PrivacyDialog(QDialog):
                 .replace("%3", text.integer(record.removed_rows))
                 .replace("%4", text.integer(record.rows_in))
             )
-            self.masked.emit(self.output_folder / record.output_file)
+            self.masked.emit(output_folder / record.output_file)
 
         def failed(exc: Exception) -> None:
             if isValid(self.status):
                 self.write.setEnabled(True)
                 self.show_status(text.exception_message(exc), error=True)
 
-        run_in_background(lambda: self.apply_fn(profile), done, failed)
+        run_in_background(lambda: apply_fn(profile), done, failed)
+
+    def stop_masking(self) -> None:
+        self._set_documents_masking(None)
+
+    def _set_documents_masking(self, profile: MaskingProfile | None) -> None:
+        if self.documents_fn is None:
+            return
+        try:
+            self.documents_fn(profile)
+        except Exception as exc:
+            self.show_status(text.exception_message(exc), error=True)
+            return
+        self.stop.setVisible(profile is not None)
+        self.show_status(
+            self.tr(
+                "The passages will be masked with “%1” from the next indexing on. "
+                "Index the documents again to use it."
+            ).replace("%1", profile.name)
+            if profile is not None
+            else self.tr("The passages will no longer be masked. Index the documents again.")
+        )
+        self.documents_masking_changed.emit()

@@ -35,6 +35,8 @@ class KnowledgePage(QWidget):
     """A document's SHA-256."""
     index_requested = Signal()
     search_requested = Signal(str)
+    privacy_requested = Signal()
+    """Check the documents for personal data and choose what to mask."""
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -49,9 +51,14 @@ class KnowledgePage(QWidget):
             ),
         )
         self.add = QPushButton(self.tr("Add documents…"))
+        self.privacy = QPushButton(self.tr("Personal data…"))
+        self.privacy.setToolTip(
+            self.tr("Find e-mail addresses, phone numbers, names and more, and mask them")
+        )
         self.index = QPushButton(self.tr("Index"))
         self.index.setObjectName("Primary")
         header.addWidget(self.add, 0, Qt.AlignmentFlag.AlignTop)
+        header.addWidget(self.privacy, 0, Qt.AlignmentFlag.AlignTop)
         header.addWidget(self.index, 0, Qt.AlignmentFlag.AlignTop)
         layout.addLayout(header)
 
@@ -141,6 +148,7 @@ class KnowledgePage(QWidget):
 
         self.add.clicked.connect(self._ask_files)
         self.index.clicked.connect(self.index_requested)
+        self.privacy.clicked.connect(self.privacy_requested)
         self.remove.clicked.connect(self._remove_selected)
         self.search.clicked.connect(self._search)
         self.query.returnPressed.connect(self._search)
@@ -163,7 +171,7 @@ class KnowledgePage(QWidget):
             "none": (self.tr("Not built"), self.tr("Index the documents to use them.")),
             "outdated": (
                 self.tr("Out of date"),
-                self.tr("The documents changed: index them again."),
+                self.tr("The documents or their masking changed: index them again."),
             ),
             "current": (self.tr("Up to date"), ""),
         }
@@ -172,6 +180,9 @@ class KnowledgePage(QWidget):
             detail = self.tr("Knowledge version %1").replace(
                 "%1", snapshot.index.knowledge_version_id.removeprefix("sha256:")[:12]
             )
+        if snapshot.masking is not None:
+            masked = self.tr("Personal data masked (%1)").replace("%1", snapshot.masking.name)
+            detail = "\n".join(part for part in (detail, masked) if part)
         self.index_card.set(value, detail)
         self.table.setRowCount(len(documents))
         kinds = {"pdf": "PDF", "docx": "Word", "text": self.tr("Text"), "log": self.tr("Log")}
@@ -289,6 +300,7 @@ class KnowledgePage(QWidget):
     def _update_buttons(self) -> None:
         has_documents = bool(self.snapshot.documents)
         self.add.setEnabled(not self.busy)
+        self.privacy.setEnabled(not self.busy and has_documents)
         self.index.setEnabled(not self.busy and has_documents and self.snapshot.state != "current")
         self.remove.setEnabled(not self.busy and self.selected_document() is not None)
         ready = not self.busy and self.snapshot.state == "current"

@@ -13,6 +13,7 @@ from tunehive.core.privacy.masking import (
     CustomDetector,
     MaskingProfile,
     Rule,
+    is_masked_copy,
     list_maskings,
     list_profiles,
     load_profile,
@@ -167,6 +168,11 @@ def test_a_masked_copy_is_written_recorded_and_never_overwrites(
     assert found is not None
     assert found.masking_id == first.masking_id
     assert masking_for(project, source) is None
+    copy = project.root / "data" / first.output_file
+    assert is_masked_copy(copy)
+    assert not is_masked_copy(source)
+    copy.write_text(copy.read_text("utf-8") + "\n", encoding="utf-8")
+    assert not is_masked_copy(copy)  # changed since it was written
     event = parse_event(events[0].model_dump_json())
     assert isinstance(event, DatasetMasked)
     assert event.payload.masked == {"email": 5}

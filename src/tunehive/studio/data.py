@@ -18,6 +18,7 @@ from tunehive.core.evaluation.report import EvalReport
 from tunehive.core.evaluation.run import REPORT_FILE, read_report
 from tunehive.core.knowledge.base import DocumentEntry, IndexInfo, KnowledgeBase, knowledge_folder
 from tunehive.core.models.hardware import HardwareInfo, detect_hardware
+from tunehive.core.privacy.masking import MaskingProfile
 from tunehive.core.training.history import RunHistory
 from tunehive.core.training.record import RUN_RECORD_FILE, RunRecord, read_run_record
 from tunehive.protocol.events import DatasetLoadedPayload, Event
@@ -100,6 +101,8 @@ class KnowledgeSnapshot:
     documents: list[DocumentEntry]
     index: IndexInfo | None
     state: IndexState
+    masking: MaskingProfile | None = None
+    """The profile the passages are masked with at the next indexing."""
 
 
 def load_knowledge(project: Project, assistant_id: str) -> KnowledgeSnapshot:
@@ -112,7 +115,7 @@ def load_knowledge(project: Project, assistant_id: str) -> KnowledgeSnapshot:
     if info is not None and documents:
         current = base.is_current(info.embedding_model_id, info.embedding_model_revision)
         state = "current" if current else "outdated"
-    return KnowledgeSnapshot(documents=documents, index=info, state=state)
+    return KnowledgeSnapshot(documents=documents, index=info, state=state, masking=base.masking())
 
 
 @dataclass(frozen=True)

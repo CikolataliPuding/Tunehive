@@ -1481,6 +1481,14 @@
         <translation>Belge ekle…</translation>
     </message>
     <message>
+        <source>Personal data…</source>
+        <translation>Kişisel veri…</translation>
+    </message>
+    <message>
+        <source>Find e-mail addresses, phone numbers, names and more, and mask them</source>
+        <translation>E-posta adreslerini, telefon numaralarını, adları ve daha fazlasını bulun ve maskeleyin</translation>
+    </message>
+    <message>
         <source>Index</source>
         <translation>Dizinle</translation>
     </message>
@@ -1537,6 +1545,10 @@
         <translation>#</translation>
     </message>
     <message>
+        <source>The documents or their masking changed: index them again.</source>
+        <translation>Belgeler ya da maskelemeleri değişti: yeniden dizinleyin.</translation>
+    </message>
+    <message>
         <source>Add PDF, Word (.docx), text files or logs (.log, .jsonl). The assistant will answer from them and say where each answer comes from.</source>
         <translation>PDF, Word (.docx), metin dosyaları ya da loglar (.log, .jsonl) ekleyin. Asistan bunlardan cevap verir ve her cevabın nereden geldiğini söyler.</translation>
     </message>
@@ -1569,16 +1581,16 @@
         <translation>Güncel değil</translation>
     </message>
     <message>
-        <source>The documents changed: index them again.</source>
-        <translation>Belgeler değişti: yeniden dizinleyin.</translation>
-    </message>
-    <message>
         <source>Up to date</source>
         <translation>Güncel</translation>
     </message>
     <message>
         <source>Knowledge version %1</source>
         <translation>Bilgi versiyonu %1</translation>
+    </message>
+    <message>
+        <source>Personal data masked (%1)</source>
+        <translation>Kişisel veriler maskeleniyor (%1)</translation>
     </message>
     <message>
         <source>Text</source>
@@ -2103,6 +2115,10 @@
     <message>
         <source>Saved %1 training pairs and %2 evaluation questions in the project&apos;s data folder. They are chosen as the dataset and the eval set.</source>
         <translation>%1 eğitim çifti ve %2 değerlendirme sorusu projenin data klasörüne kaydedildi. Veri seti ve değerlendirme seti olarak seçildiler.</translation>
+    </message>
+    <message>
+        <source>the documents</source>
+        <translation>belgeler</translation>
     </message>
     <message>
         <source>Queued on the training server; it starts when a server is free.</source>
@@ -2728,6 +2744,10 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
         <translation>%1 içindeki kişisel veriler</translation>
     </message>
     <message>
+        <source>What counts as personal data depends on the project, so nothing is masked until you choose it. Scan first: it only counts and shows examples. The passages are masked from the next indexing on, so the assistant never sees, quotes or writes questions about those values; the documents themselves never change.</source>
+        <translation>Neyin kişisel veri sayılacağı projeye göre değişir, bu yüzden siz seçene kadar hiçbir şey maskelenmez. Önce tarayın: tarama yalnızca sayar ve örnek gösterir. Bölümler bir sonraki dizinlemeden itibaren maskelenir; böylece asistan bu değerleri hiç görmez, aktarmaz ve onlar hakkında soru yazmaz. Belgelerin kendisi hiç değişmez.</translation>
+    </message>
+    <message>
         <source>What counts as personal data depends on the project, so nothing is masked until you choose it. Scan first: it only counts and shows examples. The file itself never changes; a masked copy goes into the project&apos;s data folder.</source>
         <translation>Neyin kişisel veri sayılacağı projeye göre değişir, bu yüzden siz seçene kadar hiçbir şey maskelenmez. Önce tarayın: tarama yalnızca sayar ve örnek gösterir. Dosyanın kendisi hiç değişmez; maskelenmiş kopya projenin veri klasörüne yazılır.</translation>
     </message>
@@ -2804,6 +2824,10 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
         <translation>Satır</translation>
     </message>
     <message>
+        <source>Passages</source>
+        <translation>Bölümler</translation>
+    </message>
+    <message>
         <source>What to do</source>
         <translation>Ne yapılsın</translation>
     </message>
@@ -2820,12 +2844,20 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
         <translation>Profili kaydet</translation>
     </message>
     <message>
+        <source>Stop masking the documents</source>
+        <translation>Belgeleri maskelemeyi bırak</translation>
+    </message>
+    <message>
         <source>Close</source>
         <translation>Kapat</translation>
     </message>
     <message>
         <source>Write masked copy</source>
         <translation>Maskelenmiş kopyayı yaz</translation>
+    </message>
+    <message>
+        <source>Mask in the documents</source>
+        <translation>Belgelerde maskele</translation>
     </message>
     <message>
         <source>E-mail addresses</source>
@@ -2872,6 +2904,10 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
         <translation>Maskele</translation>
     </message>
     <message>
+        <source>Leave out the passages</source>
+        <translation>Bölümleri çıkar</translation>
+    </message>
+    <message>
         <source>Leave out the rows</source>
         <translation>Satırları çıkar</translation>
     </message>
@@ -2884,8 +2920,12 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
         <translation>Kısmen gizli</translation>
     </message>
     <message>
-        <source>Row %1, %2: …%3 [%4] %5…</source>
-        <translation>Satır %1, %2: …%3 [%4] %5…</translation>
+        <source>The passages will be masked with “%1” from the next indexing on. Index the documents again to use it.</source>
+        <translation>Bölümler bir sonraki dizinlemeden itibaren “%1” ile maskelenecek. Kullanmak için belgeleri yeniden dizinleyin.</translation>
+    </message>
+    <message>
+        <source>The passages will no longer be masked. Index the documents again.</source>
+        <translation>Bölümler artık maskelenmeyecek. Belgeleri yeniden dizinleyin.</translation>
     </message>
     <message>
         <source>%1 found values are on the never-mask list.</source>
@@ -2896,8 +2936,20 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
         <translation>Hiçbir şey bulunmadı.</translation>
     </message>
     <message>
+        <source>Row %1, %2</source>
+        <translation>Satır %1, %2</translation>
+    </message>
+    <message>
         <source>Scanning…</source>
         <translation>Taranıyor…</translation>
+    </message>
+    <message>
+        <source>%1 passages scanned: %2 values of %3 kinds found. Choose what to do with each.</source>
+        <translation>%1 bölüm tarandı: %3 türde %2 değer bulundu. Her biri için ne yapılacağını seçin.</translation>
+    </message>
+    <message>
+        <source>%1 passages scanned: nothing found.</source>
+        <translation>%1 bölüm tarandı: hiçbir şey bulunmadı.</translation>
     </message>
     <message>
         <source>%1 rows scanned: %2 values of %3 kinds found. Choose what to do with each.</source>
@@ -4142,6 +4194,10 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
         <translation>Belgeler henüz dizinlenmedi. Önce dizinleyin.</translation>
     </message>
     <message>
+        <source>The masking profile leaves out every passage, so there is nothing to index. Mask those values instead of leaving out the passages.</source>
+        <translation>Maskeleme profili bütün bölümleri dışarıda bırakıyor, bu yüzden dizinlenecek bir şey kalmadı. Bölümleri çıkarmak yerine bu değerleri maskeleyin.</translation>
+    </message>
+    <message>
         <source>The search index is damaged. Index the documents again.</source>
         <translation>Arama dizini bozuk. Belgeleri yeniden dizinleyin.</translation>
     </message>
@@ -4364,6 +4420,10 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
     <message>
         <source>The checks kept out {percent}% of what {model} wrote (answers not in the passage, questions that need it, unreadable replies). A larger model usually writes better pairs, if the GPU has room for it.</source>
         <translation>Kontroller {model} modelinin yazdıklarının %{percent} kadarını dışarıda bıraktı (pasajda olmayan cevaplar, pasaj olmadan anlaşılmayan sorular, okunamayan yanıtlar). GPU&apos;da yer varsa daha büyük bir model genellikle daha iyi çiftler yazar.</translation>
+    </message>
+    <message>
+        <source>{count} values in {rows} of the first {checked} rows look like personal data (e-mail addresses, phone numbers, ID numbers and the like). A model can learn and repeat them: check the dataset with Personal data… and mask what it should not learn.</source>
+        <translation>İlk {checked} satırın {rows} tanesinde {count} değer kişisel veriye benziyor (e-posta adresleri, telefon numaraları, kimlik numaraları gibi). Model bunları öğrenip tekrarlayabilir: veri setini Kişisel veri… ile kontrol edin ve öğrenmemesi gerekenleri maskeleyin.</translation>
     </message>
     <message>
         <source>With {count} questions, each one is worth {points}% of the pass rate, so small differences between runs may be chance. 50 or more questions compare more reliably.</source>

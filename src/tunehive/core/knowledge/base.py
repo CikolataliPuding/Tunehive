@@ -47,6 +47,7 @@ from tunehive.core.knowledge.documents import (
     read_document,
 )
 from tunehive.core.knowledge.ocr import Progress
+from tunehive.core.privacy.masking import MaskingProfile, ScanReport, TextMasker, scan_rows
 
 KNOWLEDGE_DIR = "knowledge"
 MANIFEST = "knowledge.json"
@@ -115,6 +116,9 @@ class KnowledgeManifest(BaseModel):
     format_version: Literal[1] = 1
     chunking: ChunkSettings = Field(default_factory=ChunkSettings)
     documents: list[DocumentEntry] = Field(default_factory=list)
+    masking: MaskingProfile | None = None
+    """Personal data to mask in the passages before they are indexed, searched, shown to
+    a model or used to write questions. The document copies stay as they were added."""
 
 
 class IndexInfo(BaseModel):
@@ -139,10 +143,26 @@ class IndexInfo(BaseModel):
     answer_instruction: str | None = Field(default=None, min_length=1, max_length=2000)
     """The instruction in front of the passages, set by the assistant's task template;
     None: Tunehive's default (``retrieval.INSTRUCTION``)."""
+    masking_profile: str | None = None
+    """The masking profile's name when the passages were masked (None: not masked)."""
+    masking_profile_sha256: str | None = None
+    masked: dict[str, int] | None = None
+    """Values masked in the passages, per detector."""
+    removed_passages: int | None = None
+    """Passages left out because the profile says so."""
 
     @property
     def retrieval_settings(self) -> RetrievalSettings:
         return self.retrieval or LEGACY_RETRIEVAL
+
+
+OPTIONAL_INDEX_FIELDS = (
+    "answer_instruction",
+    "masking_profile",
+    "masking_profile_sha256",
+    "masked",
+    "removed_passages",
+)
 
 
 class Hit(BaseModel):
@@ -159,20 +179,22 @@ def knowledge_version_id(
     embedding_model_revision: str | None,
     *,
     logs: bool = False,
+    masking_sha256: str | None = None,
 ) -> str:
-    """``logs``: some of the documents are logs, which are split their own way."""
+    """``logs``: some of the documents are logs, which are split their own way.
+    ``masking_sha256``: the passages are masked with this profile (the same documents
+    masked differently are different knowledge)."""
     splitting: list[object] = [CHUNKING_ID, chunking.model_dump()]
     if logs:
         splitting.append(LOG_CHUNKING_ID)
-    canonical = json.dumps(
-        {
-            "documents": sorted(document_hashes),
-            "chunking": splitting,
-            "embedding": [embedding_model_id, embedding_model_revision],
-        },
-        sort_keys=True,
-        separators=(",", ":"),
-    )
+    parts: dict[str, object] = {
+        "documents": sorted(document_hashes),
+        "chunking": splitting,
+        "embedding": [embedding_model_id, embedding_model_revision],
+    }
+    if masking_sha256 is not None:  # unmasked knowledge keeps the ID it always had
+        parts["masking"] = masking_sha256
+    canonical = json.dumps(parts, sort_keys=True, separators=(",", ":"))
     return "sha256:" + hashlib.sha256(canonical.encode("utf-8")).hexdigest()
 
 
@@ -188,7 +210,54 @@ def _version_id(manifest: "KnowledgeManifest", model_id: str, revision: str | No
         model_id,
         revision,
         logs=_has_logs(manifest),
+        masking_sha256=manifest.masking.sha256() if manifest.masking is not None else None,
     )
+
+
+class MaskedPassages(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    chunks: list[Chunk]
+    masked: dict[str, int]
+    """Values masked in the passages' text, per detector (headings repeat them)."""
+    removed: int
+    """Passages left out."""
+
+
+def mask_passages(chunks: Sequence[Chunk], profile: MaskingProfile) -> MaskedPassages:
+    """The passages with the profile applied: values masked in their text and heading,
+    and a passage whose text holds a value to leave out removed. A numbered stand-in is
+    the same across all documents."""
+    masker = TextMasker(profile.model_copy(update={"columns": None}))
+    out: list[Chunk] = []
+    removed = 0
+    for chunk in chunks:
+        if masker.removing([chunk.text]) is not None:
+            removed += 1
+            continue
+        update = {
+            "text": masker.mask(chunk.text),
+            "heading": masker.mask(chunk.heading, count=False),
+        }
+        out.append(chunk.model_copy(update=update))
+    return MaskedPassages(chunks=out, masked=dict(masker.masked), removed=removed)
+
+
+def _with_location(report: ScanReport, chunks: Sequence[Chunk]) -> ScanReport:
+    """The report with each example's field naming its document and page (or lines)."""
+
+    def where(row: int) -> str:
+        return f"{chunks[row].document_name}, {chunks[row].location}"
+
+    detectors = [
+        scan.model_copy(
+            update={
+                "examples": [e.model_copy(update={"field": where(e.row)}) for e in scan.examples]
+            }
+        )
+        for scan in report.detectors
+    ]
+    return report.model_copy(update={"detectors": detectors, "columns": []})
 
 
 class KnowledgeBase:
@@ -266,13 +335,45 @@ class KnowledgeBase:
         return entry
 
     def chunks(self) -> list[Chunk]:
-        """All chunks of all documents, in document order (read from the copies)."""
+        """All chunks of all documents, in document order, masked as the knowledge's
+        masking profile says: what indexing, search and question writing use."""
+        return self.masked_chunks().chunks
+
+    def masked_chunks(self) -> MaskedPassages:
+        manifest = self.manifest()
+        raw = self.raw_chunks()
+        if manifest.masking is None:
+            return MaskedPassages(chunks=raw, masked={}, removed=0)
+        return mask_passages(raw, manifest.masking)
+
+    def raw_chunks(self) -> list[Chunk]:
+        """All chunks of all documents as they were read, in document order."""
         manifest = self.manifest()
         chunks: list[Chunk] = []
         for entry in manifest.documents:
             document = self._read(entry).model_copy(update={"name": entry.name})
             chunks.extend(chunk_document(document, manifest.chunking))
         return chunks
+
+    # --- personal data --------------------------------------------------------------------
+
+    def masking(self) -> MaskingProfile | None:
+        return self.manifest().masking
+
+    def set_masking(self, profile: MaskingProfile | None) -> None:
+        """Mask the passages with ``profile`` from the next indexing on (None: stop).
+        The index is out of date until it is built again."""
+        if profile is not None:
+            profile = profile.model_copy(update={"columns": None})
+            TextMasker(profile)  # refuses a profile that can't be used
+        self._save(self.manifest().model_copy(update={"masking": profile}))
+
+    def scan(self, profile: MaskingProfile) -> ScanReport:
+        """What ``profile`` finds in the passages as they were read; changes nothing."""
+        chunks = self.raw_chunks()
+        rows = [{"text": c.text} for c in chunks]
+        report = scan_rows(rows, profile.model_copy(update={"columns": None}))
+        return _with_location(report, chunks)
 
     def _read(self, entry: DocumentEntry) -> Document:
         """A document's text as it was read when added: OCR text comes from its saved
@@ -321,7 +422,10 @@ class KnowledgeBase:
         manifest = self.manifest()
         if not manifest.documents:
             raise TunehiveError("knowledge.no_documents")
-        chunks = self.chunks()
+        passages = self.masked_chunks()
+        chunks = passages.chunks
+        if not chunks:
+            raise TunehiveError("knowledge.all_passages_removed")
         vectors: list[list[float]] = []
         for start in range(0, len(chunks), EMBED_BATCH):
             batch = chunks[start : start + EMBED_BATCH]
@@ -356,9 +460,13 @@ class KnowledgeBase:
             not_found_answer=not_found_answer,
             retrieval=retrieval or RetrievalSettings(),
             answer_instruction=answer_instruction,
+            masking_profile=manifest.masking.name if manifest.masking else None,
+            masking_profile_sha256=manifest.masking.sha256() if manifest.masking else None,
+            masked=passages.masked if manifest.masking else None,
+            removed_passages=passages.removed if manifest.masking else None,
         )
-        # Without a template's instruction the file stays as before templates existed.
-        skip = {"answer_instruction"} if answer_instruction is None else None
+        # Fields that are not set stay out, so the file is as before they existed.
+        skip = {name for name in OPTIONAL_INDEX_FIELDS if getattr(info, name) is None}
         write_text_atomic(staging / INDEX_FILE, info.model_dump_json(indent=2, exclude=skip) + "\n")
         target = self.folder / INDEX
         shutil.rmtree(target, ignore_errors=True)
@@ -391,7 +499,10 @@ class KnowledgeBase:
 
     def _save(self, manifest: KnowledgeManifest) -> None:
         self.folder.mkdir(parents=True, exist_ok=True)
-        write_model_json(self.folder / MANIFEST, manifest)
+        # Without masking the file stays as before masking existed.
+        skip = {"masking"} if manifest.masking is None else None
+        text = manifest.model_dump_json(indent=2, exclude=skip) + "\n"
+        write_text_atomic(self.folder / MANIFEST, text)
 
 
 class VectorIndex:

@@ -276,6 +276,10 @@ MESSAGES: Mapping[str, str] = {
     "knowledge.document_not_found": "There is no document '{name}' in this assistant's knowledge.",
     "knowledge.no_documents": "Add documents to the assistant's knowledge first.",
     "knowledge.no_index": "The documents are not indexed yet. Index them first.",
+    "knowledge.all_passages_removed": (
+        "The masking profile leaves out every passage, so there is nothing to index. "
+        "Mask those values instead of leaving out the passages."
+    ),
     "knowledge.index_damaged": "The search index is damaged. Index the documents again.",
     "questions.no_passages": (
         "The documents have no passage of at least {min_chars} characters to write questions about."
@@ -408,6 +412,12 @@ MESSAGES: Mapping[str, str] = {
         "The checks kept out {percent}% of what {model} wrote (answers not in the passage, "
         "questions that need it, unreadable replies). A larger model usually writes better "
         "pairs, if the GPU has room for it."
+    ),
+    "advice.personal_data": (
+        "{count} values in {rows} of the first {checked} rows look like personal data "
+        "(e-mail addresses, phone numbers, ID numbers and the like). A model can learn "
+        "and repeat them: check the dataset with Personal data… and mask what it should "
+        "not learn."
     ),
     "advice.small_eval_set": (
         "With {count} questions, each one is worth {points}% of the pass rate, so small "
