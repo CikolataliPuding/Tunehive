@@ -10,6 +10,7 @@ import pytest
 
 from tunehive.core.errors import TunehiveError
 from tunehive.core.updates import (
+    CREATE_BREAKAWAY_FROM_JOB,
     UPDATER_FILE,
     InstallInfo,
     UpdateCheck,
@@ -145,7 +146,10 @@ def test_the_updater_gets_its_values_as_arguments(
     assert args[args.index("-StudioPid") + 1] == "4242"
     assert args[args.index("-Source") + 1] == str(work)
     assert args[args.index("-Commit") + 1] == latest
-    assert kwargs["creationflags"] & getattr(subprocess, "DETACHED_PROCESS", 0)
+    # A hidden console, not none: PowerShell 5.1 exits at once without a console.
+    assert kwargs["creationflags"] & getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    assert not kwargs["creationflags"] & getattr(subprocess, "DETACHED_PROCESS", 0)
+    assert kwargs["creationflags"] & CREATE_BREAKAWAY_FROM_JOB
     with pytest.raises(TunehiveError):
         start_update(
             InstallInfo(source=str(work), commit=installed),

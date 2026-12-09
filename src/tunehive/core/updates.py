@@ -34,6 +34,8 @@ GIT_TIMEOUT_SECONDS = 30
 MAX_CHANGES = 30
 COMMIT = re.compile(r"^[0-9a-f]{40}$")
 MERGED_PR = re.compile(r"^Merge pull request #(\d+) from \S+$")
+CREATE_BREAKAWAY_FROM_JOB = 0x01000000
+"""Windows process creation flag (not in the subprocess module)."""
 
 Run = Callable[[Sequence[str], float], str]
 """Runs a command and returns its output; raises ``subprocess.CalledProcessError``,
@@ -214,32 +216,36 @@ def start_update(
     install_dir = install_dir or install_info_path().parent.parent
     script = install_dir / UPDATER_FILE
     script.write_text(UPDATER, encoding="utf-8-sig")  # PowerShell 5.1 reads UTF-8 with a BOM
-    flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(
+    command = [
+        "powershell.exe",
+        "-NoProfile",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-File",
+        str(script),
+        "-StudioPid",
+        str(studio_pid),
+        "-Source",
+        str(source),
+        "-InstallDir",
+        str(install_dir),
+        "-Commit",
+        check.latest,
+    ]
+    # A hidden console of its own: Windows PowerShell exits at once when started with no
+    # console at all (DETACHED_PROCESS). Out of Studio's job, where Windows allows it, so
+    # closing Studio can't take the updater with it.
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(
         subprocess, "CREATE_NEW_PROCESS_GROUP", 0
     )
-    popen(
-        [
-            "powershell.exe",
-            "-NoProfile",
-            "-ExecutionPolicy",
-            "Bypass",
-            "-WindowStyle",
-            "Hidden",
-            "-File",
-            str(script),
-            "-StudioPid",
-            str(studio_pid),
-            "-Source",
-            str(source),
-            "-InstallDir",
-            str(install_dir),
-            "-Commit",
-            check.latest,
-        ],
-        creationflags=flags,
-        close_fds=True,
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.DEVNULL,
-    )
+    options = {
+        "close_fds": True,
+        "stdin": subprocess.DEVNULL,
+        "stdout": subprocess.DEVNULL,
+        "stderr": subprocess.DEVNULL,
+    }
+    try:
+        popen(command, creationflags=flags | CREATE_BREAKAWAY_FROM_JOB, **options)
+    except PermissionError:
+        popen(command, creationflags=flags, **options)
     return install_dir / LOG_FILE
