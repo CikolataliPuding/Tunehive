@@ -167,31 +167,36 @@ UPDATER = r"""param(
     [string]$InstallDir,
     [string]$Commit
 )
-$ErrorActionPreference = "Stop"
+# Programs report progress on stderr (git's "Preparing worktree"); with "Stop", Windows
+# PowerShell would take that for an error. Failures are their exit codes instead.
+$ErrorActionPreference = "Continue"
 $log = Join-Path $InstallDir "update.log"
 function Write-Log([string]$Text) {
     Add-Content -Path $log -Value ("{0:u} {1}" -f (Get-Date), $Text) -Encoding UTF8
 }
+function Invoke-Logged([string]$Program, [string[]]$Arguments) {
+    & $Program @Arguments 2>&1 | ForEach-Object { "$_" } | Add-Content -Path $log -Encoding UTF8
+    return $LASTEXITCODE
+}
 Set-Content -Path $log -Value "" -Encoding UTF8
 Write-Log "Updating Tunehive Studio to $Commit from $Source"
+$name = "tunehive-update-" + [guid]::NewGuid().ToString("N").Substring(0, 8)
+$work = Join-Path $env:TEMP $name
 try {
     Wait-Process -Id $StudioPid -Timeout 120 -ErrorAction SilentlyContinue
-    $name = "tunehive-update-" + [guid]::NewGuid().ToString("N").Substring(0, 8)
-    $work = Join-Path $env:TEMP $name
-    & git -C $Source worktree add --detach $work $Commit *>> $log
-    if ($LASTEXITCODE -ne 0) { throw "git worktree add failed ($LASTEXITCODE)" }
-    try {
-        $installer = Join-Path $work "scripts\install-studio.ps1"
-        $arguments = @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", $installer,
-            "-InstallDir", $InstallDir, "-SourceRepo", $Source)
-        & powershell @arguments *>> $log
-        if ($LASTEXITCODE -ne 0) { throw "the installer failed ($LASTEXITCODE)" }
-        Write-Log "Updated."
-    } finally {
-        & git -C $Source worktree remove --force $work *>> $log
-    }
+    $code = Invoke-Logged "git" @("-C", $Source, "worktree", "add", "--detach", $work, $Commit)
+    if ($code -ne 0) { throw "git worktree add failed ($code)" }
+    $installer = Join-Path $work "scripts\install-studio.ps1"
+    $code = Invoke-Logged "powershell" @("-NoProfile", "-ExecutionPolicy", "Bypass",
+        "-File", $installer, "-InstallDir", $InstallDir, "-SourceRepo", $Source)
+    if ($code -ne 0) { throw "the installer failed ($code)" }
+    Write-Log "Updated."
 } catch {
     Write-Log "Update failed: $_"
+} finally {
+    if (Test-Path $work) {
+        Invoke-Logged "git" @("-C", $Source, "worktree", "remove", "--force", $work) | Out-Null
+    }
 }
 $pythonw = Join-Path $InstallDir "app\.venv\Scripts\pythonw.exe"
 Start-Process -FilePath $pythonw -ArgumentList "-m", "tunehive.studio.app" `
