@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
 
-from tunehive.core.advice.data import duplicates_advice
+from tunehive.core.advice.data import duplicates_advice, personal_data_advice
 from tunehive.core.advice.types import Advice, AdviceAction
 from tunehive.core.datasets.lengths import LengthStats
 from tunehive.core.datasets.preview import DatasetPreview
@@ -192,6 +192,7 @@ def settings_advice(
     if preview is not None:
         advice += few_examples_advice(preview.train_rows, plan)
         advice += duplicates_advice(preview.num_rows, preview.dropped_duplicates)
+        advice += personal_data_advice(preview.personal_data)
     return advice
 
 

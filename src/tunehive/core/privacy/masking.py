@@ -23,7 +23,7 @@ import json
 import re
 import secrets
 from collections import Counter
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterable, Iterator, Sequence
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal, cast
@@ -289,6 +289,44 @@ def _row_texts(profile: MaskingProfile, row: dict[str, Any]) -> Iterator[tuple[s
             yield from _texts(value, column)
 
 
+QUICK_CHECK_ROWS = 5000
+"""Rows a quick check looks at: enough to notice personal data, fast on any file."""
+
+
+class PersonalDataCheck(BaseModel):
+    """What the built-in detectors find in the first rows of a dataset, as counts."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    rows_checked: int
+    rows_with: int
+    """Rows holding at least one finding."""
+    found: dict[str, int]
+    masked_copy: bool = False
+    """The file is a masked copy Tunehive wrote: what is left was chosen to be kept."""
+
+    @property
+    def total(self) -> int:
+        return sum(self.found.values())
+
+
+def quick_check(
+    rows: Sequence[dict[str, Any]], *, max_rows: int = QUICK_CHECK_ROWS, masked_copy: bool = False
+) -> PersonalDataCheck:
+    """Count personal data in the first ``max_rows`` rows with the built-in detectors."""
+    finder = _Finder(MaskingProfile(name="check"))
+    found: Counter[str] = Counter()
+    rows_with = 0
+    checked = rows[:max_rows]
+    for row in checked:
+        matches = [m for _f, text in _texts(row, "") for m in finder.find(text)[0]]
+        found.update(m.detector for m in matches)
+        rows_with += bool(matches)
+    return PersonalDataCheck(
+        rows_checked=len(checked), rows_with=rows_with, found=dict(found), masked_copy=masked_copy
+    )
+
+
 # --- masking ------------------------------------------------------------------------------
 
 
@@ -341,42 +379,59 @@ def _normalized(value: str) -> str:
     return compact.casefold() if not compact.isdigit() else compact
 
 
-def mask_rows(rows: Sequence[dict[str, Any]], profile: MaskingProfile) -> MaskedRows:
-    """The rows with the profile applied. Numbered stand-ins (``[EMAIL_3]``) are the
-    same for the same value everywhere in the file, so who wrote to whom stays readable."""
-    check_profile(profile)
-    finder = _Finder(profile)
-    masker = _Masker(profile)
-    masked: Counter[str] = Counter()
-    removed_by: Counter[str] = Counter()
-    out: list[dict[str, Any]] = []
+class TextMasker:
+    """Applies a profile to one text after another, with one set of numbered stand-ins:
+    ``[EMAIL_3]`` is the same value wherever it appears, so who wrote to whom stays
+    readable. Counts what it masked, per detector."""
 
-    def replace(text: str) -> str:
+    def __init__(self, profile: MaskingProfile) -> None:
+        check_profile(profile)
+        self.profile = profile
+        self._finder = _Finder(profile)
+        self._masker = _Masker(profile)
+        self.masked: Counter[str] = Counter()
+
+    def removing(self, texts: Iterable[str]) -> str | None:
+        """The first detector whose finding means leaving these texts out, if any."""
+        for text in texts:
+            for match in self._finder.find(text)[0]:
+                if self.profile.rule(match.detector).action == "remove_row":
+                    return match.detector
+        return None
+
+    def mask(self, text: str, *, count: bool = True) -> str:
         parts: list[str] = []
         last = 0
-        for match in finder.find(text)[0]:
-            if profile.rule(match.detector).action != "mask":
+        for match in self._finder.find(text)[0]:
+            if self.profile.rule(match.detector).action != "mask":
                 continue
             parts.append(text[last : match.start])
-            parts.append(masker.stand_in(match))
-            masked[match.detector] += 1
+            parts.append(self._masker.stand_in(match))
+            if count:
+                self.masked[match.detector] += 1
             last = match.end
         parts.append(text[last:])
         return "".join(parts)
 
+
+def mask_rows(rows: Sequence[dict[str, Any]], profile: MaskingProfile) -> MaskedRows:
+    """The rows with the profile applied. Numbered stand-ins (``[EMAIL_3]``) are the
+    same for the same value everywhere in the file, so who wrote to whom stays readable."""
+    masker = TextMasker(profile)
+    removed_by: Counter[str] = Counter()
+    out: list[dict[str, Any]] = []
     for row in rows:
-        found = [m for _field, text in _row_texts(profile, row) for m in finder.find(text)[0]]
-        removing = [m for m in found if profile.rule(m.detector).action == "remove_row"]
-        if removing:
-            removed_by[removing[0].detector] += 1
+        removing = masker.removing(text for _field, text in _row_texts(profile, row))
+        if removing is not None:
+            removed_by[removing] += 1
             continue
         out.append(
             {
-                column: _replace_texts(value, replace) if _in_scope(profile, column) else value
+                column: _replace_texts(value, masker.mask) if _in_scope(profile, column) else value
                 for column, value in row.items()
             }
         )
-    return MaskedRows(rows=out, masked=dict(masked), removed_by=dict(removed_by))
+    return MaskedRows(rows=out, masked=dict(masker.masked), removed_by=dict(removed_by))
 
 
 # --- masked copies and their records ------------------------------------------------------
@@ -493,7 +548,22 @@ def masked_event(record: MaskingRecord, actor: str, assistant_id: str) -> Datase
 
 def list_maskings(project: Project) -> list[MaskingRecord]:
     """Every masked copy's record, newest first."""
-    folder = privacy_root(project) / MASKINGS_DIR
+    return _records_in(privacy_root(project) / MASKINGS_DIR)
+
+
+def is_masked_copy(path: Path) -> bool:
+    """Whether ``path`` is a masked copy in a project's ``data/`` folder, unchanged since
+    it was written (found without opening the project)."""
+    if path.parent.name != DATA_DIR or not path.is_file():
+        return False
+    records = _records_in(path.parent.parent / PRIVACY_DIR / MASKINGS_DIR)
+    if not any(r.output_file == path.name for r in records):
+        return False
+    digest = file_sha256(path)
+    return any(r.output_file == path.name and r.output_sha256 == digest for r in records)
+
+
+def _records_in(folder: Path) -> list[MaskingRecord]:
     if not folder.is_dir():
         return []
     records = [

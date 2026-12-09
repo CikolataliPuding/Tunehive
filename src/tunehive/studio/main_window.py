@@ -409,6 +409,7 @@ class MainWindow(QMainWindow):
         self.knowledge_page.remove_requested.connect(self.remove_document)
         self.knowledge_page.index_requested.connect(self.index_documents)
         self.knowledge_page.search_requested.connect(self.search_documents)
+        self.knowledge_page.privacy_requested.connect(self.check_documents_personal_data)
         questions = self.questions_page
         saved_model = settings.value(QUESTIONS_MODEL_KEY)
         if isinstance(saved_model, str) and saved_model:
@@ -1391,6 +1392,41 @@ class MainWindow(QMainWindow):
                 page.set_snapshot(snapshot)
 
         run_in_background(lambda: load_knowledge(project, assistant_id), show, self._on_error)
+
+    def check_documents_personal_data(self) -> None:
+        """Open the personal data check for the assistant's documents. Scanning reads
+        the documents in the background; the choices become their masking profile."""
+        from tunehive.core.privacy.masking import MaskingProfile, list_profiles, save_profile
+
+        project, base = self.project, self._knowledge_base()
+        if project is None or base is None:
+            return
+
+        def read() -> tuple[list[MaskingProfile], MaskingProfile | None]:
+            return list_profiles(project), base.masking()
+
+        def save(profile: MaskingProfile) -> None:
+            save_profile(project, profile)
+
+        def show(result: tuple[list[MaskingProfile], MaskingProfile | None]) -> None:
+            profiles, current = result
+            dialog = PrivacyDialog(
+                self.tr("the documents"),
+                [],
+                profiles,
+                scan=base.scan,
+                apply=None,
+                save=save,
+                output_folder=None,
+                parent=self,
+                documents_masking=base.set_masking,
+                current=current,
+            )
+            dialog.documents_masking_changed.connect(self.load_knowledge)
+            dialog.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+            dialog.show()
+
+        run_in_background(read, show, self._on_error)
 
     def add_documents(self, paths: list[Path]) -> None:
         base = self._knowledge_base()

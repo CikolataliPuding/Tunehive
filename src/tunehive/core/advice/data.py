@@ -1,6 +1,7 @@
 """Advice on the data: the training dataset, generated questions and the eval set."""
 
 from tunehive.core.advice.types import Advice
+from tunehive.core.privacy.masking import PersonalDataCheck
 from tunehive.core.synthetic.run import GenerationRecord
 
 DUPLICATE_SHARE = 0.2
@@ -14,6 +15,8 @@ NOT_QUALITY = frozenset({"duplicate", "same_as_eval"})
 """Rejections that say nothing about the model's writing."""
 SMALL_EVAL_SET = 30
 """Below this many questions, each one moves the score by more than 3 points."""
+PERSONAL_DATA_MIN = 3
+"""Fewer findings than this are more likely an example address than people's data."""
 
 
 def duplicates_advice(num_rows: int, dropped_duplicates: int) -> list[Advice]:
@@ -33,6 +36,31 @@ def duplicates_advice(num_rows: int, dropped_duplicates: int) -> list[Advice]:
                 "total": num_rows,
                 "percent": round(100 * dropped_duplicates / num_rows),
                 "left": num_rows - dropped_duplicates,
+            },
+        )
+    ]
+
+
+def personal_data_advice(check: PersonalDataCheck | None) -> list[Advice]:
+    """The dataset holds values that look like personal data and was not masked.
+
+    A quick check runs the built-in detectors (e-mail, phone, Turkish ID, IBAN and card
+    numbers checked by their check digits, IP and web addresses) over the first rows.
+    From ``PERSONAL_DATA_MIN`` (3) findings on, it suggests the personal data check,
+    because a model can learn and repeat such values. A masked copy Tunehive wrote is
+    left alone: what is left in it was chosen to be kept. Whether the values may be
+    learned is the project's call, so this is information, not a warning.
+    """
+    if check is None or check.masked_copy or check.total < PERSONAL_DATA_MIN:
+        return []
+    return [
+        Advice(
+            key="advice.personal_data",
+            severity="info",
+            params={
+                "count": check.total,
+                "rows": check.rows_with,
+                "checked": check.rows_checked,
             },
         )
     ]

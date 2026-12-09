@@ -6,9 +6,11 @@ from tunehive.core.advice import Advice
 from tunehive.core.advice.data import (
     duplicates_advice,
     eval_set_advice,
+    personal_data_advice,
     question_generation_advice,
 )
 from tunehive.core.errors import MESSAGES
+from tunehive.core.privacy.masking import quick_check
 from tunehive.core.synthetic.questions import QuestionSettings
 from tunehive.core.synthetic.run import GenerationRecord
 from tunehive.core.training.record import BaseModelRecord
@@ -40,6 +42,29 @@ def test_many_duplicates() -> None:
     advice = duplicates_advice(100, 30)
     assert [a.key for a in advice] == ["advice.many_duplicates"]
     assert advice[0].params == {"count": 30, "total": 100, "percent": 30, "left": 70}
+
+
+ROWS = [
+    {"instruction": "Müşteri ayse@firma.com yazdı", "output": "Tamam"},
+    {"instruction": "Ara: 0532 123 45 67", "output": "ayse@firma.com adresine döndüm"},
+    {"instruction": "Basınç 10 bar", "output": "Normal"},
+]
+
+
+def test_personal_data_in_a_dataset_is_pointed_out() -> None:
+    check = quick_check(ROWS)
+    assert check.found == {"email": 2, "phone": 1}
+    assert (check.rows_checked, check.rows_with) == (3, 2)
+    advice = personal_data_advice(check)
+    assert [(a.key, a.severity) for a in advice] == [("advice.personal_data", "info")]
+    assert advice[0].params == {"count": 3, "rows": 2, "checked": 3}
+    assert quick_check(ROWS, max_rows=1).rows_checked == 1
+
+
+def test_no_personal_data_advice_for_masked_copies_or_a_single_address() -> None:
+    assert personal_data_advice(quick_check(ROWS, masked_copy=True)) == []
+    assert personal_data_advice(quick_check(ROWS[:1])) == []
+    assert personal_data_advice(None) == []
 
 
 def test_a_few_duplicates_are_normal() -> None:
@@ -87,6 +112,7 @@ def test_every_advice_message_renders(key: str) -> None:
         "left": 1,
         "model": "m",
         "points": 5.0,
+        "checked": 10,
     }
     message = Advice(key=key, params=params).message
     assert "{" not in message

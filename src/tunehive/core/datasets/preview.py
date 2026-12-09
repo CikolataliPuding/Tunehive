@@ -9,6 +9,7 @@ from tunehive.core.datasets.formatting import DatasetFormat, prepare_dataset
 from tunehive.core.datasets.loading import dataset_name_from_path, load_rows
 from tunehive.core.datasets.sources import FetchedDataset, read_provenance
 from tunehive.core.datasets.splits import SplitSettings, SplitWarning, split_examples
+from tunehive.core.privacy.masking import PersonalDataCheck, is_masked_copy, quick_check
 
 
 class DatasetPreview(BaseModel):
@@ -26,6 +27,8 @@ class DatasetPreview(BaseModel):
     warnings: list[SplitWarning]
     source: FetchedDataset | None = None
     """Where the file came from, if Tunehive fetched it (Hugging Face)."""
+    personal_data: PersonalDataCheck | None = None
+    """What looks like personal data in the first rows (counts only)."""
 
 
 def preview_dataset(
@@ -52,6 +55,7 @@ def preview_dataset(
         dropped_duplicates=result.info.dropped_duplicates,
         warnings=_mapping_warnings(loaded.mapped_columns) + result.info.warnings,
         source=read_provenance(path),
+        personal_data=quick_check(rows, masked_copy=is_masked_copy(path)),
     )
 
 
