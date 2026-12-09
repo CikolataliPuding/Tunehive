@@ -2417,6 +2417,14 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
         <translation>Token&apos;lara bak</translation>
     </message>
     <message>
+        <source>Your name is updated on the team server.</source>
+        <translation>Adınız takım sunucusunda da güncellendi.</translation>
+    </message>
+    <message>
+        <source>Your name is saved here; the team server could not be updated: %1</source>
+        <translation>Adınız bu bilgisayarda kaydedildi; takım sunucusu güncellenemedi: %1</translation>
+    </message>
+    <message>
         <source>Connected to %1. Choose it under &quot;Train on&quot; in a new run.</source>
         <translation>%1 bağlandı. Yeni bir eğitimde &quot;Eğitim yeri&quot; altından seçin.</translation>
     </message>
@@ -2978,6 +2986,81 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
     <message>
         <source>Wrote %1 to the data folder: %2 values masked, %3 of %4 rows left out. It is chosen as the dataset; the source file is unchanged.</source>
         <translation>%1 veri klasörüne yazıldı: %2 değer maskelendi, %4 satırdan %3 tanesi çıkarıldı. Veri seti olarak seçildi; kaynak dosya değişmedi.</translation>
+    </message>
+</context>
+<context>
+    <name>ProfileDialog</name>
+    <message>
+        <source>Your profile</source>
+        <translation>Profiliniz</translation>
+    </message>
+    <message>
+        <source>Your ID: %1</source>
+        <translation>Kimliğiniz: %1</translation>
+    </message>
+    <message>
+        <source>Display name</source>
+        <translation>Görünen ad</translation>
+    </message>
+    <message>
+        <source>What your teammates see. You can change it at any time: activity is recorded under your ID, not your name.</source>
+        <translation>Takım arkadaşlarınızın gördüğü ad. İstediğiniz zaman değiştirebilirsiniz: etkinlikler adınızla değil kimliğinizle kaydedilir.</translation>
+    </message>
+    <message>
+        <source>Avatar color</source>
+        <translation>Avatar rengi</translation>
+    </message>
+    <message>
+        <source>Team server</source>
+        <translation>Takım sunucusu</translation>
+    </message>
+    <message>
+        <source>Not connected. Your name stays on this computer.</source>
+        <translation>Bağlı değil. Adınız bu bilgisayarda kalır.</translation>
+    </message>
+    <message>
+        <source>Connected to %1. Your name is updated there too.</source>
+        <translation>%1 sunucusuna bağlı. Adınız orada da güncellenir.</translation>
+    </message>
+    <message>
+        <source>Connected to %1 as %2. Your name is updated there too.</source>
+        <translation>%1 sunucusuna %2 olarak bağlı. Adınız orada da güncellenir.</translation>
+    </message>
+    <message>
+        <source>Cancel</source>
+        <translation>İptal</translation>
+    </message>
+    <message>
+        <source>Save</source>
+        <translation>Kaydet</translation>
+    </message>
+    <message>
+        <source>Amber</source>
+        <translation>Kehribar</translation>
+    </message>
+    <message>
+        <source>Teal</source>
+        <translation>Turkuaz</translation>
+    </message>
+    <message>
+        <source>Blue</source>
+        <translation>Mavi</translation>
+    </message>
+    <message>
+        <source>Violet</source>
+        <translation>Mor</translation>
+    </message>
+    <message>
+        <source>Rose</source>
+        <translation>Pembe</translation>
+    </message>
+    <message>
+        <source>Green</source>
+        <translation>Yeşil</translation>
+    </message>
+    <message>
+        <source>Enter a display name.</source>
+        <translation>Bir görünen ad girin.</translation>
     </message>
 </context>
 <context>
@@ -4966,6 +5049,14 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
     <message>
         <source>● Team server not connected</source>
         <translation>● Takım sunucusuna bağlı değil</translation>
+    </message>
+    <message>
+        <source>%1 · your profile</source>
+        <translation>%1 · profiliniz</translation>
+    </message>
+    <message>
+        <source>Your profile</source>
+        <translation>Profiliniz</translation>
     </message>
 </context>
 <context>

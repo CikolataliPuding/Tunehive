@@ -16,11 +16,12 @@ from tunehive.core.identity import LocalIdentity
 from tunehive.core.templates import TemplateRef
 from tunehive.protocol.events import AssistantCreated, AssistantCreatedPayload
 from tunehive.studio import text
-from tunehive.studio.chrome import Sidebar, initials
+from tunehive.studio.chrome import Sidebar
 from tunehive.studio.data import AssistantSnapshot, load_assistant
 from tunehive.studio.i18n import choose_language, install_language
 from tunehive.studio.main_window import MainWindow
 from tunehive.studio.pages import NewAssistantDialog, OverviewPage
+from tunehive.studio.profile import initials
 from tunehive.studio.tasks import run_in_background
 from tunehive.studio.theme import apply_theme
 

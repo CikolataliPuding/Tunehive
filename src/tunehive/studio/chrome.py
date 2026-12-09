@@ -21,19 +21,15 @@ from tunehive.protocol.events import Event
 from tunehive.protocol.hub_api import TeamMember
 from tunehive.studio import text
 from tunehive.studio.logo import logo_pixmap
+from tunehive.studio.profile import DEFAULT_AVATAR_COLOR, avatar_style, initials
 from tunehive.studio.theme import COLORS, current_theme
 from tunehive.studio.widgets import Card, dot, label
-
-
-def initials(name: str) -> str:
-    parts = [p for p in name.replace("_", " ").split() if p]
-    letters = "".join(p[0] for p in parts[:2]) or "?"
-    return letters.upper()
 
 
 class TopBar(QWidget):
     assistant_selected = Signal(str)
     new_assistant_requested = Signal()
+    profile_requested = Signal()
     hub_requested = Signal()
     server_requested = Signal()
     environment_requested = Signal()
@@ -73,9 +69,11 @@ class TopBar(QWidget):
         self.theme.setObjectName("HubButton")
         self.theme.setCursor(Qt.CursorShape.PointingHandCursor)
         self.set_theme_name(current_theme())
-        self.avatar = label("", "Avatar")
+        self.avatar = QPushButton()
+        self.avatar.setObjectName("Avatar")
         self.avatar.setFixedSize(28, 28)
-        self.avatar.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.avatar.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.avatar_color = DEFAULT_AVATAR_COLOR
 
         layout.addWidget(self.logo)
         layout.addWidget(self.brand)
@@ -99,6 +97,7 @@ class TopBar(QWidget):
         self.theme.clicked.connect(self.theme_toggle_requested)
         self.selector.currentIndexChanged.connect(self._on_index_changed)
         self.new_button.clicked.connect(self.new_assistant_requested)
+        self.avatar.clicked.connect(self.profile_requested)
 
     def set_project(self, name: str | None) -> None:
         self.project.setText(self.tr("Project: %1").replace("%1", name) if name else "")
@@ -182,9 +181,17 @@ class TopBar(QWidget):
         self.hub.style().unpolish(self.hub)
         self.hub.style().polish(self.hub)
 
-    def set_user(self, identity: LocalIdentity) -> None:
+    def set_user(self, identity: LocalIdentity, color: str | None = None) -> None:
+        if color is not None:
+            self.avatar_color = color
         self.avatar.setText(initials(identity.display_name))
-        self.avatar.setToolTip(identity.display_name)
+        self.avatar.setToolTip(self.tr("%1 · your profile").replace("%1", identity.display_name))
+        self.avatar.setAccessibleName(self.tr("Your profile"))
+        self.apply_colors()
+
+    def apply_colors(self) -> None:
+        """The avatar's chosen color, from the active theme (called on a theme switch)."""
+        self.avatar.setStyleSheet(avatar_style(self.avatar_color, 28) + " font-size: 9pt;")
 
     def select_assistant(self, assistant_id: str) -> None:
         """Pick an assistant as if chosen in the list (``assistant_selected`` fires)."""
