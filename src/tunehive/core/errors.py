@@ -274,6 +274,16 @@ MESSAGES: Mapping[str, str] = {
     ),
     "knowledge.empty": "The document '{name}' has no text.",
     "knowledge.document_not_found": "There is no document '{name}' in this assistant's knowledge.",
+    # Updating an installed Studio (core/updates.py)
+    "update.no_commit": (
+        "This installation doesn't record which version it is. Install it once more with "
+        "scripts/install-studio.ps1; from then on Studio can update itself."
+    ),
+    "update.no_checkout": "The folder Studio was installed from is gone: {path}",
+    "update.no_git": "Git is needed to check for updates.",
+    "update.fetch_failed": "Could not reach GitHub to check for updates. Try again later.",
+    "update.git_failed": "Git could not compare the versions in the folder Studio came from.",
+    "update.windows_only": "Studio updates itself only on Windows for now.",
     "knowledge.no_documents": "Add documents to the assistant's knowledge first.",
     "knowledge.no_index": "The documents are not indexed yet. Index them first.",
     "knowledge.all_passages_removed": (
