@@ -42,6 +42,16 @@ LIGHT: dict[str, str] = {
     "hub_error": "#F0A39A",
     "avatar": "#F2C14E",
     "on_avatar": "#3D2B00",
+    "avatar_teal": "#2A9D97",
+    "on_avatar_teal": "#FFFFFF",
+    "avatar_blue": "#2F6FD0",
+    "on_avatar_blue": "#FFFFFF",
+    "avatar_violet": "#7A52C7",
+    "on_avatar_violet": "#FFFFFF",
+    "avatar_rose": "#C2416C",
+    "on_avatar_rose": "#FFFFFF",
+    "avatar_green": "#2E7D4F",
+    "on_avatar_green": "#FFFFFF",
     "success": "#2E7D4F",
     "success_soft": "#E4F3EA",
     "danger": "#B42318",
@@ -79,6 +89,16 @@ DARK: dict[str, str] = {
     "hub_error": "#F0A39A",
     "avatar": "#E9B949",
     "on_avatar": "#2B1F00",
+    "avatar_teal": "#5CC8C2",
+    "on_avatar_teal": "#06302E",
+    "avatar_blue": "#7DB2F5",
+    "on_avatar_blue": "#0B2547",
+    "avatar_violet": "#B79CF0",
+    "on_avatar_violet": "#23124A",
+    "avatar_rose": "#F09AB5",
+    "on_avatar_rose": "#4A1226",
+    "avatar_green": "#8FD3A8",
+    "on_avatar_green": "#0E3320",
     "success": "#6CC995",
     "success_soft": "#163527",
     "danger": "#F08A7E",
@@ -192,9 +212,9 @@ QPushButton#LinkButton {{
     font-weight: 600;
 }}
 QPushButton#LinkButton:hover {{ text-decoration: underline; }}
-QLabel#Avatar {{
+QLabel#Avatar, QPushButton#Avatar {{
     background: {c["avatar"]}; color: {c["on_avatar"]}; border-radius: 14px;
-    font-weight: 600; font-size: 9pt;
+    font-weight: 600; font-size: 9pt; border: none; padding: 0;
 }}
 
 QWidget#Sidebar {{ background: {c["canvas"]}; border-right: 1px solid {c["border"]}; }}

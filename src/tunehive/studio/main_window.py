@@ -45,7 +45,7 @@ from tunehive.core.evaluation.process import EvaluationJob, EvaluationProcess
 from tunehive.core.eventlog.store import EventLog
 from tunehive.core.export.export import EXPORT_RECORD, ExportRecord
 from tunehive.core.export.process import ExportJob, ExportProcess
-from tunehive.core.identity import LocalIdentity
+from tunehive.core.identity import LocalIdentity, set_display_name
 from tunehive.core.jobs.child import PROCESS_CRASHED, JobResult
 from tunehive.core.knowledge.base import Hit, IndexInfo, KnowledgeBase, knowledge_folder
 from tunehive.core.models.hardware import HardwareInfo
@@ -114,6 +114,7 @@ from tunehive.studio.notify import Notifier
 from tunehive.studio.pages import NewAssistantDialog, OverviewPage, WelcomePage
 from tunehive.studio.palette import Command, run_palette
 from tunehive.studio.privacy import PrivacyDialog
+from tunehive.studio.profile import DEFAULT_AVATAR_COLOR, ProfileDialog
 from tunehive.studio.publish import PublishPage
 from tunehive.studio.questions import QuestionsPage, QuestionsSnapshot
 from tunehive.studio.screens import Screen
@@ -127,6 +128,7 @@ from tunehive.studio.try_dialog import TryDialog
 from tunehive.studio.wizard import DatasetStep, ModelStep, TrainingStep
 
 LAST_PROJECT_KEY = "last_project"
+AVATAR_COLOR_KEY = "profile/avatar_color"
 REMOTE_POLL_MS = 3000
 SERVER_CHECK_MS = 120_000
 """How often Studio checks that it can still log in to its SSH servers."""
@@ -325,7 +327,7 @@ class MainWindow(QMainWindow):
         root.addLayout(body, 1)
         self.setCentralWidget(central)
 
-        self.top_bar.set_user(identity)
+        self.top_bar.set_user(identity, self.avatar_color())
         self.notifier = Notifier(self, settings)
         self.sync = SyncClient(_saved_connection(), self)
         self.sync.team_changed.connect(self._on_team)
@@ -334,6 +336,7 @@ class MainWindow(QMainWindow):
         self.top_bar.server_requested.connect(self.ask_server)
         self.top_bar.environment_requested.connect(self.show_environment)
         self.top_bar.theme_toggle_requested.connect(self.toggle_theme)
+        self.top_bar.profile_requested.connect(self.show_profile)
         self._on_hub_status(self.sync.state, self.sync.error_key)
         self.top_bar.assistant_selected.connect(self.select_assistant)
         self.top_bar.new_assistant_requested.connect(self.ask_new_assistant)
@@ -2685,6 +2688,62 @@ class MainWindow(QMainWindow):
                 repaint()
         self.training_step.setup.refresh()
         self.top_bar.set_theme_name(new)
+
+    # --- your profile ---------------------------------------------------------------------
+
+    def avatar_color(self) -> str:
+        return str(self.settings.value(AVATAR_COLOR_KEY, DEFAULT_AVATAR_COLOR))
+
+    def show_profile(self) -> None:
+        connection = self.sync.connection
+        dialog = ProfileDialog(
+            self.identity,
+            self.avatar_color(),
+            connection.url if connection is not None else None,
+            self.sync.role,
+            self,
+        )
+        dialog.saved.connect(self.save_profile)
+        dialog.exec()
+
+    def save_profile(self, name: str, color: str) -> None:
+        """Keep the avatar color here, and the display name in the identity file and,
+        when connected, on the team server."""
+        self.settings.setValue(AVATAR_COLOR_KEY, color)
+        renamed = name != self.identity.display_name
+        if renamed:
+            try:
+                self.identity = set_display_name(name)
+            except (OSError, ValueError) as exc:
+                self.statusBar().showMessage(text.exception_message(exc), 10_000)
+                return
+        self.top_bar.set_user(self.identity, color)
+        connection = self.sync.connection
+        if not renamed or connection is None:
+            return
+
+        def rename() -> None:
+            from tunehive.core.sync.client import HubClient
+
+            client = HubClient(connection)
+            try:
+                client.set_display_name(name)
+            finally:
+                client.close()
+
+        def done(_result: None) -> None:
+            self.statusBar().showMessage(self.tr("Your name is updated on the team server."), 5_000)
+            self.sync.tick()
+
+        def failed(exc: Exception) -> None:
+            self.statusBar().showMessage(
+                self.tr(
+                    "Your name is saved here; the team server could not be updated: %1"
+                ).replace("%1", text.exception_message(exc)),
+                10_000,
+            )
+
+        run_in_background(rename, done, failed)
 
     # --- team server ----------------------------------------------------------------------
 
