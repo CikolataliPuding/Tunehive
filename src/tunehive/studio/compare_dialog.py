@@ -24,7 +24,7 @@ from tunehive.studio import text
 from tunehive.studio.charts import LocaleAxis
 from tunehive.studio.data import RunDetails
 from tunehive.studio.theme import COLORS
-from tunehive.studio.widgets import label
+from tunehive.studio.widgets import fit_to_screen, label
 
 PRESELECTED = 2
 """The newest finished runs that start checked."""
@@ -51,7 +51,7 @@ class CompareDialog(QDialog):
         super().__init__(parent)
         self.runs = [run for run in runs if run.record is not None]
         self.setWindowTitle(self.tr("Compare runs"))
-        self.resize(1000, 720)
+        fit_to_screen(self, 1000, 720)
         layout = QVBoxLayout(self)
         layout.setSpacing(8)
         top = QHBoxLayout()
