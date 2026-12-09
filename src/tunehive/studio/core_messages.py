@@ -322,6 +322,19 @@ CORE_MESSAGES = (
     ),
     QT_TRANSLATE_NOOP("StudioText", "The document '{name}' has no text."),
     QT_TRANSLATE_NOOP("StudioText", "There is no document '{name}' in this assistant's knowledge."),
+    QT_TRANSLATE_NOOP(
+        "StudioText",
+        "This installation doesn't record which version it is. Install it once more with scripts/install-studio.ps1; from then on Studio can update itself.",
+    ),
+    QT_TRANSLATE_NOOP("StudioText", "The folder Studio was installed from is gone: {path}"),
+    QT_TRANSLATE_NOOP("StudioText", "Git is needed to check for updates."),
+    QT_TRANSLATE_NOOP(
+        "StudioText", "Could not reach GitHub to check for updates. Try again later."
+    ),
+    QT_TRANSLATE_NOOP(
+        "StudioText", "Git could not compare the versions in the folder Studio came from."
+    ),
+    QT_TRANSLATE_NOOP("StudioText", "Studio updates itself only on Windows for now."),
     QT_TRANSLATE_NOOP("StudioText", "Add documents to the assistant's knowledge first."),
     QT_TRANSLATE_NOOP("StudioText", "The documents are not indexed yet. Index them first."),
     QT_TRANSLATE_NOOP(

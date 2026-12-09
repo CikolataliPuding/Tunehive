@@ -1,5 +1,6 @@
 """Studio's main window: top bar, workflow sidebar, pages and the team panel."""
 
+import os
 import shutil
 import time
 from collections.abc import Callable
@@ -12,6 +13,7 @@ from PySide6.QtCore import QByteArray, QEventLoop, QSettings, Qt, QTimer
 from PySide6.QtGui import QCloseEvent, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
+    QDialog,
     QHBoxLayout,
     QMainWindow,
     QMessageBox,
@@ -79,6 +81,7 @@ from tunehive.core.templates import TaskTemplate, TemplateRef, answer_instructio
 from tunehive.core.training.config import TrainingConfig
 from tunehive.core.training.history import RunHistory
 from tunehive.core.training.process import CONFIG_FILE, TrainingProcess
+from tunehive.core.updates import InstallInfo, UpdateCheck
 from tunehive.protocol.events import Event, KnowledgeIndexed, KnowledgeIndexedPayload
 from tunehive.protocol.hub_api import Team, TeamMember
 from tunehive.protocol.jobs import JobInfo, WorkerInfo
@@ -125,6 +128,7 @@ from tunehive.studio.tasks import run_in_background, run_with_progress, run_with
 from tunehive.studio.theme import THEME_KEY, ThemeName, apply_theme, current_theme
 from tunehive.studio.tokens_dialog import TokensDialog
 from tunehive.studio.try_dialog import TryDialog
+from tunehive.studio.updates import UpdatesCard
 from tunehive.studio.widgets import fit_to_screen
 from tunehive.studio.wizard import DatasetStep, ModelStep, TrainingStep
 
@@ -2786,8 +2790,61 @@ class MainWindow(QMainWindow):
             server_tab.install_requested.connect(partial(self._install_from_tab, server_tab))
         dialog.add_server_requested.connect(self.add_server)
         dialog.hub_settings_requested.connect(self.ask_hub)
+        self._wire_updates(dialog)
         dialog.show_tab(tab)
         dialog.exec()
+
+    # --- updating an installed Studio -----------------------------------------------------
+
+    def _wire_updates(self, dialog: SystemInfoDialog) -> None:
+        from tunehive.core.updates import check_for_update, load_install_info
+
+        card = dialog.updates
+        try:
+            info: InstallInfo | None = load_install_info()
+        except (OSError, ValueError):
+            info = None
+        card.set_info(info)
+        if info is None:
+            return
+
+        def check() -> None:
+            def done(result: UpdateCheck) -> None:
+                if isValid(card):
+                    card.show_check(result)
+
+            def failed(exc: Exception) -> None:
+                if isValid(card):
+                    card.show_error(text.exception_message(exc))
+
+            run_in_background(lambda: check_for_update(info), done, failed)
+
+        def update() -> None:
+            if card.check is not None:
+                self.update_studio(info, card.check, card, dialog)
+
+        card.check_requested.connect(check)
+        card.update_requested.connect(update)
+
+    def update_studio(
+        self, info: InstallInfo, check: UpdateCheck, card: UpdatesCard, dialog: QDialog
+    ) -> None:
+        """Start the updater and close Studio; refused while a job runs."""
+        from tunehive.core.updates import start_update
+
+        if self.busy_job() is not None:
+            card.show_error(
+                self.tr("Wait until the running job finishes (or cancel it), then update.")
+            )
+            return
+        try:
+            start_update(info, check, os.getpid())
+        except (TunehiveError, OSError) as exc:
+            card.show_error(text.exception_message(exc))
+            return
+        card.show_updating()
+        dialog.accept()
+        self.close()
 
     def _install_from_tab(self, tab: ServerTab, host: str, with_uv: bool) -> None:
         """The server does the work, so this can run beside a local job."""
@@ -2904,6 +2961,16 @@ class MainWindow(QMainWindow):
         if dialog.exec() and dialog.created is not None:
             self.assistant_id = dialog.created.assistant_id
             self.refresh()
+
+    def busy_job(self) -> str | None:
+        """The kind of job running now (training, evaluation, questions, export), if any."""
+        jobs = {
+            "training": self.active,
+            "evaluation": self.evaluation,
+            "questions": self.writing_questions,
+            "export": self.exporting,
+        }
+        return next((k for k, j in jobs.items() if j is not None and j.process.running), None)
 
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802 (Qt naming)
         if self.active is not None and self.active.process.running:

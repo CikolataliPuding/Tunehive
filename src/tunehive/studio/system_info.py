@@ -25,6 +25,7 @@ from tunehive.studio import text
 from tunehive.studio.environment_dialog import EnvironmentPanel
 from tunehive.studio.tasks import run_in_background
 from tunehive.studio.theme import COLORS
+from tunehive.studio.updates import UpdatesCard
 from tunehive.studio.widgets import dot, fit_to_screen, label
 
 THIS_COMPUTER = "computer"
@@ -319,7 +320,13 @@ class SystemInfoDialog(QDialog):
         self.tabs = QTabWidget()
         layout.addWidget(self.tabs, 1)
         self.computer = EnvironmentPanel(load=load)
-        self._add_tab(self.computer, self.tr("This computer"), THIS_COMPUTER)
+        self.updates = UpdatesCard()
+        computer_page = QWidget()
+        computer_layout = QVBoxLayout(computer_page)
+        computer_layout.setContentsMargins(0, 0, 0, 0)
+        computer_layout.addWidget(self.computer)
+        computer_layout.addWidget(self.updates)
+        self._add_tab(computer_page, self.tr("This computer"), THIS_COMPUTER)
         self.servers: dict[str, ServerTab] = {}
         for host in hosts:
             tab = ServerTab(host, read)

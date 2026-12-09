@@ -2425,6 +2425,10 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
         <translation>Adınız bu bilgisayarda kaydedildi; takım sunucusu güncellenemedi: %1</translation>
     </message>
     <message>
+        <source>Wait until the running job finishes (or cancel it), then update.</source>
+        <translation>Çalışan iş bitene kadar bekleyin (ya da iptal edin), sonra güncelleyin.</translation>
+    </message>
+    <message>
         <source>Connected to %1. Choose it under &quot;Train on&quot; in a new run.</source>
         <translation>%1 bağlandı. Yeni bir eğitimde &quot;Eğitim yeri&quot; altından seçin.</translation>
     </message>
@@ -4285,6 +4289,30 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
         <translation>Bu asistanın bilgisinde &apos;{name}&apos; adlı bir belge yok.</translation>
     </message>
     <message>
+        <source>This installation doesn&apos;t record which version it is. Install it once more with scripts/install-studio.ps1; from then on Studio can update itself.</source>
+        <translation>Bu kurulum hangi sürüm olduğunu kaydetmiyor. scripts/install-studio.ps1 ile bir kez daha kurun; bundan sonra Studio kendini güncelleyebilir.</translation>
+    </message>
+    <message>
+        <source>The folder Studio was installed from is gone: {path}</source>
+        <translation>Studio&apos;nun kurulduğu klasör artık yok: {path}</translation>
+    </message>
+    <message>
+        <source>Git is needed to check for updates.</source>
+        <translation>Güncellemeleri denetlemek için Git gerekiyor.</translation>
+    </message>
+    <message>
+        <source>Could not reach GitHub to check for updates. Try again later.</source>
+        <translation>Güncellemeleri denetlemek için GitHub&apos;a ulaşılamadı. Daha sonra yeniden deneyin.</translation>
+    </message>
+    <message>
+        <source>Git could not compare the versions in the folder Studio came from.</source>
+        <translation>Git, Studio&apos;nun kurulduğu klasörde sürümleri karşılaştıramadı.</translation>
+    </message>
+    <message>
+        <source>Studio updates itself only on Windows for now.</source>
+        <translation>Studio şimdilik yalnızca Windows&apos;ta kendini güncelleyebiliyor.</translation>
+    </message>
+    <message>
         <source>Add documents to the assistant&apos;s knowledge first.</source>
         <translation>Önce asistanın bilgisine belge ekleyin.</translation>
     </message>
@@ -5574,6 +5602,57 @@ Compared with %3: %4 improved, %5 regressed, %6 unchanged.</source>
     <message>
         <source>Trained</source>
         <translation>Eğitilmiş</translation>
+    </message>
+</context>
+<context>
+    <name>UpdatesCard</name>
+    <message>
+        <source>Tunehive version</source>
+        <translation>Tunehive sürümü</translation>
+    </message>
+    <message>
+        <source>Check for updates</source>
+        <translation>Güncellemeleri denetle</translation>
+    </message>
+    <message>
+        <source>Update and restart</source>
+        <translation>Güncelle ve yeniden başlat</translation>
+    </message>
+    <message>
+        <source>Studio runs from a source folder. Update it there with git pull; an installed Studio can update itself here.</source>
+        <translation>Studio bir kaynak klasöründen çalışıyor. Orada git pull ile güncelleyin; kurulu bir Studio kendini buradan güncelleyebilir.</translation>
+    </message>
+    <message>
+        <source>Version %1 · %2 · installed %3</source>
+        <translation>Sürüm %1 · %2 · %3 kuruldu</translation>
+    </message>
+    <message>
+        <source>commit unknown</source>
+        <translation>commit bilinmiyor</translation>
+    </message>
+    <message>
+        <source>at an unknown time</source>
+        <translation>bilinmeyen bir zamanda</translation>
+    </message>
+    <message>
+        <source>Checking GitHub for a new version…</source>
+        <translation>GitHub&apos;da yeni sürüm aranıyor…</translation>
+    </message>
+    <message>
+        <source>Studio is up to date.</source>
+        <translation>Studio güncel.</translation>
+    </message>
+    <message>
+        <source>A new version is ready: %1 changes.</source>
+        <translation>Yeni bir sürüm hazır: %1 değişiklik.</translation>
+    </message>
+    <message>
+        <source>…and %1 more</source>
+        <translation>…ve %1 tane daha</translation>
+    </message>
+    <message>
+        <source>Updating: Studio closes now and opens again when it is done.</source>
+        <translation>Güncelleniyor: Studio şimdi kapanacak ve bitince yeniden açılacak.</translation>
     </message>
 </context>
 <context>

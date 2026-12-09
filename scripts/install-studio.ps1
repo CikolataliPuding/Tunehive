@@ -16,12 +16,19 @@
 
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File scripts\install-studio.ps1 -Uninstall
+
+.NOTES
+    The installation records where it came from in app\install.json (the checkout and
+    its commit), so Studio's "Check for updates" can compare it with origin/main.
+    -SourceRepo names the checkout to record when installing from a temporary copy of
+    it (Studio's updater does this).
 #>
 [CmdletBinding()]
 param(
     [string]$InstallDir = (Join-Path $env:LOCALAPPDATA "Programs\Tunehive"),
     [switch]$NoDesktopShortcut,
-    [switch]$Uninstall
+    [switch]$Uninstall,
+    [string]$SourceRepo = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -157,6 +164,23 @@ public static class TunehiveShortcut
 foreach ($link in $targets) { [TunehiveShortcut]::SetAppId($link, $AppUserModelId) }
 
 $version = & $Python -c "import importlib.metadata as m; print(m.version('tunehive'))"
+
+# Where this installation came from, for Studio's "Check for updates".
+$repo = if ($SourceRepo) { $SourceRepo } else { $Source }
+$commit = $null
+if (Get-Command git -ErrorAction SilentlyContinue) {
+    $commit = & git -C $Source rev-parse HEAD 2>$null
+    if ($LASTEXITCODE -ne 0) { $commit = $null }
+}
+$installInfo = [ordered]@{
+    format_version = 1
+    source = $repo
+    commit = $commit
+    version = $version
+    installed_at = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+}
+$json = $installInfo | ConvertTo-Json
+[IO.File]::WriteAllText((Join-Path $AppDir "install.json"), $json, (New-Object Text.UTF8Encoding $false))
 Write-Host ""
 Write-Host "Tunehive Studio $version is installed." -ForegroundColor Green
 Write-Host "Start it from the desktop or the Start menu: Tunehive Studio."
