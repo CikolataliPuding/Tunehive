@@ -27,7 +27,7 @@ from tunehive.studio import text
 from tunehive.studio.charts import LocaleAxis
 from tunehive.studio.tasks import run_in_background
 from tunehive.studio.theme import COLORS
-from tunehive.studio.widgets import label
+from tunehive.studio.widgets import fit_to_screen, label
 
 HISTOGRAM_BINS = 30
 
@@ -84,7 +84,7 @@ class TokensDialog(QDialog):
         self.view: TokenView | None = None
         self.max_length = max_length
         self.setWindowTitle(self.tr("Tokens"))
-        self.resize(780, 700)
+        fit_to_screen(self, 780, 700)
         layout = QVBoxLayout(self)
         layout.setSpacing(8)
         self.info = label(self.tr("Loading the tokenizer…"), "Secondary", word_wrap=True)

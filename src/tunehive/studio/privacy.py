@@ -55,7 +55,7 @@ from tunehive.studio import text
 from tunehive.studio.pages import fit_height, make_table, section_layout
 from tunehive.studio.tasks import run_in_background
 from tunehive.studio.theme import COLORS
-from tunehive.studio.widgets import Card, label
+from tunehive.studio.widgets import Card, fit_to_screen, label
 
 WORDS = "own_words"
 PATTERN = "own_pattern"
@@ -101,7 +101,7 @@ class PrivacyDialog(QDialog):
         self.report: ScanReport | None = None
         self.choices: dict[str, tuple[Action, Style]] = {}
         self.setWindowTitle(self.tr("Personal data in %1").replace("%1", name))
-        self.resize(960, 820)
+        fit_to_screen(self, 960, 820)
         outer = QVBoxLayout(self)
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)

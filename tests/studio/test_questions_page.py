@@ -189,7 +189,13 @@ def test_write_review_and_use_questions(qtbot: QtBot, window: MainWindow, tmp_pa
     assert page.original.text().startswith(f"The model wrote: {train.question}")
 
     page.export.click()
-    qtbot.waitUntil(lambda: "Saved" in page.status.text(), timeout=10_000)
+    assert not page.export.isEnabled()  # working on it, and it says so beside the button
+    assert page.export_status.text() == "Saving the approved pairs…"
+    qtbot.waitUntil(lambda: "Saved" in page.export_status.text(), timeout=10_000)
+    assert page.export.isEnabled()
+    assert page.open_dataset.isVisibleTo(page)
+    page.open_dataset.click()
+    assert window.current_step() == "dataset"
     assert window.project is not None
     data = window.project.root / "data"
     train_file = next(data.glob("*-train.jsonl"))

@@ -14,11 +14,13 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QFileDialog,
+    QFrame,
     QHBoxLayout,
     QHeaderView,
     QLineEdit,
     QPlainTextEdit,
     QPushButton,
+    QScrollArea,
     QSplitter,
     QTableWidget,
     QTableWidgetItem,
@@ -30,7 +32,7 @@ from tunehive.core.datasets.editing import DatasetEditor, Issue, Row
 from tunehive.core.text import normalize_text
 from tunehive.studio import text
 from tunehive.studio.theme import COLORS
-from tunehive.studio.widgets import Card, InfoCard, label
+from tunehive.studio.widgets import Card, FlowLayout, InfoCard, label
 
 PREVIEW_CHARS = 140
 FILTERS = ("all", "problems", "needs_fix", "reviewed", "changed", "added", "deleted")
@@ -99,9 +101,13 @@ class DataEditorPage(QWidget):
         self.from_feedback = QPushButton(self.tr("Add answers rated 👎 in Chat"))
         tools.addWidget(self.filter)
         tools.addWidget(self.search, 1)
-        for button in (self.remove_duplicates, self.remove_empty, self.add_row, self.from_feedback):
-            tools.addWidget(button)
         layout.addLayout(tools)
+        # The actions get their own row, which wraps: side by side with the search they
+        # made every page of the window (and so the window) at least ~1400 wide.
+        actions = FlowLayout()
+        for button in (self.remove_duplicates, self.remove_empty, self.add_row, self.from_feedback):
+            actions.addWidget(button)
+        layout.addLayout(actions)
 
         self.status = label("", "Secondary", word_wrap=True)
         self.status.hide()
@@ -135,7 +141,16 @@ class DataEditorPage(QWidget):
         self.fields = QVBoxLayout(self.fields_holder)
         self.fields.setContentsMargins(0, 0, 0, 0)
         self.fields.setSpacing(6)
-        self.form.body.addWidget(self.fields_holder, 1)
+        # A long conversation, or a short window (display scaling), scrolls the fields
+        # instead of squeezing them under their labels.
+        fields_scroll = QScrollArea()
+        fields_scroll.setWidgetResizable(True)
+        fields_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        fields_scroll.setWidget(self.fields_holder)
+        fields_scroll.setStyleSheet(
+            "QScrollArea, QScrollArea > QWidget > QWidget { background: transparent; }"
+        )
+        self.form.body.addWidget(fields_scroll, 1)
         flags = QHBoxLayout()
         self.reviewed = QCheckBox(self.tr("Reviewed"))
         self.needs_fix = QCheckBox(self.tr("Needs a fix"))
@@ -312,7 +327,7 @@ class DataEditorPage(QWidget):
         self.fields.addWidget(label(caption, "CardLabel"))
         edit = QPlainTextEdit(value)
         edit.setTabChangesFocus(True)
-        edit.setMinimumHeight(64)
+        edit.setMinimumHeight(72)
         self.fields.addWidget(edit, 1)
         self.editors.append((key, edit))
 
