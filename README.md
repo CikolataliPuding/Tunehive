@@ -112,7 +112,7 @@ TUNEHIVE_LANG=tr uv run tunehive-studio  # force Turkish (PowerShell: $env:TUNEH
 TUNEHIVE_THEME=light uv run tunehive-studio  # force the light theme (default: dark)
 ```
 
-Studio opens the last project or offers to create one. The sidebar follows the workflow: dataset → model → training → evaluation → export. Training, evaluation and export run in subprocesses, so a crash or out-of-memory error never takes Studio down; closing Studio while a job runs asks first and cancels it cleanly. Runs started from the CLI show up in Studio too. Exports go to `exports/` in the project unless you pick another folder.
+Studio opens the last project or offers to create one. The sidebar follows the workflow: dataset → model → training → evaluation → export. Training, evaluation and export run in subprocesses, so a crash or out-of-memory error never takes Studio down; closing Studio while a job runs asks first and cancels it cleanly. Runs started from the CLI show up in Studio too. Exports go to `exports/` in the project unless you pick another folder. The installed Studio has no console; what libraries print goes to `~/.tunehive/studio.log` (one older log is kept as `studio.log.old` past 5 MB).
 
 ### Team server (Hub)
 
