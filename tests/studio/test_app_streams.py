@@ -16,7 +16,7 @@ def test_missing_streams_write_to_the_log(tmp_path: Path, monkeypatch: pytest.Mo
     assert path == tmp_path / STUDIO_LOG
     assert sys.stdout is not None and sys.stderr is not None
     # What a progress bar does when it closes: it must have somewhere to write.
-    from tqdm import tqdm
+    from tqdm import tqdm  # type: ignore[import-untyped]
 
     for _ in tqdm(range(3), desc="Creating parquet"):
         pass
